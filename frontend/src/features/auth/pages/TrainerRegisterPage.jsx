@@ -76,8 +76,8 @@ export default function TrainerRegisterPage() {
       return;
     }
     const data = await register(form.name, form.email, form.password, role)
-    if (data.userId) {
-      setUserId(data.userId)
+    if (data?.userId || data?._id) {
+      setUserId(data?.userId || data?._id)
       setStep(2)
     } else if (data.errors) {
       // Zod validation errors from backend — show field-specific messages

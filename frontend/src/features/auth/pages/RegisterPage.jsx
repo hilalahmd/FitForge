@@ -252,7 +252,13 @@ export default function RegisterPage() {
 
     try {
       const data = await register(form1.fullName, form1.email, form1.password, 'user')
-      if (data?.userId) { setUserId(data.userId); setStep(2) }
+      if (data?.userId || data?._id) { 
+        setUserId(data?.userId || data?._id); 
+        
+        // If the backend auto-logged in (returned a token), we might skip OTP if needed,
+        // but for now let's just proceed to step 2 to keep the flow.
+        setStep(2) 
+      }
       else setRegError(data?.message || 'Registration failed. Please try again.')
     } catch {
       setRegError('Network error. Please check your connection and try again.')

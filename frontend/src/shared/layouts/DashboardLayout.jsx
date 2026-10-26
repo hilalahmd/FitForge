@@ -1,6 +1,5 @@
-import { useState, useEffect } from 'react'
-import { Outlet, NavLink, useLocation, Link, useNavigate } from 'react-router-dom'
-import { motion, AnimatePresence } from 'framer-motion'
+import { useState, useRef, useEffect } from 'react'
+import { Outlet, NavLink, Link, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard,
   Users,
@@ -19,27 +18,22 @@ import {
   UserCheck,
   Dumbbell,
   Award,
-  Bell,
   ChevronLeft,
   ChevronRight,
-  Menu,
-  X,
   Search,
   LogOut,
   Shield,
   User,
-  Sun,
-  Moon,
   Sparkles,
-  Activity
+  Activity,
+  MoreHorizontal,
+  X
 } from 'lucide-react'
 
 import { useAuth } from '../context/AuthContext'
-import { useTheme } from '../context/ThemeContext'
 import NotificationDropdown from '../components/NotificationDropdown'
 
-// ── Nav item definitions per role ────────────────────────────────────────────
-
+// ── Nav items per role ───────────────────────────────────────────────────────
 const clientNav = [
   { label: 'Dashboard',    to: '/dashboard',             icon: LayoutDashboard },
   { label: 'Nutrition',    to: '/dashboard/nutrition',   icon: Salad },
@@ -56,268 +50,375 @@ const clientNav = [
 ]
 
 const trainerNav = [
-  { label: 'Dashboard',       to: '/trainer/dashboard',        icon: LayoutDashboard },
-  { label: 'My Clients',      to: '/trainer/clients',          icon: Users },
-  { label: 'Workouts',        to: '/trainer/workout-plans',    icon: Dumbbell },
-  { label: 'Diets',           to: '/trainer/diet-plans',       icon: Salad },
-
-  { label: 'Schedule',        to: '/trainer/schedule',         icon: CalendarDays },
-  { label: 'Earnings',        to: '/trainer/earnings',         icon: DollarSign },
-  { label: 'Chat',            to: '/trainer/chat',             icon: MessageSquare },
-  { label: 'Video',           to: '/trainer/video',            icon: Video },
-  { label: 'Profile',         to: '/trainer/profile',          icon: UserCheck },
-  { label: 'Certificates',    to: '/trainer/certificates',     icon: Award },
+  { label: 'Dashboard',    to: '/trainer/dashboard',     icon: LayoutDashboard },
+  { label: 'My Clients',   to: '/trainer/clients',       icon: Users },
+  { label: 'Workouts',     to: '/trainer/workout-plans', icon: Dumbbell },
+  { label: 'Diets',        to: '/trainer/diet-plans',    icon: Salad },
+  { label: 'Schedule',     to: '/trainer/schedule',      icon: CalendarDays },
+  { label: 'Earnings',     to: '/trainer/earnings',      icon: DollarSign },
+  { label: 'Chat',         to: '/trainer/chat',          icon: MessageSquare },
+  { label: 'Profile',      to: '/trainer/profile',       icon: UserCheck },
+  { label: 'Certificates', to: '/trainer/certificates',  icon: Award },
 ]
 
 const adminNav = [
-  { label: 'Dashboard',     to: '/admin',                    icon: LayoutDashboard },
-  { label: 'Approvals',     to: '/admin/approvals',          icon: CheckSquare },
-  { label: 'Users',         to: '/admin/users',              icon: Users },
-  { label: 'Managers',      to: '/admin/managers',           icon: Shield },
-  { label: 'Payouts',       to: '/admin/payouts',            icon: DollarSign },
-  { label: 'Revenue',       to: '/admin/revenue',            icon: BarChart3 },
-  { label: 'Subscriptions', to: '/admin/subscriptions',      icon: Layers },
-  { label: 'Audit Logs',    to: '/admin/audit-logs',         icon: Shield },
+  { label: 'Dashboard',     to: '/admin',               icon: LayoutDashboard },
+  { label: 'Approvals',     to: '/admin/approvals',     icon: CheckSquare },
+  { label: 'Users',         to: '/admin/users',         icon: Users },
+  { label: 'Managers',      to: '/admin/managers',      icon: Shield },
+  { label: 'Payouts',       to: '/admin/payouts',       icon: DollarSign },
+  { label: 'Revenue',       to: '/admin/revenue',       icon: BarChart3 },
+  { label: 'Subscriptions', to: '/admin/subscriptions', icon: Layers },
+  { label: 'Audit Logs',    to: '/admin/audit-logs',    icon: Shield },
 ]
 
 const managerNav = [
-  { label: 'Dashboard',     to: '/manager/dashboard',        icon: LayoutDashboard },
-  { label: 'Approvals',     to: '/manager/approvals',        icon: CheckSquare },
-  { label: 'Monitor',       to: '/manager/monitor',          icon: Activity },
-  { label: 'Reports',       to: '/manager/reports',          icon: Shield },
-  { label: 'Users',         to: '/manager/users',            icon: Users },
+  { label: 'Dashboard', to: '/manager/dashboard', icon: LayoutDashboard },
+  { label: 'Approvals', to: '/manager/approvals', icon: CheckSquare },
+  { label: 'Monitor',   to: '/manager/monitor',   icon: Activity },
+  { label: 'Reports',   to: '/manager/reports',   icon: Shield },
+  { label: 'Users',     to: '/manager/users',     icon: Users },
 ]
 
-function useNavItems(role, subscriptionTier = 'free') {
-  if (role === 'admin')   return adminNav
+function useNavItems(role) {
+  if (role === 'admin') return adminNav
   if (role === 'manager') return managerNav
   if (role === 'wellness_coach') {
-    return trainerNav.filter(nav => nav.label !== 'Schedule' && nav.label !== 'Video')
+    return trainerNav.filter((nav) => nav.label !== 'Schedule' && nav.label !== 'Video')
   }
   if (role === 'trainer') return trainerNav
   return clientNav
 }
 
 export default function DashboardLayout() {
-  const { role, logout, user, subscriptionTier } = useAuth()
-  const { theme: themeMode, toggleTheme } = useTheme()
-  const navItems = useNavItems(role, subscriptionTier)
+  const { role, logout, user } = useAuth()
+  const navItems = useNavItems(role)
   const navigate = useNavigate()
 
   const [collapsed, setCollapsed] = useState(false)
-  const [mobileOpen, setMobileOpen] = useState(false)
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false)
+  const [profileOpen, setProfileOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
 
-  const searchResults = searchQuery
-    ? navItems.filter(item => item.label.toLowerCase().includes(searchQuery.toLowerCase()))
-    : []
+  const profileRef = useRef(null)
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (profileRef.current && !profileRef.current.contains(e.target)) {
+        setProfileOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
 
   const handleSearchKeyDown = (e) => {
-    if (e.key === 'Enter' && searchResults.length > 0) {
-      navigate(searchResults[0].to)
-      setSearchQuery('')
+    if (e.key === 'Enter' && searchQuery.trim()) {
+      const match = navItems.find((item) =>
+        item.label.toLowerCase().includes(searchQuery.toLowerCase())
+      )
+      if (match) {
+        navigate(match.to)
+        setSearchQuery('')
+      }
     }
   }
 
-  const sidebarWidth = collapsed ? 'w-16' : 'w-56'
-  const isAdminMode = role === 'admin' || role === 'manager'
-  const isPremiumMode = !isAdminMode
-
-  const BackgroundOrbs = () => isPremiumMode ? (
-    <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden bg-[#07080C]">
-      <div className="absolute top-[-20%] left-[-10%] w-[800px] h-[800px] rounded-full bg-[#F97316]/10 blur-[150px]" />
-      <div className="absolute bottom-[-20%] right-[-10%] w-[800px] h-[800px] rounded-full bg-[#F97316]/10 blur-[150px]" />
-    </div>
-  ) : null;
-
-  // Dynamic Theme Classes
-  const theme = {
-    layout: isPremiumMode ? 'bg-[#07080C] text-white' : 'bg-[#F9FAFB] text-black',
-    sidebar: isPremiumMode ? 'bg-[#07080C] border-r border-white/10' : 'bg-white border-gray-200',
-    header: isPremiumMode ? 'bg-[#07080C] border-b border-white/10' : 'bg-white border-gray-200',
-    logo: isPremiumMode ? 'text-white' : 'text-black',
-    btnColor: isPremiumMode ? 'text-gray-400 hover:text-white transition-all hover:scale-110' : 'text-gray-500 hover:text-black transition-all hover:scale-110',
-    searchContainer: isPremiumMode ? 'bg-[#111318] border-white/10 text-white placeholder-gray-500 focus:border-[#F97316]' : 'bg-gray-50 border-gray-200 text-black placeholder-gray-400 focus:border-black',
-    searchIcon: isPremiumMode ? 'text-gray-500' : 'text-gray-400',
-    navActive: isPremiumMode ? 'bg-[#F97316]/10 text-white border-l-4 border-[#F97316]' : 'bg-gray-100 text-black border-l-4 border-black',
-    navInactive: isPremiumMode ? 'text-gray-400 hover:text-white hover:bg-white/5 border-l-4 border-transparent' : 'text-gray-500 hover:text-black hover:bg-gray-50 border-l-4 border-transparent',
-    divider: isPremiumMode ? 'border-white/10' : 'border-gray-200',
-    avatarBtn: isPremiumMode ? 'bg-[#F97316]/20 text-white border-[#F97316]/50 hover:bg-[#F97316]/30 transition-all hover:scale-105' : 'bg-black text-white hover:bg-gray-800 transition-all hover:scale-105',
-    bellDot: isPremiumMode ? 'bg-[#F97316] border-[#07080C]' : 'bg-black border-white',
+  const handleLogout = async () => {
+    await logout()
+    navigate('/')
   }
 
-  const SidebarContent = () => (
-    <div className={`flex flex-col h-full relative z-10 ${isPremiumMode ? 'bg-[#07080C]' : 'bg-white'}`}>
-      {/* Logo */}
-      <div className="flex items-center justify-between px-6 py-5">
-        <AnimatePresence>
-          {!collapsed && (
-            <motion.div
-              initial={{ opacity: 0, width: 0 }}
-              animate={{ opacity: 1, width: 'auto' }}
-              exit={{ opacity: 0, width: 0 }}
-              transition={{ duration: 0.2 }}
-              className="overflow-hidden whitespace-nowrap"
-            >
-              <Link to="/" className={`text-2xl font-black tracking-tight font-['Syne'] ${theme.logo}`}>
-                FITFORGE
-              </Link>
-            </motion.div>
-          )}
-        </AnimatePresence>
-        <button
-          onClick={() => setCollapsed(!collapsed)}
-          className={`hidden md:flex items-center justify-center w-7 h-7 rounded transition-colors ml-auto ${theme.btnColor}`}
-        >
-          {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
-        </button>
-      </div>
+  // 4 items for mobile bottom bar + "More"
+  const mobileTabItems = navItems.slice(0, 4)
 
-      {/* Nav items */}
-      <nav className="flex-1 overflow-y-auto py-2 flex flex-col gap-1">
-        {navItems.map(({ label, to, icon: Icon }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={to === '/dashboard' || to === '/trainer/dashboard' || to === '/admin'}
-            onClick={() => setMobileOpen(false)}
-            className={({ isActive }) =>
-              `flex items-center gap-4 px-6 py-3 text-[14px] font-bold transition-colors ${
-                isActive ? theme.navActive : theme.navInactive
-              } ${collapsed ? 'justify-center px-0 border-l-0' : ''}`
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <Icon size={18} className={`shrink-0 transition-colors ${isActive ? (isPremiumMode ? 'text-[#F97316]' : 'text-black') : ''}`} strokeWidth={isActive ? 2.5 : 2} />
-                <AnimatePresence>
-                  {!collapsed && (
-                    <motion.span
-                      initial={{ opacity: 0, width: 0 }}
-                      animate={{ opacity: 1, width: 'auto' }}
-                      exit={{ opacity: 0, width: 0 }}
-                      transition={{ duration: 0.2 }}
-                      className="truncate whitespace-nowrap"
-                    >
-                      {label}
-                    </motion.span>
-                  )}
-                </AnimatePresence>
-              </>
-            )}
-          </NavLink>
-        ))}
-      </nav>
-
-      {/* Footer / Sign out */}
-      <div className={`p-4 mt-auto border-t ${theme.divider}`}>
-        <button onClick={logout} className={`flex items-center gap-4 px-2 py-2 w-full text-[14px] font-bold transition-colors ${theme.btnColor}`}>
-          <LogOut size={18} className="shrink-0" />
-          <AnimatePresence>
-            {!collapsed && (
-              <motion.span
-                initial={{ opacity: 0, width: 0 }}
-                animate={{ opacity: 1, width: 'auto' }}
-                exit={{ opacity: 0, width: 0 }}
-                transition={{ duration: 0.2 }}
-                className="whitespace-nowrap"
-              >
-                Sign out
-              </motion.span>
-            )}
-          </AnimatePresence>
-        </button>
-      </div>
-    </div>
-  )
-
-  const themeClass = isPremiumMode ? (themeMode === 'light' ? 'theme-light' : 'theme-dark') : ''
+  const roleLabel =
+    role === 'admin'
+      ? 'ADMIN PORTAL'
+      : role === 'manager'
+      ? 'MANAGER DESK'
+      : role === 'wellness_coach'
+      ? 'WELLNESS COACH'
+      : 'TRAINER STUDIO'
 
   return (
-    <div className={`flex h-screen overflow-hidden font-['Inter'] relative ${themeClass} ${theme.layout}`}>
-      <BackgroundOrbs />
-      {/* ── Desktop Sidebar ── */}
-      <motion.aside
-        initial={false}
-        animate={{ width: collapsed ? 64 : 224 }}
-        transition={{ duration: 0.25, ease: 'easeInOut' }}
-        className={`hidden md:flex flex-col border-r shrink-0 overflow-hidden ${theme.sidebar}`}
+    <div className="flex h-[100dvh] min-h-[100dvh] overflow-hidden bg-dense text-[#0B0B0C] font-['Inter_Tight'] selection:bg-[#0B0B0C] selection:text-white">
+      {/* ── Desktop Collapsible Glass Left Rail (72px / 248px) ── */}
+      <aside
+        className={`hidden md:flex flex-col shrink-0 h-full border-r border-black/10 glass-l2 backdrop-blur-2xl transition-all duration-300 z-nav relative ${
+          collapsed ? 'w-[72px]' : 'w-[248px]'
+        }`}
       >
-        <SidebarContent />
-      </motion.aside>
-
-      {/* ── Content area ── */}
-      <div className="flex flex-col flex-1 min-w-0 overflow-hidden bg-transparent">
-        
-        {/* Top navbar */}
-        <header className={`flex items-center gap-4 h-16 px-4 md:px-8 border-b shrink-0 ${theme.header}`}>
-          <Link to="/" className={`md:hidden text-xl font-black tracking-tight font-['Syne'] ${theme.logo}`}>
-            FITFORGE
-          </Link>
-
-          {/* Right actions */}
-          <div className="flex items-center gap-4 ml-auto">
-            {isPremiumMode && (
-              <button 
-                onClick={toggleTheme}
-                className={`flex items-center justify-center w-8 h-8 rounded-xl border transition-all cursor-pointer ${
-                  themeMode === 'light' 
-                    ? 'bg-[#F97316]/10 border-[#F97316]/30 text-[#F97316] hover:bg-[#F97316]/20' 
-                    : 'bg-white/5 border-white/10 text-gray-400 hover:text-white hover:bg-white/10'
-                }`}
-                title={themeMode === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
-              >
-                {themeMode === 'light' ? <Moon size={16} /> : <Sun size={16} />}
-              </button>
-            )}
-            
-            <NotificationDropdown theme={theme} />
-
-            <Link 
-              to={isPremiumMode && !isAdminMode ? '/dashboard/profile' : (isAdminMode ? '/admin' : '/trainer/profile')}
-              className={`flex items-center justify-center w-8 h-8 rounded-full text-xs font-bold border shadow-sm cursor-pointer transition-all ${theme.avatarBtn}`}
-            >
-              {user?.name?.charAt(0) || 'U'}
+        {/* Rail Header & Brand */}
+        <div className="h-20 flex items-center justify-between px-5 border-b border-black/10 shrink-0">
+          {!collapsed ? (
+            <Link to="/" className="flex flex-col">
+              <span className="text-xl font-black tracking-[-0.05em] font-['Syne'] text-[#0B0B0C]">
+                FITFORGE
+              </span>
+              <span className="text-[9px] font-bold tracking-[0.2em] uppercase text-[#55595F] font-['Inter_Tight']">
+                {roleLabel}
+              </span>
             </Link>
+          ) : (
+            <Link
+              to="/"
+              className="w-10 h-10 rounded-xl bg-[#0B0B0C] text-white flex items-center justify-center font-black font-['Syne'] text-base mx-auto"
+            >
+              F
+            </Link>
+          )}
+
+          {/* Rail Collapse Toggle */}
+          {!collapsed && (
+            <button
+              onClick={() => setCollapsed(true)}
+              aria-label="Collapse sidebar"
+              className="w-7 h-7 rounded-full bg-black/5 hover:bg-black/10 flex items-center justify-center text-[#55595F] transition-colors cursor-pointer"
+            >
+              <ChevronLeft size={16} />
+            </button>
+          )}
+        </div>
+
+        {collapsed && (
+          <div className="pt-2 flex justify-center">
+            <button
+              onClick={() => setCollapsed(false)}
+              aria-label="Expand sidebar"
+              className="w-7 h-7 rounded-full bg-black/5 hover:bg-black/10 flex items-center justify-center text-[#55595F] transition-colors cursor-pointer"
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
+        )}
+
+        {/* Navigation Item Links */}
+        <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1.5">
+          {navItems.map(({ label, to, icon: Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={to.endsWith('/dashboard') || to === '/admin'}
+              className={({ isActive }) =>
+                `flex items-center gap-3.5 px-3.5 py-3 rounded-[16px] text-xs font-bold uppercase tracking-[0.12em] transition-all duration-200 select-none ${
+                  isActive
+                    ? 'bg-[#0B0B0C] text-white shadow-xs'
+                    : 'text-[#55595F] hover:bg-white/60 hover:text-[#0B0B0C]'
+                } ${collapsed ? 'justify-center px-0' : ''}`
+              }
+              title={collapsed ? label : undefined}
+            >
+              <Icon size={18} strokeWidth={2} className="shrink-0" />
+              {!collapsed && <span className="truncate">{label}</span>}
+            </NavLink>
+          ))}
+        </nav>
+
+        {/* Rail Footer User Profile Bar */}
+        <div className="p-3 border-t border-black/10 shrink-0">
+          {!collapsed ? (
+            <div className="flex items-center justify-between p-2 rounded-[16px] bg-white/50 border border-white/60">
+              <div className="flex items-center gap-2.5 truncate">
+                <div className="w-8 h-8 rounded-full bg-[#0B0B0C] text-white font-bold text-xs flex items-center justify-center shrink-0">
+                  {user?.name?.charAt(0) || 'U'}
+                </div>
+                <div className="truncate">
+                  <p className="text-xs font-bold text-[#0B0B0C] truncate leading-tight">
+                    {user?.name || 'User'}
+                  </p>
+                  <p className="text-[10px] text-[#55595F] uppercase tracking-wider">
+                    {role}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={handleLogout}
+                aria-label="Sign out"
+                className="text-[#55595F] hover:text-[#B42318] p-1.5 transition-colors cursor-pointer"
+                title="Sign out"
+              >
+                <LogOut size={16} />
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={handleLogout}
+              aria-label="Sign out"
+              className="w-10 h-10 mx-auto rounded-full bg-black/5 hover:bg-red-500/10 text-[#55595F] hover:text-[#B42318] flex items-center justify-center transition-colors cursor-pointer"
+              title="Sign out"
+            >
+              <LogOut size={16} />
+            </button>
+          )}
+        </div>
+      </aside>
+
+      {/* ── Main Work Area ── */}
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        {/* Top Header Bar */}
+        <header className="h-16 md:h-20 border-b border-black/10 glass-l1 shrink-0 px-4 sm:px-8 flex items-center justify-between gap-4 z-nav">
+          {/* Left: Mobile Brand & Search */}
+          <div className="flex items-center gap-3 flex-1 max-w-md">
+            <Link
+              to="/"
+              className="md:hidden text-lg font-black tracking-tight font-['Syne'] text-[#0B0B0C]"
+            >
+              FITFORGE
+            </Link>
+
+            <div className="hidden sm:flex items-center gap-2 w-full max-w-xs h-10 px-3 rounded-full bg-white/60 border border-black/10 focus-within:border-black/30 focus-within:ring-2 focus-within:ring-black/5 transition-all">
+              <Search size={15} className="text-[#55595F] shrink-0" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={handleSearchKeyDown}
+                placeholder="Search tools & views..."
+                className="w-full bg-transparent text-xs text-[#0B0B0C] placeholder-[#9EA3A9] focus:outline-none font-['Inter_Tight']"
+              />
+            </div>
+          </div>
+
+          {/* Right: Role Eyebrow, Notifications & Profile */}
+          <div className="flex items-center gap-3 sm:gap-4">
+            <span className="hidden sm:inline-block text-[11px] font-bold uppercase tracking-[0.16em] text-[#55595F] font-['Inter_Tight']">
+              {roleLabel}
+            </span>
+
+            <NotificationDropdown />
+
+            {/* Profile Dropdown */}
+            <div className="relative" ref={profileRef}>
+              <button
+                onClick={() => setProfileOpen(!profileOpen)}
+                aria-label="Profile menu"
+                className="w-9 h-9 rounded-full bg-[#0B0B0C] text-white font-bold text-xs flex items-center justify-center shadow-xs cursor-pointer hover:opacity-90 transition-opacity"
+              >
+                {user?.name?.charAt(0) || 'U'}
+              </button>
+
+              {profileOpen && (
+                <div className="absolute top-[125%] right-0 w-56 rounded-[20px] glass-l3 border border-white/80 shadow-[0_16px_40px_rgba(11,11,12,0.12)] p-2 z-dropdown animate-in fade-in duration-200">
+                  <div className="px-4 py-3 border-b border-black/10 mb-1">
+                    <p className="font-bold text-sm text-[#0B0B0C] truncate">{user?.name || 'User'}</p>
+                    <p className="text-xs text-[#55595F] truncate">{user?.email}</p>
+                  </div>
+
+                  <Link
+                    to={role.includes('trainer') ? '/trainer/profile' : '#'}
+                    onClick={() => setProfileOpen(false)}
+                    className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-[#2A2D31] hover:bg-black/5 transition-colors"
+                  >
+                    <User size={15} /> My Profile
+                  </Link>
+
+                  <div className="h-px my-1 bg-black/10" />
+
+                  <button
+                    onClick={handleLogout}
+                    className="w-full flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-[#B42318] hover:bg-red-500/10 transition-colors cursor-pointer"
+                  >
+                    <LogOut size={15} /> Sign Out
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 
-        {/* Page content */}
-        <main className="flex-1 overflow-y-auto p-4 md:p-8 pb-24 md:pb-8 bg-transparent relative">
+        {/* Scrollable Work Area */}
+        <main className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-8 pb-24 md:pb-8 relative z-panels">
           <Outlet />
         </main>
       </div>
 
-      {/* ── Mobile Bottom Navigation ── */}
-      <nav className={`md:hidden fixed bottom-0 left-0 right-0 z-50 flex items-center gap-6 overflow-x-auto px-6 py-3 border-t ${theme.sidebar} ${isPremiumMode ? 'bg-[#07080C]/95 backdrop-blur-xl border-t border-white/10 shadow-[0_-4px_20px_rgba(0,0,0,0.5)]' : 'backdrop-blur-xl bg-opacity-95 shadow-[0_-4px_20px_rgba(0,0,0,0.5)]'}`}>
-        {navItems.map(({ to, icon: Icon, label }) => (
+      {/* ── Mobile Floating Glass Bottom Tab Bar (max 5 items) ── */}
+      <nav
+        aria-label="Dashboard mobile navigation"
+        className="md:hidden fixed bottom-3 inset-x-3 z-nav flex items-center justify-around py-2 px-2 rounded-full glass-l3 border border-white/80 shadow-[0_12px_32px_rgba(11,11,12,0.12)] backdrop-blur-2xl"
+      >
+        {mobileTabItems.map(({ to, icon: Icon, label }) => (
           <NavLink
             key={to}
             to={to}
-            end={to === '/dashboard' || to === '/trainer/dashboard' || to === '/admin'}
+            end={to.endsWith('/dashboard') || to === '/admin'}
+            onClick={() => setMobileMoreOpen(false)}
             className={({ isActive }) =>
-              `flex flex-col items-center gap-1 shrink-0 min-w-[3.5rem] transition-colors ${
-                isActive ? (isPremiumMode ? 'text-[#F97316]' : 'text-black') : (isPremiumMode ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:text-black')
+              `flex flex-col items-center justify-center py-1 px-3 rounded-full transition-all duration-200 min-w-[50px] ${
+                isActive
+                  ? 'text-white bg-[#0B0B0C] shadow-xs'
+                  : 'text-[#55595F] hover:text-[#0B0B0C]'
               }`
             }
           >
             {({ isActive }) => (
               <>
-                <Icon size={20} strokeWidth={isActive ? 2.5 : 2} />
-                <span className={`text-[10px] font-bold ${isActive ? 'opacity-100' : 'opacity-80'}`}>{label}</span>
+                <Icon size={18} strokeWidth={isActive ? 2.5 : 2} />
+                <span className="text-[9px] font-bold uppercase tracking-wider mt-0.5">{label}</span>
               </>
             )}
           </NavLink>
         ))}
-        {/* Mobile Logout Button */}
-        <button 
-          onClick={logout} 
-          className={`flex flex-col items-center gap-1 shrink-0 min-w-[3.5rem] transition-colors ${isPremiumMode ? 'text-red-400 hover:text-red-300' : 'text-red-500 hover:text-red-600'}`}
+
+        {/* More Button */}
+        <button
+          onClick={() => setMobileMoreOpen(!mobileMoreOpen)}
+          aria-label="More navigation links"
+          className={`flex flex-col items-center justify-center py-1 px-3 rounded-full transition-all duration-200 min-w-[50px] cursor-pointer ${
+            mobileMoreOpen ? 'text-white bg-[#0B0B0C]' : 'text-[#55595F] hover:text-[#0B0B0C]'
+          }`}
         >
-          <LogOut size={20} strokeWidth={2} />
-          <span className="text-[10px] font-bold opacity-80">Logout</span>
+          <MoreHorizontal size={18} />
+          <span className="text-[9px] font-bold uppercase tracking-wider mt-0.5">More</span>
         </button>
       </nav>
+
+      {/* Mobile More Sheet */}
+      {mobileMoreOpen && (
+        <div
+          className="fixed inset-0 z-modal flex flex-col justify-end bg-black/40 backdrop-blur-sm animate-in fade-in"
+          onClick={() => setMobileMoreOpen(false)}
+        >
+          <div
+            className="glass-l3 w-full max-w-lg mx-auto rounded-t-[28px] border-t border-white/80 p-6 pb-20 shadow-2xl animate-in slide-in-from-bottom-full duration-300"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-5">
+              <h3 className="text-base font-bold font-['Inter_Tight'] text-[#0B0B0C] uppercase tracking-wider">
+                {roleLabel} Options
+              </h3>
+              <button
+                onClick={() => setMobileMoreOpen(false)}
+                aria-label="Close menu"
+                className="text-[#55595F] hover:text-[#0B0B0C] p-2 rounded-full bg-black/5"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 mb-5 font-['Inter_Tight']">
+              {navItems.map(({ label, to, icon: Icon }) => (
+                <Link
+                  key={to}
+                  to={to}
+                  onClick={() => setMobileMoreOpen(false)}
+                  className="flex items-center gap-3 p-3.5 rounded-[16px] bg-white/70 border border-white/80 text-xs font-bold uppercase tracking-wider text-[#0B0B0C] hover:bg-white transition-colors"
+                >
+                  <Icon size={16} /> {label}
+                </Link>
+              ))}
+            </div>
+
+            <button
+              onClick={handleLogout}
+              className="w-full flex items-center justify-center gap-2 py-3 rounded-full bg-red-500/10 border border-red-500/30 text-[#B42318] text-xs font-bold uppercase tracking-wider hover:bg-red-500/15 transition-colors cursor-pointer"
+            >
+              <LogOut size={16} /> Sign Out
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

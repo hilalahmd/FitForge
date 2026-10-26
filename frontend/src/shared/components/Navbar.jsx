@@ -1,10 +1,10 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { Menu, X, Sun, Moon, User, LogOut } from 'lucide-react'
+import { Menu, X, User, LogOut } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-import { useTheme } from '../context/ThemeContext'
+import Button from './Button'
 
-const getNavLinks = (user, role, subscriptionTier) => {
+const getNavLinks = (user, role) => {
   if (user && role === 'user') {
     return [
       { label: 'Home', to: '/' },
@@ -17,12 +17,11 @@ const getNavLinks = (user, role, subscriptionTier) => {
     ]
   }
 
-  // Not logged in, or not a client role (trainers/admins might still have their own sidebar dashboard)
   return [
     { label: 'Home', to: '/' },
     { label: 'Find Coach', to: '/trainers' },
-    { label: 'Plans',  to: '/plans' },
-    { label: 'Nutrition', to: '/free-diet-plan' },
+    { label: 'Plans', to: '/plans' },
+    { label: 'Diet AI', to: '/free-diet-plan' },
   ]
 }
 
@@ -30,11 +29,10 @@ export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const [hidden, setHidden] = useState(false)
-  
+
   const location = useLocation()
   const navigate = useNavigate()
-  const { user, role, subscriptionTier, logout } = useAuth()
-  const { theme, toggleTheme } = useTheme()
+  const { user, role, logout } = useAuth()
   const [profileOpen, setProfileOpen] = useState(false)
   const profileDropdownRef = useRef(null)
 
@@ -49,27 +47,24 @@ export default function Navbar() {
   }, [])
 
   useEffect(() => {
-    // Ensure navbar is visible when navigating to a new page
     setHidden(false)
+    setMenuOpen(false)
   }, [location.pathname])
 
   useEffect(() => {
     let lastScrollY = window.scrollY
 
     const handleScroll = () => {
-      // Don't apply scroll logic on home page or plans page
-      if (window.location.pathname === '/' || window.location.pathname === '/plans') return;
+      if (window.location.pathname === '/' || window.location.pathname === '/plans') return
 
       const currentScrollY = window.scrollY
-      
       if (currentScrollY > lastScrollY && currentScrollY > 80) {
         setHidden(true)
       } else {
         setHidden(false)
       }
-      
       lastScrollY = currentScrollY
-      setScrolled(currentScrollY > 20)
+      setScrolled(currentScrollY > 24)
     }
 
     const handleSlideChange = (e) => {
@@ -79,12 +74,11 @@ export default function Navbar() {
         setHidden(false)
       }
     }
-    
+
     window.addEventListener('scroll', handleScroll, { passive: true })
     window.addEventListener('landingSlideChange', handleSlideChange)
-    
     handleScroll()
-    
+
     return () => {
       window.removeEventListener('scroll', handleScroll)
       window.removeEventListener('landingSlideChange', handleSlideChange)
@@ -92,193 +86,232 @@ export default function Navbar() {
   }, [])
 
   const isHome = location.pathname === '/' || location.pathname === '/trainers' || location.pathname === '/plans'
+  const navLinks = getNavLinks(user, role)
 
   return (
-    <header className={`fixed top-0 w-full z-[100] transition-all duration-500 ease-in-out ${hidden ? '-translate-y-full' : 'translate-y-0'} ${
-      isHome 
-        ? 'bg-transparent border-transparent' 
-        : 'bg-[#07080C] border-b border-white/5'
-    }`}>
+    <header
+      className={`fixed top-0 w-full z-nav transition-all duration-300 ease-editorial ${
+        hidden ? '-translate-y-full' : 'translate-y-0'
+      } ${
+        scrolled
+          ? 'bg-white/80 backdrop-blur-xl border-b border-black/10 shadow-[0_4px_20px_rgba(11,11,12,0.04)]'
+          : isHome
+          ? 'bg-transparent border-transparent'
+          : 'bg-white/40 backdrop-blur-md border-b border-black/5'
+      }`}
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className={`flex items-center justify-between transition-all duration-300 ${scrolled ? 'h-16' : 'h-20'}`}>
-
-          {/* Logo */}
+          {/* Brand Logo */}
           <Link
             to="/"
-            className={`text-2xl font-black tracking-[-0.05em] font-['Syne'] transition-colors duration-300 text-white`}
+            className="text-2xl font-black tracking-[-0.05em] font-['Syne'] text-[#0B0B0C] select-none hover:opacity-85 transition-opacity"
           >
             FITFORGE
           </Link>
 
-          {/* Center: Nav */}
+          {/* Center: Editorial Nav Links with '+' Separator */}
           <nav className="hidden lg:flex items-center justify-center gap-6 absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2">
-            {getNavLinks(user, role, subscriptionTier).map(({ label, to }, index, arr) => (
+            {navLinks.map(({ label, to }, index, arr) => (
               <div key={to} className="flex items-center gap-6">
                 <NavLink
                   to={to}
                   end={to === '/dashboard' || to === '/'}
                   className={({ isActive }) =>
-                    `text-[10px] font-bold uppercase tracking-[0.15em] transition-opacity duration-300 
-                     ${isActive ? 'opacity-100' : 'opacity-60 hover:opacity-100'} 
-                     text-white`
+                    `text-[11px] font-bold uppercase tracking-[0.16em] font-['Inter_Tight'] transition-all duration-200 ${
+                      isActive ? 'text-[#0B0B0C] opacity-100 font-extrabold' : 'text-[#2A2D31] opacity-70 hover:opacity-100'
+                    }`
                   }
                 >
                   {label}
                 </NavLink>
                 {index < arr.length - 1 && (
-                  <span className={`text-[10px] font-light transition-colors duration-300 text-white/30`}>+</span>
+                  <span className="text-[10px] text-[#2A2D31]/30 select-none font-light">+</span>
                 )}
               </div>
             ))}
           </nav>
 
-          {/* Right side: Actions + Profile */}
-          <div className="hidden md:flex items-center justify-end gap-6 flex-1">
-
+          {/* Right: Actions / Auth / Profile */}
+          <div className="hidden md:flex items-center justify-end gap-5 flex-1">
             {user ? (
-              <button
-                onClick={() => {
-                  const dashboardUrl = role === 'admin' ? '/admin' : role === 'user' ? '/dashboard' : '/trainer/dashboard'
-                  navigate(dashboardUrl)
-                }}
-                className={`text-[10px] font-bold uppercase tracking-[0.15em] transition-opacity duration-300 opacity-80 hover:opacity-100 cursor-pointer text-white`}
-              >
-                DASHBOARD
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => {
+                    const dashboardUrl =
+                      role === 'admin'
+                        ? '/admin'
+                        : role === 'manager'
+                        ? '/manager/dashboard'
+                        : role === 'user'
+                        ? '/dashboard'
+                        : '/trainer/dashboard'
+                    navigate(dashboardUrl)
+                  }}
+                  className="text-[11px] font-bold uppercase tracking-[0.16em] font-['Inter_Tight'] text-[#0B0B0C] hover:opacity-75 transition-opacity cursor-pointer"
+                >
+                  Dashboard
+                </button>
+
+                {/* Profile Avatar Dropdown */}
+                <div className="relative" ref={profileDropdownRef}>
+                  <button
+                    onClick={() => setProfileOpen(!profileOpen)}
+                    aria-label="User profile menu"
+                    className="flex items-center justify-center w-9 h-9 rounded-full bg-black/5 hover:bg-black/10 border border-black/10 transition-colors cursor-pointer text-[#0B0B0C]"
+                  >
+                    <User size={16} />
+                  </button>
+
+                  {profileOpen && (
+                    <div className="absolute top-[125%] right-0 w-60 rounded-[20px] glass-l3 border border-white/80 shadow-[0_16px_40px_rgba(11,11,12,0.12)] p-2 z-dropdown animate-in fade-in duration-200">
+                      <div className="px-4 py-3 border-b border-black/10 mb-1">
+                        <p className="font-bold text-sm text-[#0B0B0C] font-['Inter_Tight'] truncate">
+                          {user?.name || 'User'}
+                        </p>
+                        <p className="text-xs text-[#55595F] font-['Inter_Tight'] truncate">
+                          {user?.email}
+                        </p>
+                      </div>
+
+                      <Link
+                        to={
+                          role === 'trainer' || role === 'wellness_coach'
+                            ? '/trainer/profile'
+                            : role === 'admin'
+                            ? '/admin'
+                            : '/dashboard/profile'
+                        }
+                        onClick={() => setProfileOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-[#2A2D31] hover:bg-black/5 hover:text-[#0B0B0C] transition-colors"
+                      >
+                        <User size={15} /> My Profile
+                      </Link>
+
+                      <div className="h-px my-1 bg-black/10" />
+
+                      <button
+                        onClick={async () => {
+                          setProfileOpen(false)
+                          await logout()
+                          navigate('/')
+                        }}
+                        className="w-full flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-[#B42318] hover:bg-red-500/10 transition-colors cursor-pointer"
+                      >
+                        <LogOut size={15} /> Sign Out
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
             ) : (
-              <>
+              <div className="flex items-center gap-4">
                 <Link
                   to="/auth/login"
-                  className={`text-[10px] font-bold uppercase tracking-[0.15em] transition-opacity duration-300 opacity-60 hover:opacity-100 text-white`}
+                  className="text-[11px] font-bold uppercase tracking-[0.16em] font-['Inter_Tight'] text-[#2A2D31] hover:text-[#0B0B0C] transition-colors"
                 >
-                  LOG IN
+                  Log In
                 </Link>
 
-                <button
+                <Button
                   onClick={() => navigate('/auth/register')}
-                  className={`text-[10px] font-bold uppercase tracking-[0.15em] transition-opacity duration-300 opacity-100 hover:opacity-70 cursor-pointer text-white`}
+                  variant="primary"
+                  size="sm"
                 >
-                  GET STARTED
-                </button>
-              </>
-            )}
-
-            {/* Profile avatar — only when logged in */}
-            {user && (
-              <div className="relative" ref={profileDropdownRef}>
-                <button
-                  onClick={() => setProfileOpen(!profileOpen)}
-                  className={`relative flex items-center justify-center w-8 h-8 rounded-full bg-transparent transition-opacity duration-300 opacity-60 hover:opacity-100 cursor-pointer text-white`}
-                  title="My Profile"
-                >
-                  <User size={16} />
-                </button>
-
-                {profileOpen && (
-                  <div className={`absolute top-[120%] right-0 w-56 border rounded-2xl shadow-2xl overflow-hidden py-2 animate-in fade-in slide-in-from-top-4 z-50 ${isHome ? 'bg-[#111318] border-white/10 text-white' : 'bg-white border-gray-100 text-[#0F172A]'}`}>
-                    <div className={`px-4 py-3 border-b mb-2 ${isHome ? 'border-white/10' : 'border-gray-100'}`}>
-                      <p className="font-bold truncate">{user?.name || 'User'}</p>
-                      <p className={`text-xs truncate ${isHome ? 'text-gray-400' : 'text-gray-500'}`}>{user?.email}</p>
-                    </div>
-                    
-                    <Link
-                      to={role === 'trainer' || role === 'wellness_coach' ? '/trainer/profile' : role === 'admin' ? '/admin' : '/dashboard/profile'}
-                      onClick={() => setProfileOpen(false)}
-                      className={`flex items-center gap-3 px-4 py-2 text-sm transition-colors ${isHome ? 'text-gray-300 hover:text-white hover:bg-white/5' : 'text-gray-600 hover:text-[#0F172A] hover:bg-gray-50'}`}
-                    >
-                      <User size={16} /> My Profile
-                    </Link>
-
-                    {role !== 'user' && (
-                      <button onClick={() => {
-                        setProfileOpen(false);
-                        const dashboardUrl = role === 'admin' ? '/admin' : '/trainer/dashboard';
-                        navigate(dashboardUrl)
-                      }} className={`w-full flex items-center gap-3 px-4 py-2 text-sm transition-colors ${isHome ? 'text-gray-300 hover:text-white hover:bg-white/5' : 'text-gray-600 hover:text-[#0F172A] hover:bg-gray-50'}`}>
-                        Dashboard
-                      </button>
-                    )}
-                    
-                    <div className={`h-px my-2 ${isHome ? 'bg-white/10' : 'bg-gray-100'}`} />
-                    
-                    <button onClick={async () => {
-                      setProfileOpen(false);
-                      await logout();
-                      navigate('/');
-                    }} className="w-full flex items-center gap-3 px-4 py-2 text-sm text-red-400 hover:text-red-500 hover:bg-red-400/10 transition-colors">
-                      <LogOut size={16} /> Sign Out
-                    </button>
-                  </div>
-                )}
+                  Get Started
+                </Button>
               </div>
             )}
           </div>
 
-          {/* Mobile hamburger */}
+          {/* Mobile Menu Hamburger */}
           <div className="ml-auto md:hidden flex items-center gap-2">
             <button
               onClick={() => setMenuOpen(!menuOpen)}
-              className={`p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg transition-colors duration-300 text-white hover:bg-white/10 active:bg-white/20`}
-              aria-label={menuOpen ? "Close menu" : "Open menu"}
+              className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-black/5 hover:bg-black/10 text-[#0B0B0C] transition-colors cursor-pointer"
+              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
             >
-              {menuOpen ? <X size={24} /> : <Menu size={24} />}
+              {menuOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
           </div>
         </div>
       </div>
 
-      {/* Mobile Menu Backdrop & Drawer */}
+      {/* Mobile Drawer */}
       {menuOpen && (
         <>
-          <div 
-            className="md:hidden fixed inset-0 top-[100%] bg-black/60 backdrop-blur-sm z-40 animate-in fade-in"
+          <div
+            className="md:hidden fixed inset-0 top-[100%] bg-black/40 backdrop-blur-sm z-40 animate-in fade-in"
             onClick={() => setMenuOpen(false)}
           />
-          <div className={`md:hidden absolute top-full left-0 w-full p-6 flex flex-col gap-4 border-b shadow-2xl z-50 animate-in slide-in-from-top-2 ${isHome ? 'bg-[#090A0F] border-white/10' : 'bg-white shadow-lg border-gray-100'}`}>
-            {/* Nav Links */}
-            {getNavLinks(user, role, subscriptionTier).map(({ label, to }) => (
-               <NavLink 
-                 key={to} 
-                 to={to} 
-                 onClick={() => setMenuOpen(false)} 
-                 className={({ isActive }) => `text-sm font-bold uppercase tracking-widest py-2.5 min-h-[44px] flex items-center transition-colors ${isActive ? 'text-[#F97316]' : `${isHome ? 'text-gray-300 hover:text-white' : 'text-[#64748B] hover:text-[#F97316]'}`}`}
-               >
-                 {label}
-               </NavLink>
+          <div className="md:hidden absolute top-full left-0 w-full p-6 flex flex-col gap-3 glass-l3 border-b border-black/10 shadow-2xl z-50 animate-in slide-in-from-top-2">
+            {navLinks.map(({ label, to }) => (
+              <NavLink
+                key={to}
+                to={to}
+                onClick={() => setMenuOpen(false)}
+                className={({ isActive }) =>
+                  `text-sm font-bold uppercase tracking-widest py-2.5 min-h-[44px] flex items-center font-['Inter_Tight'] transition-colors ${
+                    isActive ? 'text-[#0B0B0C] font-black' : 'text-[#55595F] hover:text-[#0B0B0C]'
+                  }`
+                }
+              >
+                {label}
+              </NavLink>
             ))}
-            <hr className={isHome ? 'border-white/10' : 'border-gray-100'} />
+
+            <div className="h-px bg-black/10 my-2" />
 
             {user ? (
-              role === 'user' ? (
-                <button 
+              <div className="flex flex-col gap-2">
+                <Button
                   onClick={() => {
                     setMenuOpen(false)
-                    navigate('/dashboard')
-                  }} 
-                  className="bg-[#F97316] text-white shadow-[0_4px_14px_rgba(249,115,22,0.3)] text-center py-3.5 min-h-[44px] rounded-full font-bold text-xs uppercase tracking-wider hover:bg-[#EA580C] active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center"
+                    navigate(role === 'admin' ? '/admin' : role === 'manager' ? '/manager/dashboard' : role === 'user' ? '/dashboard' : '/trainer/dashboard')
+                  }}
+                  variant="primary"
+                  size="md"
+                  fullWidth
                 >
-                  Dashboard
-                </button>
-              ) : (
-                <button 
-                  onClick={() => {
+                  Go to Dashboard
+                </Button>
+                <Button
+                  onClick={async () => {
                     setMenuOpen(false)
-                    const dashboardUrl = role === 'admin' ? '/admin' : '/trainer/dashboard'
-                    navigate(dashboardUrl)
-                  }} 
-                  className="bg-[#F97316] text-white shadow-[0_4px_14px_rgba(249,115,22,0.3)] text-center py-3.5 min-h-[44px] rounded-full font-bold text-xs uppercase tracking-wider hover:bg-[#EA580C] active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center"
+                    await logout()
+                    navigate('/')
+                  }}
+                  variant="ghost"
+                  size="sm"
+                  fullWidth
                 >
-                  Dashboard
-                </button>
-              )
+                  Sign Out
+                </Button>
+              </div>
             ) : (
-              <div className="flex flex-col gap-3">
-                <Link to="/auth/login" onClick={() => setMenuOpen(false)} className={`text-sm font-bold uppercase tracking-widest py-2.5 min-h-[44px] flex items-center ${isHome ? 'text-gray-300 hover:text-white' : 'text-[#64748B] hover:text-[#F97316]'}`}>
-                  Log in
-                </Link>
-                <button onClick={() => { setMenuOpen(false); navigate('/auth/register'); }} className="bg-[#F97316] text-white shadow-[0_4px_14px_rgba(249,115,22,0.3)] text-center py-3.5 min-h-[44px] rounded-full font-bold text-xs uppercase tracking-wider hover:bg-[#EA580C] active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center">
+              <div className="flex flex-col gap-2.5">
+                <Button
+                  onClick={() => {
+                    setMenuOpen(false)
+                    navigate('/auth/login')
+                  }}
+                  variant="secondary"
+                  size="md"
+                  fullWidth
+                >
+                  Log In
+                </Button>
+                <Button
+                  onClick={() => {
+                    setMenuOpen(false)
+                    navigate('/auth/register')
+                  }}
+                  variant="primary"
+                  size="md"
+                  fullWidth
+                >
                   Get Started
-                </button>
+                </Button>
               </div>
             )}
           </div>

@@ -1,23 +1,35 @@
+import { useEffect } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
-import { useTheme } from '../context/ThemeContext'
 
 export default function MainLayout() {
   const location = useLocation()
-  const { theme } = useTheme()
-  
-  // If we're on the home page, the content should flow under the transparent navbar.
-  // For all other pages, we add top padding so the fixed navbar doesn't cover content.
-  const isHome = location.pathname === '/'
-  const themeClass = theme === 'light' ? 'theme-light' : 'theme-dark'
+
+  // Scroll to top on route change
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [location.pathname])
+
+  // On the home page, trainers page, and plans page, content flows under the transparent navbar
+  const isHome = location.pathname === '/' || location.pathname === '/trainers' || location.pathname === '/plans'
 
   return (
-    <div className={`flex flex-col min-h-screen bg-[#030712] text-white ${themeClass}`}>
+    <div className="flex flex-col min-h-screen bg-canvas text-[#0B0B0C] font-['Inter_Tight'] selection:bg-[#0B0B0C] selection:text-white">
+      {/* Accessible skip link */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 z-[999] px-4 py-2 bg-[#0B0B0C] text-white rounded-full text-xs font-bold uppercase tracking-wider shadow-lg"
+      >
+        Skip to content
+      </a>
+
       <Navbar />
-      <main className={`flex-1 ${!isHome ? 'pt-20' : ''}`}>
+
+      <main id="main-content" className={`flex-1 ${!isHome ? 'pt-20' : ''}`}>
         <Outlet />
       </main>
+
       {!isHome && <Footer />}
     </div>
   )

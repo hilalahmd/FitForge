@@ -1,12 +1,15 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Check, Sparkles, Shield, ArrowRight, Star, Video, Zap, Award, CheckCircle2 } from 'lucide-react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Check, Shield, ArrowRight, Star, Video, Zap, Award, CheckCircle2 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useAuth } from '../../../shared/context/AuthContext'
+import { LabelBox, PlusChip } from '../../../shared/components/EditorialPrimitives'
 
 export default function PricingSection() {
   const navigate = useNavigate()
   const { user } = useAuth()
+  const [searchParams] = useSearchParams()
+  const trainerId = searchParams.get('trainerId')
   const [selectedPlanId, setSelectedPlanId] = useState('wellness')
   const [billingCycle, setBillingCycle] = useState('monthly') // 'monthly' | 'annual'
 
@@ -38,7 +41,7 @@ export default function PricingSection() {
       monthlyPrice: 999,
       annualPrice: 799,
       prefix: 'Starts from',
-      badge: '⚡ MOST POPULAR',
+      badge: 'MOST POPULAR',
       icon: Award,
       cta: 'Browse Wellness Coaches',
       route: '/trainers?type=wellness',
@@ -59,7 +62,7 @@ export default function PricingSection() {
       monthlyPrice: 2499,
       annualPrice: 1999,
       prefix: 'Starts from',
-      badge: '✦ ULTIMATE PRO',
+      badge: 'ULTIMATE PRO',
       icon: Video,
       cta: 'Browse PT Coaches',
       route: '/trainers?type=personal_training',
@@ -79,75 +82,51 @@ export default function PricingSection() {
   const currentPrice = billingCycle === 'annual' ? activePlan.annualPrice : activePlan.monthlyPrice
 
   return (
-    <section className="w-full h-full flex flex-col justify-center items-center bg-black text-white px-4 sm:px-6 lg:px-8 py-3 overflow-hidden select-none relative z-20">
-      
-      {/* Background Video (Black & White Luxury Theme - Brightened) */}
-      <div className="absolute inset-0 w-full h-full overflow-hidden z-0 pointer-events-none">
-        <video
-          autoPlay
-          loop
-          muted
-          playsInline
-          className="w-full h-full object-cover grayscale opacity-55 filter brightness-110 contrast-110 mix-blend-luminosity scale-105"
-        >
-          <source src="/videos/hero-bg.mp4" type="video/mp4" />
-        </video>
-        {/* Balanced gradient overlays for high visibility with crisp text readability */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-black/70"></div>
-      </div>
-
-      {/* Ambient Lighting */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] bg-white/[0.04] blur-[160px] pointer-events-none rounded-full z-[1]" />
-
+    <section className="w-full h-full flex flex-col justify-center items-center bg-transparent text-[#0B0B0C] px-4 sm:px-6 lg:px-8 py-3 overflow-hidden select-none relative z-20 font-['Inter_Tight']">
       <div className="max-w-6xl w-full mx-auto flex flex-col justify-between h-full max-h-[94vh] relative z-10 py-1">
-        
         {/* Header Bar */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0 pb-2">
           <div>
-            <div className="inline-flex items-center gap-2 text-gray-400 text-[10px] font-bold uppercase tracking-widest mb-1">
-              <Sparkles size={12} className="text-white animate-pulse" />
-              <span>HOVER-ACTIVATED LUXURY PRICING</span>
-            </div>
-            <h2 className="text-xl sm:text-3xl font-black font-['Syne'] uppercase tracking-tight text-white">
-              CHOOSE YOUR <span className="text-gray-500">LEVEL</span>
+            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#55595F] block mb-1">
+              SUBSCRIPTION ARCHITECTURE
+            </span>
+            <h2 className="text-xl sm:text-3xl font-black font-['Syne'] uppercase tracking-tight text-[#0B0B0C]">
+              CHOOSE YOUR <span className="text-[#55595F]">TIER</span>
             </h2>
           </div>
 
-          {/* Billing Switcher - Hover/Click Activated */}
-          <div className="inline-flex items-center gap-6">
+          {/* Billing Switcher */}
+          <div className="inline-flex p-1 rounded-full bg-black/[0.06] border border-black/[0.08] backdrop-blur-md">
             <button
-              onMouseEnter={() => setBillingCycle('monthly')}
               onClick={() => setBillingCycle('monthly')}
-              className={`text-xs font-extrabold uppercase tracking-wider transition-all duration-300 py-1 cursor-pointer ${
+              className={`text-xs font-bold uppercase tracking-wider py-1.5 px-4 rounded-full transition-all duration-200 cursor-pointer ${
                 billingCycle === 'monthly'
-                  ? 'text-white border-b-2 border-white'
-                  : 'text-gray-500 hover:text-gray-300 border-b-2 border-transparent'
+                  ? 'bg-[#0B0B0C] text-white shadow-xs'
+                  : 'text-[#55595F] hover:text-[#0B0B0C]'
               }`}
             >
               Monthly
             </button>
 
             <button
-              onMouseEnter={() => setBillingCycle('annual')}
               onClick={() => setBillingCycle('annual')}
-              className={`text-xs font-extrabold uppercase tracking-wider transition-all duration-300 py-1 flex items-center gap-1.5 cursor-pointer ${
+              className={`text-xs font-bold uppercase tracking-wider py-1.5 px-4 rounded-full transition-all duration-200 flex items-center gap-1.5 cursor-pointer ${
                 billingCycle === 'annual'
-                  ? 'text-white border-b-2 border-white'
-                  : 'text-gray-500 hover:text-gray-300 border-b-2 border-transparent'
+                  ? 'bg-[#0B0B0C] text-white shadow-xs'
+                  : 'text-[#55595F] hover:text-[#0B0B0C]'
               }`}
             >
-              <span>Annually</span>
-              <span className="px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-normal bg-white text-black">
-                SAVE 20%
+              <span>Annual</span>
+              <span className="px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-normal bg-white text-[#0B0B0C]">
+                -20%
               </span>
             </button>
           </div>
         </div>
 
         {/* Split Layout Body */}
-        <div className="grid lg:grid-cols-12 gap-8 items-stretch flex-1 min-h-0 py-3">
-          
-          {/* Left Column: Plan Selector (Hover-to-Select) */}
+        <div className="grid lg:grid-cols-12 gap-6 items-stretch flex-1 min-h-0 py-2">
+          {/* Left Column: Plan Selector */}
           <div className="lg:col-span-5 flex flex-col justify-center gap-2.5">
             {plans.map((plan) => {
               const isSelected = plan.id === selectedPlanId
@@ -157,54 +136,44 @@ export default function PricingSection() {
               return (
                 <div
                   key={plan.id}
-                  onMouseEnter={() => setSelectedPlanId(plan.id)}
                   onClick={() => setSelectedPlanId(plan.id)}
-                  className={`group relative text-left py-3.5 px-4 rounded-2xl transition-all duration-300 flex items-center justify-between cursor-pointer border ${
-                    isSelected 
-                    ? 'bg-white/10 border-white/30 opacity-100 shadow-xl' 
-                    : 'bg-black/40 border-white/5 opacity-50 hover:opacity-90 hover:bg-white/5'
+                  className={`group relative text-left py-3.5 px-5 rounded-[20px] transition-all duration-200 flex items-center justify-between cursor-pointer border ${
+                    isSelected
+                      ? 'glass-l3 border-black/20 shadow-[0_8px_24px_rgba(11,11,12,0.08)]'
+                      : 'bg-white/40 hover:bg-white/70 border-white/60 opacity-80 hover:opacity-100'
                   }`}
                 >
                   <div className="flex items-center gap-3 sm:gap-4">
-                    {/* Active Brightness Indicator Bar */}
-                    <div className={`w-1 h-8 rounded-full transition-all duration-300 ${
-                      isSelected ? 'bg-white shadow-[0_0_15px_rgba(255,255,255,1)]' : 'bg-transparent'
-                    }`} />
-
-                    <div className={`transition-colors duration-200 ${isSelected ? 'text-white' : 'text-gray-500'}`}>
-                      <PlanIcon size={20} />
+                    <div
+                      className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
+                        isSelected ? 'bg-[#0B0B0C] text-white' : 'bg-black/5 text-[#55595F]'
+                      }`}
+                    >
+                      <PlanIcon size={18} />
                     </div>
 
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className={`text-base sm:text-lg font-black uppercase font-['Syne'] tracking-wide transition-all duration-200 ${
-                          isSelected ? 'text-white drop-shadow-[0_0_10px_rgba(255,255,255,0.4)]' : 'text-gray-400'
-                        }`}>
+                        <span className="text-base sm:text-lg font-bold uppercase font-['Inter_Tight'] tracking-tight text-[#0B0B0C]">
                           {plan.name}
                         </span>
                         {plan.badge && isSelected && (
-                          <span className="text-[8px] font-black px-2 py-0.5 rounded uppercase tracking-wider text-black bg-white">
-                            POPULAR
-                          </span>
+                          <LabelBox className="text-[9px] py-0.5 px-2">
+                            {plan.badge}
+                          </LabelBox>
                         )}
                       </div>
-                      <p className={`text-xs font-medium transition-colors duration-200 ${
-                        isSelected ? 'text-gray-300' : 'text-gray-500'
-                      }`}>
+                      <p className="text-xs text-[#55595F] font-medium font-['Inter_Tight']">
                         {plan.tagline}
                       </p>
                     </div>
                   </div>
 
                   <div className="text-right shrink-0">
-                    <span className={`text-xl sm:text-2xl font-black block font-['Syne'] transition-all duration-200 ${
-                      isSelected ? 'text-white drop-shadow-[0_0_10px_rgba(255,255,255,0.4)]' : 'text-gray-500'
-                    }`}>
+                    <span className="text-xl sm:text-2xl font-black block font-['Syne'] text-[#0B0B0C] tabular-nums">
                       ₹{planPrice.toLocaleString()}
                     </span>
-                    <span className={`text-[10px] font-semibold transition-colors duration-200 ${
-                      isSelected ? 'text-gray-400' : 'text-gray-600'
-                    }`}>
+                    <span className="text-[10px] font-semibold text-[#55595F] font-['Inter_Tight']">
                       /mo
                     </span>
                   </div>
@@ -222,37 +191,37 @@ export default function PricingSection() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.15 }}
-                className="flex-1 flex flex-col justify-between p-6 sm:p-8 rounded-3xl bg-black/80 border border-white/20 backdrop-blur-2xl shadow-2xl relative"
+                className="flex-1 flex flex-col justify-between p-6 sm:p-8 rounded-[28px] glass-l3 border border-white/80 shadow-[0_16px_48px_rgba(11,11,12,0.08)] relative"
               >
                 <div>
                   {/* Top Details Header */}
-                  <div className="flex flex-wrap items-start justify-between gap-3 pb-5">
+                  <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-black/10">
                     <div>
-                      <span className="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest block mb-1">
-                        SELECTED MEMBERSHIP
+                      <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#55595F] block mb-1">
+                        SELECTED PLAN
                       </span>
-                      <h3 className="text-2xl sm:text-3xl font-black text-white uppercase font-['Syne'] tracking-wide drop-shadow-[0_0_12px_rgba(255,255,255,0.2)]">
+                      <h3 className="text-2xl sm:text-3xl font-black text-[#0B0B0C] uppercase font-['Inter_Tight'] tracking-tight">
                         {activePlan.name}
                       </h3>
-                      <p className="text-xs text-gray-400 mt-1 max-w-md font-medium">
+                      <p className="text-xs text-[#55595F] mt-1 max-w-md font-medium leading-relaxed">
                         {activePlan.summary}
                       </p>
                     </div>
 
                     <div className="text-right">
                       {activePlan.prefix && (
-                        <span className="text-[9px] font-bold text-gray-400 uppercase tracking-widest block mb-0.5">
+                        <span className="text-[9px] font-bold text-[#55595F] uppercase tracking-wider block mb-0.5">
                           {activePlan.prefix}
                         </span>
                       )}
                       <div className="flex items-baseline gap-1">
-                        <span className="text-4xl sm:text-5xl font-black text-white tracking-tight font-['Syne'] drop-shadow-[0_0_15px_rgba(255,255,255,0.3)]">
+                        <span className="text-4xl sm:text-5xl font-black text-[#0B0B0C] tracking-tight font-['Syne'] tabular-nums">
                           ₹{currentPrice.toLocaleString()}
                         </span>
-                        <span className="text-gray-400 text-xs font-semibold">/month</span>
+                        <span className="text-[#55595F] text-xs font-semibold">/month</span>
                       </div>
                       {billingCycle === 'annual' && currentPrice > 0 && (
-                        <span className="text-[10px] font-semibold text-gray-400 mt-0.5 block">
+                        <span className="text-[10px] font-semibold text-[#55595F] mt-0.5 block">
                           Billed annually (₹{(currentPrice * 12).toLocaleString()}/yr)
                         </span>
                       )}
@@ -261,25 +230,31 @@ export default function PricingSection() {
 
                   {/* Feature Checklist Grid */}
                   <div className="py-4">
-                    <span className="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest block mb-3">
-                      INCLUDED IN THIS PLAN:
+                    <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#55595F] block mb-3">
+                      INCLUDED FEATURES
                     </span>
-                    <div className="grid sm:grid-cols-2 gap-3">
+                    <div className="grid sm:grid-cols-2 gap-2.5">
                       {activePlan.features.map((feat, idx) => {
                         const isIncluded = feat.status === 'Included'
                         return (
-                          <div 
-                            key={idx} 
-                            className={`flex items-center gap-2.5 text-xs p-3 rounded-xl transition-colors border ${
-                              isIncluded 
-                                ? (feat.highlight ? 'bg-white/15 text-white font-bold border-white/20' : 'bg-white/5 text-gray-200 border-white/10') 
-                                : 'bg-black/40 text-gray-600 line-through border-transparent'
+                          <div
+                            key={idx}
+                            className={`flex items-center gap-2.5 text-xs py-1.5 font-['Inter_Tight'] ${
+                              isIncluded
+                                ? feat.highlight
+                                  ? 'text-[#0B0B0C] font-bold'
+                                  : 'text-[#2A2D31]'
+                                : 'text-[#9EA3A9] line-through'
                             }`}
                           >
-                            <div className={`shrink-0 rounded-full p-0.5 ${
-                              isIncluded ? 'text-white' : 'text-gray-700'
-                            }`}>
-                              <Check size={12} strokeWidth={3} />
+                            <div className="shrink-0">
+                              {isIncluded ? (
+                                <PlusChip />
+                              ) : (
+                                <span className="w-3.5 h-3.5 rounded-full bg-black/10 inline-flex items-center justify-center text-[9px] text-[#9EA3A9]">
+                                  –
+                                </span>
+                              )}
                             </div>
                             <span className="truncate">{feat.text}</span>
                           </div>
@@ -290,54 +265,63 @@ export default function PricingSection() {
                 </div>
 
                 {/* Bottom Action CTA */}
-                <div className="pt-4 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-white/10">
-                  <div className="text-xs text-gray-400 font-medium">
-                    ✦ <span className="text-white font-semibold">7-Day Free Trial</span> · Instant 1-Click Cancellation
+                <div className="pt-4 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-black/10">
+                  <div className="text-xs text-[#55595F] font-medium">
+                    <span className="text-[#0B0B0C] font-bold">7-Day Free Trial</span> · Instant 1-Click Cancellation
                   </div>
 
                   {(() => {
                     let ctaText = activePlan.cta
                     let targetRoute = activePlan.route
 
-                    if (user && activePlan.id === 'free') {
+                    if (trainerId && activePlan.id !== 'free') {
+                      ctaText = `Subscribe to ${activePlan.name}`
+                      targetRoute = user
+                        ? `/dashboard/subscription?trainerId=${trainerId}&plan=${activePlan.id}`
+                        : `/auth/register?redirect=${encodeURIComponent(`/dashboard/subscription?trainerId=${trainerId}&plan=${activePlan.id}`)}`
+                    } else if (user && activePlan.id === 'free') {
                       ctaText = 'Go to Dashboard'
-                      targetRoute = user.role === 'admin' ? '/admin' : user.role === 'user' ? '/dashboard' : '/trainer/dashboard'
+                      targetRoute =
+                        user.role === 'admin'
+                          ? '/admin'
+                          : user.role === 'manager'
+                          ? '/manager/dashboard'
+                          : user.role === 'user'
+                          ? '/dashboard'
+                          : '/trainer/dashboard'
                     }
 
                     return (
                       <button
                         onClick={() => navigate(targetRoute)}
-                        className="w-full sm:w-auto py-3 px-8 rounded-xl font-extrabold text-xs uppercase tracking-wider text-black bg-white hover:bg-gray-200 shadow-[0_4px_20px_rgba(255,255,255,0.25)] transition-all flex items-center justify-center gap-2 group cursor-pointer"
+                        className="w-full sm:w-auto py-3 px-8 rounded-full bg-[#0B0B0C] text-white font-bold text-xs uppercase tracking-[0.14em] font-['Inter_Tight'] hover:bg-[#2A2D31] active:scale-[0.98] transition-all flex items-center justify-center gap-2 shadow-sm cursor-pointer"
                       >
                         <span>{ctaText}</span>
-                        <ArrowRight size={14} className="transition-transform duration-300 group-hover:translate-x-1" />
+                        <ArrowRight size={14} />
                       </button>
                     )
                   })()}
                 </div>
-
               </motion.div>
             </AnimatePresence>
           </div>
-
         </div>
 
-        {/* Footer Bar */}
-        <div className="shrink-0 flex items-center justify-center gap-8 text-[11px] text-gray-400 font-medium pt-2">
+        {/* Footer Guarantee Bar */}
+        <div className="shrink-0 flex items-center justify-center gap-8 text-[11px] text-[#55595F] font-medium pt-2 border-t border-black/5">
           <div className="flex items-center gap-1.5">
-            <Shield size={13} className="text-white" />
+            <Shield size={13} className="text-[#0B0B0C]" />
             <span>Risk-Free Guarantee</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <CheckCircle2 size={13} className="text-white" />
+            <CheckCircle2 size={13} className="text-[#0B0B0C]" />
             <span>Transparent Pricing</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <Star size={13} className="text-white" />
+            <Star size={13} className="text-[#0B0B0C]" />
             <span>Certified Fitness Coaches</span>
           </div>
         </div>
-
       </div>
     </section>
   )

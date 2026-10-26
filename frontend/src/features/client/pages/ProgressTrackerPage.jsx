@@ -53,7 +53,7 @@ function AnimatedStat({ target, duration = 1200, delay = 0, decimals = 0 }) {
 }
 
 // ─── Mini SVG Line Chart (Scroll Scrubbed & Morphing) ──────────────────────
-function LineChartSVG({ data, color = '#C4F135', height = 120 }) {
+function LineChartSVG({ data, color = '#0B0B0C', height = 120 }) {
   const containerRef = useRef(null)
   const { scrollYProgress } = useScroll({
     target: containerRef,
@@ -158,7 +158,7 @@ function ChartPoint({ p, i, pointsLength, scrollYProgress, color }) {
 }
 
 // ─── Mini SVG Bar Chart (Scroll Scrubbed & Morphing) ───────────────────────
-function BarChartSVG({ data, color = '#C4F135', height = 120 }) {
+function BarChartSVG({ data, color = '#0B0B0C', height = 120 }) {
   const containerRef = useRef(null)
   const { scrollYProgress } = useScroll({
     target: containerRef,
@@ -224,7 +224,7 @@ function Bar({ x, targetBarH, height, barW, scrollYProgress, start, end }) {
   )
 }
 
-const GLASS = 'bg-white/[0.03] backdrop-blur-2xl border border-white/[0.08] shadow-[0_8px_32px_rgba(0,0,0,0.2)] rounded-[24px] hover:border-white/[0.12] transition-colors'
+const GLASS = 'bg-white/75 backdrop-blur-md border border-white/50 shadow-sm rounded-[24px] hover:border-white transition-colors'
 
 export default function ProgressTrackerPage() {
   const [strengthExercise, setStrengthExercise] = useState('Bench Press')
@@ -504,14 +504,14 @@ export default function ProgressTrackerPage() {
   const strengthData = exerciseData[strengthExercise] || []
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8 relative z-10 pt-4 md:pt-6 pb-20" aria-live="polite">
+    <div className="font-editorial text-ink-950 max-w-7xl mx-auto space-y-8 relative z-10 pt-4 md:pt-6 pb-20" aria-live="polite">
       
       {/* Spotlight Animations */}
       <style>{`
         @keyframes spotlightPulseWarning {
-          0% { box-shadow: 0 0 0 rgba(196,241,53,0); background: rgba(196,241,53,0.02); border-color: rgba(196,241,53,0.05); }
-          50% { box-shadow: 0 0 30px rgba(196,241,53,0.3); background: rgba(196,241,53,0.12); border-color: rgba(196,241,53,0.3); }
-          100% { box-shadow: 0 4px 16px rgba(196,241,53,0.05); background: rgba(196,241,53,0.05); border-color: rgba(196,241,53,0.2); }
+          0% { box-shadow: 0 0 0 rgba(196,241,53,0); background: rgba(196,241,53,0.02); border-color: rgba(11,11,12,0.04); }
+          50% { box-shadow: 0 0 30px rgba(11,11,12,0.1); background: rgba(196,241,53,0.12); border-color: rgba(11,11,12,0.1); }
+          100% { box-shadow: 0 4px 16px rgba(11,11,12,0.04); background: rgba(11,11,12,0.04); border-color: rgba(196,241,53,0.2); }
         }
         @keyframes spotlightPulseSuccess {
           0% { box-shadow: 0 0 0 rgba(34,197,94,0); background: rgba(34,197,94,0.02); border-color: rgba(34,197,94,0.05); }
@@ -529,15 +529,15 @@ export default function ProgressTrackerPage() {
       {/* Ambient glow with parallax */}
       <motion.div className="fixed inset-0 pointer-events-none z-0 overflow-hidden" style={{ y: yParallax }}>
         <div className="absolute top-[-10%] left-1/2 -translate-x-1/2 w-[800px] h-[500px] rounded-full"
-          style={{ background: 'radial-gradient(circle, rgba(196,241,53,0.03) 0%, transparent 70%)' }} />
+          style={{ background: 'radial-gradient(circle, rgba(196,241,53,0.08) 0%, transparent 70%)' }} />
       </motion.div>
 
       {/* Header */}
       <ScrollReveal>
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 relative z-10">
           <div>
-            <h1 className="text-3xl md:text-[34px] font-black text-white font-['Syne'] tracking-tight">Progress Tracker</h1>
-            <p className="text-gray-500 mt-1 font-medium text-[15px]">Visualize your transformation.</p>
+            <h1 className="text-3xl md:text-[34px] font-black text-ink-950 font-['Syne'] tracking-tight">Progress Tracker</h1>
+            <p className="text-ink-500 mt-1 font-medium text-[15px]">Visualize your transformation.</p>
           </div>
           {activeTab === 'metrics' && (
             <button
@@ -548,8 +548,8 @@ export default function ProgressTrackerPage() {
                 setFormMeasurements(measurements.reduce((acc, m) => ({ ...acc, [m.label]: m.value }), {}))
                 setModalOpen(true)
               }}
-              className="px-6 py-3 rounded-full text-[13px] font-black transition-all active:scale-95 hover:-translate-y-0.5 cursor-pointer shadow-[0_4px_16px_rgba(196,241,53,0.3)]"
-              style={{ background: 'linear-gradient(135deg, #C4F135, #a3d625)', color: '#0a0a0b' }}
+              className="px-6 py-3 rounded-full text-[13px] font-black transition-all active:scale-95 hover:-translate-y-0.5 cursor-pointer shadow-[0_4px_16px_rgba(11,11,12,0.1)]"
+              style={{ background: '#0B0B0C', color: '#0a0a0b' }}
             >
               Log Today's Metrics
             </button>
@@ -560,13 +560,13 @@ export default function ProgressTrackerPage() {
       {/* Demo data notice */}
       {!hasLoggedData && (
         <ScrollReveal delay={0.1}>
-          <div className="flex items-start gap-3 px-5 py-4 bg-[rgba(196,241,53,0.05)] border border-[rgba(196,241,53,0.2)] rounded-[16px] text-[13px] shadow-[0_4px_16px_rgba(196,241,53,0.05)] relative z-10">
-            <Info size={18} className="text-[#C4F135] shrink-0 mt-0.5" />
-            <p className="text-[#C4F135]/90 font-medium">
-              <span className="font-bold text-[#C4F135]">Sample data shown.</span> These are demo values — tap{' '}
+          <div className="flex items-start gap-3 px-5 py-4 bg-[rgba(255,255,255,0.7)] border border-[rgba(11,11,12,0.1)] rounded-[16px] text-[13px] shadow-[0_4px_16px_rgba(11,11,12,0.04)] relative z-10">
+            <Info size={18} className="text-[#0B0B0C] shrink-0 mt-0.5" />
+            <p className="text-[#0B0B0C]/90 font-medium">
+              <span className="font-bold text-[#0B0B0C]">Sample data shown.</span> These are demo values — tap{' '}
               <button
                 onClick={() => { setFormWeight(currentWeight); setFormBodyFat(bodyFat); setFormDate(new Date().toISOString().split('T')[0]); setFormMeasurements(measurements.reduce((acc, m) => ({ ...acc, [m.label]: m.value }), {})); setModalOpen(true) }}
-                className="underline font-bold text-[#C4F135] hover:text-white transition-colors"
+                className="underline font-bold text-[#0B0B0C] hover:text-[#1E2024] transition-colors"
               >
                 Log Today's Metrics
               </button>{' '}
@@ -578,7 +578,7 @@ export default function ProgressTrackerPage() {
 
       {/* Tab Bar */}
       <ScrollReveal delay={0.2}>
-        <div className="border-b border-white/10 flex relative mb-6 z-10">
+        <div className="border-b border-gray-200 flex relative mb-6 z-10">
           {[
             { id: 'metrics', label: 'Metrics & Charts', w: '8rem' },
             { id: 'gallery', label: 'Transformation Gallery', w: '12rem' }
@@ -589,14 +589,14 @@ export default function ProgressTrackerPage() {
               role="tab"
               aria-selected={activeTab === tab.id}
               className={`pb-4 text-[14px] tracking-wide font-black capitalize transition-all duration-300 focus:outline-none ${tab.id === 'metrics' ? 'w-32' : 'w-48'} ${
-                activeTab === tab.id ? 'text-white' : 'text-gray-500 hover:text-gray-300'
+                activeTab === tab.id ? 'text-ink-950' : 'text-ink-500 hover:text-gray-900'
               }`}
             >
               {tab.label}
             </button>
           ))}
           
-          <div className="absolute bottom-0 h-0.5 bg-[#C4F135] shadow-[0_0_12px_#C4F135] transition-all duration-300 ease-out"
+          <div className="absolute bottom-0 h-0.5 bg-[#0B0B0C] shadow-[0_0_12px_rgba(11,11,12,0.2)] transition-all duration-300 ease-out"
             style={{
               width: activeTab === 'metrics' ? '8rem' : '12rem',
               transform: activeTab === 'metrics' ? 'translateX(0)' : 'translateX(8rem)'
@@ -640,17 +640,17 @@ export default function ProgressTrackerPage() {
                       const Icon = s.icon
                       return (
                         <div key={i} className={`${GLASS} p-5 sm:p-6 relative overflow-hidden group`}>
-                          <div className="absolute -top-10 -right-10 w-32 h-32 bg-[#C4F135]/5 rounded-full blur-2xl pointer-events-none" />
+                          <div className="absolute -top-10 -right-10 w-32 h-32 bg-[#0B0B0C]/10 rounded-full blur-2xl pointer-events-none" />
                           
                           <div className="flex items-center justify-between mb-4 relative z-10">
-                            <p className="text-[11px] font-bold text-gray-500 uppercase tracking-widest">{s.label}</p>
-                            <div className="w-8 h-8 rounded-full bg-[rgba(196,241,53,0.08)] border border-[rgba(196,241,53,0.2)] flex items-center justify-center">
-                              <Icon size={14} className="text-[#C4F135]" />
+                            <p className="text-[11px] font-bold text-ink-500 uppercase tracking-widest">{s.label}</p>
+                            <div className="w-8 h-8 rounded-full bg-[rgba(11,11,12,0.06)] border border-[rgba(11,11,12,0.12)] flex items-center justify-center">
+                              <Icon size={14} className="text-[#0B0B0C]" />
                             </div>
                           </div>
                           
-                          <p className="text-3xl sm:text-[34px] font-black text-white mb-1.5 font-['Syne'] leading-none relative z-10">
-                            <AnimatedStat target={s.value} decimals={s.decimals} duration={1200} delay={i * 80} /> <span className="text-sm font-bold text-gray-500">{s.unit}</span>
+                          <p className="text-3xl sm:text-[34px] font-black text-ink-950 mb-1.5 font-['Syne'] leading-none relative z-10">
+                            <AnimatedStat target={s.value} decimals={s.decimals} duration={1200} delay={i * 80} /> <span className="text-sm font-bold text-ink-500">{s.unit}</span>
                           </p>
                           
                           {/* Trend indicator fades in after numbers count up */}
@@ -659,7 +659,7 @@ export default function ProgressTrackerPage() {
                             whileInView={{ opacity: 1 }}
                             viewport={{ once: true, amount: 0.5 }}
                             transition={{ delay: 0.8 + (i * 0.08), duration: 0.5 }}
-                            className={`text-[11px] font-bold flex items-center gap-1 relative z-10 ${s.up === false ? 'text-[#C4F135]' : s.up === true ? 'text-red-400' : 'text-gray-500'}`}
+                            className={`text-[11px] font-bold flex items-center gap-1 relative z-10 ${s.up === false ? 'text-[#0B0B0C]' : s.up === true ? 'text-red-500' : 'text-ink-500'}`}
                           >
                             {s.up === false && <ArrowDownRight size={14} strokeWidth={3} className="rotate-90" />}
                             {s.delta}
@@ -676,43 +676,43 @@ export default function ProgressTrackerPage() {
                   {/* Weight Progress */}
                   <ScrollReveal delay={0.1}>
                     <div className={`${GLASS} p-6 sm:p-8 h-full flex flex-col`}>
-                      <h2 className="text-xl font-bold text-white mb-6 font-['Syne']">Weight Progress</h2>
+                      <h2 className="text-xl font-bold text-ink-950 mb-6 font-['Syne']">Weight Progress</h2>
 
                       <div className="mb-6 px-1 flex-1">
                         <div className="flex gap-3 items-end h-40">
-                          <div className="flex flex-col justify-between h-full pb-1 text-[10px] font-bold text-gray-500 text-right w-10 shrink-0">
+                          <div className="flex flex-col justify-between h-full pb-1 text-[10px] font-bold text-ink-500 text-right w-10 shrink-0">
                             <span>{weightHistory.length > 0 ? (Math.max(...weightHistory.map(d => d.value)) + 0.5).toFixed(1) : "0.0"}</span>
                             <span>{weightHistory.length > 0 ? ((Math.max(...weightHistory.map(d => d.value)) + Math.min(...weightHistory.map(d => d.value))) / 2).toFixed(1) : "0.0"}</span>
                             <span>{weightHistory.length > 0 ? (Math.min(...weightHistory.map(d => d.value)) - 0.5).toFixed(1) : "0.0"}</span>
                           </div>
                           <div className="flex-1 relative h-full">
                             {[0, 50, 100].map(p => (
-                              <div key={p} className="absolute w-full border-t border-white/5" style={{ top: `${p}%` }} />
+                              <div key={p} className="absolute w-full border-t border-gray-200/50" style={{ top: `${p}%` }} />
                             ))}
-                            <LineChartSVG data={weightHistory} color="#C4F135" height={140} />
+                            <LineChartSVG data={weightHistory} color="#0B0B0C" height={140} />
                           </div>
                         </div>
                         <div className="flex justify-between pl-[52px] mt-2">
                           {weightHistory.map((d, index) => (
-                            <span key={index} className="text-[10px] font-bold text-gray-500">{d.label}</span>
+                            <span key={index} className="text-[10px] font-bold text-ink-500">{d.label}</span>
                           ))}
                         </div>
                       </div>
 
-                      <div className="space-y-2 border-t border-white/10 pt-4 mt-auto">
-                        <div className="flex justify-between text-[10px] font-bold text-gray-500 uppercase tracking-widest pb-2 px-2">
+                      <div className="space-y-2 border-t border-gray-200 pt-4 mt-auto">
+                        <div className="flex justify-between text-[10px] font-bold text-ink-500 uppercase tracking-widest pb-2 px-2">
                           <span>Date</span><span>Weight</span><span>Change</span>
                         </div>
-                        <div className="max-h-48 overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent space-y-2">
+                        <div className="max-h-48 overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-gray-200 scrollbar-track-transparent space-y-2">
                           {[...weightHistory].reverse().map((row, i) => {
                             const prevVal = weightHistory[weightHistory.length - 1 - i - 1]?.value
                             const diff = prevVal ? row.value - prevVal : 0
                             return (
                               <div key={row.date} 
-                                className="flex justify-between text-xs font-bold py-3 border-t border-white/[0.04] px-2 items-center hover:bg-white/[0.02] transition-colors rounded-lg">
-                                <span className="text-gray-400">{row.label}</span>
-                                <span className="text-white">{row.value.toFixed(1)} kg</span>
-                                <span className={diff < 0 ? 'text-[#C4F135]' : diff > 0 ? 'text-red-400' : 'text-gray-500'}>
+                                className="flex justify-between text-xs font-bold py-3 border-t border-gray-100 px-2 items-center hover:bg-black/5 transition-colors rounded-lg">
+                                <span className="text-ink-500">{row.label}</span>
+                                <span className="text-ink-950">{row.value.toFixed(1)} kg</span>
+                                <span className={diff < 0 ? 'text-[#0B0B0C]' : diff > 0 ? 'text-red-500' : 'text-ink-500'}>
                                   {diff < 0 ? `−${Math.abs(diff).toFixed(1)} kg` : diff > 0 ? `+${diff.toFixed(1)} kg` : '—'}
                                 </span>
                               </div>
@@ -727,18 +727,18 @@ export default function ProgressTrackerPage() {
                   <ScrollReveal delay={0.2}>
                     <div className={`${GLASS} p-6 sm:p-8 h-full flex flex-col`}>
                       <div className="flex justify-between items-center mb-6">
-                        <h2 className="text-xl font-bold text-white font-['Syne']">Strength Progress</h2>
+                        <h2 className="text-xl font-bold text-ink-950 font-['Syne']">Strength Progress</h2>
                         <div className="relative">
                           <select
                             value={strengthExercise}
                             onChange={e => setStrengthExercise(e.target.value)}
-                            className="text-sm font-bold bg-white/5 border border-white/10 rounded-full px-4 py-2 pr-8 text-white focus:outline-none focus:border-[#C4F135] transition-all cursor-pointer appearance-none hover:bg-white/10"
+                            className="text-sm font-bold bg-black/5 border border-black/10 rounded-full px-4 py-2 pr-8 text-ink-950 focus:outline-none focus:border-[#0B0B0C] transition-all cursor-pointer appearance-none hover:bg-black/10"
                           >
-                            <option className="bg-[#111318]">Bench Press</option>
-                            <option className="bg-[#111318]">Squat</option>
-                            <option className="bg-[#111318]">Deadlift</option>
+                            <option value="Bench Press">Bench Press</option>
+                            <option value="Squat">Squat</option>
+                            <option value="Deadlift">Deadlift</option>
                           </select>
-                          <ArrowDownRight size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                          <ArrowDownRight size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-500 pointer-events-none" />
                         </div>
                       </div>
 
@@ -754,7 +754,7 @@ export default function ProgressTrackerPage() {
                               exit={{ opacity: 0, height: 0 }}
                               className={`p-4 rounded-[14px] text-[13px] font-bold mb-6 border leading-relaxed ${
                                 alertObj.type === 'warning' 
-                                  ? 'spotlight-warning text-[#C4F135]' 
+                                  ? 'spotlight-warning text-[#0B0B0C]' 
                                   : 'spotlight-success text-[#22C55E]'
                               }`}
                             >
@@ -766,52 +766,52 @@ export default function ProgressTrackerPage() {
 
                       <div className="mb-6 px-1 flex-1">
                         <div className="flex gap-3 items-end h-40">
-                          <div className="flex flex-col justify-between h-full pb-1 text-[10px] font-bold text-gray-500 text-right w-10 shrink-0">
+                          <div className="flex flex-col justify-between h-full pb-1 text-[10px] font-bold text-ink-500 text-right w-10 shrink-0">
                             <span>{strengthData.length > 0 ? (Math.max(...strengthData.map(d => d.value)) * 1.05).toFixed(0) : "0"}</span>
                             <span>{strengthData.length > 0 ? (Math.max(...strengthData.map(d => d.value)) * 0.5).toFixed(0) : "0"}</span>
                             <span>0</span>
                           </div>
                           <div className="flex-1 relative h-full">
                             {[0, 50, 100].map(p => (
-                              <div key={p} className="absolute w-full border-t border-white/5" style={{ top: `${p}%` }} />
+                              <div key={p} className="absolute w-full border-t border-gray-200/50" style={{ top: `${p}%` }} />
                             ))}
-                            <BarChartSVG data={strengthData} color="#C4F135" height={140} />
+                            <BarChartSVG data={strengthData} color="#0B0B0C" height={140} />
                           </div>
                         </div>
                         <div className="flex justify-between pl-[52px] mt-2">
                           {strengthData.map((d, index) => (
-                            <span key={index} className="text-[10px] font-bold text-gray-500">{d.label}</span>
+                            <span key={index} className="text-[10px] font-bold text-ink-500">{d.label}</span>
                           ))}
                         </div>
                       </div>
 
-                      <div className="space-y-2 border-t border-white/10 pt-4 mt-auto">
-                        <div className="flex justify-between text-[10px] font-bold text-gray-500 uppercase tracking-widest pb-2 px-2">
+                      <div className="space-y-2 border-t border-gray-200 pt-4 mt-auto">
+                        <div className="flex justify-between text-[10px] font-bold text-ink-500 uppercase tracking-widest pb-2 px-2">
                           <span className="w-14">Date</span>
                           <span className="w-16 text-center">Weight</span>
                           <span className="w-16 text-center">Change</span>
                           <span className="w-16 text-center">1RM</span>
                           <span className="w-16 text-right">Volume</span>
                         </div>
-                        <div className="max-h-48 overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent space-y-2">
+                        <div className="max-h-48 overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-gray-200 scrollbar-track-transparent space-y-2">
                           {[...strengthData].reverse().map((row, i) => {
                             const chronologicalList = strengthData
                             const currentIndex = chronologicalList.findIndex(item => item.date === row.date)
                             const prevRow = currentIndex > 0 ? chronologicalList[currentIndex - 1] : null
                             
                             let diffText = '—'
-                            let diffClass = 'text-gray-500'
+                            let diffClass = 'text-ink-500'
                             if (prevRow) {
                               const diff = row.weight - prevRow.weight
                               if (diff > 0) {
                                 diffText = `+${diff} kg`
-                                diffClass = 'text-green-400'
+                                diffClass = 'text-green-500'
                               } else if (diff < 0) {
                                 diffText = `${diff} kg`
-                                diffClass = 'text-red-400'
+                                diffClass = 'text-red-500'
                               } else {
                                 diffText = 'Same'
-                                diffClass = 'text-gray-500'
+                                diffClass = 'text-ink-500'
                               }
                             }
 
@@ -821,13 +821,13 @@ export default function ProgressTrackerPage() {
                                 initial={{ opacity: 0, x: -10 }}
                                 animate={{ opacity: 1, x: 0 }}
                                 transition={{ duration: 0.3, delay: i * 0.05 }}
-                                className="flex justify-between text-[11px] sm:text-xs font-bold py-3 border-t border-white/[0.04] items-center px-2 hover:bg-white/[0.02] transition-colors rounded-lg"
+                                className="flex justify-between text-[11px] sm:text-xs font-bold py-3 border-t border-gray-100 items-center px-2 hover:bg-black/5 transition-colors rounded-lg"
                               >
-                                <span className="text-gray-400 w-14">{row.label}</span>
-                                <span className="text-white w-16 text-center">{row.weight} kg</span>
+                                <span className="text-ink-500 w-14">{row.label}</span>
+                                <span className="text-ink-950 w-16 text-center">{row.weight} kg</span>
                                 <span className={`w-16 text-center ${diffClass}`}>{diffText}</span>
-                                <span className="text-white w-16 text-center">{row.max1RM}</span>
-                                <span className="text-[#C4F135] w-16 text-right">{row.vol}</span>
+                                <span className="text-ink-950 w-16 text-center">{row.max1RM}</span>
+                                <span className="text-[#0B0B0C] w-16 text-right">{row.vol}</span>
                               </motion.div>
                             )
                           })}
@@ -840,20 +840,20 @@ export default function ProgressTrackerPage() {
                 {/* Body Measurements */}
                 <ScrollReveal>
                   <div className={`${GLASS} p-6 sm:p-8`}>
-                    <h2 className="text-xl font-bold text-white mb-6 font-['Syne']">Body Measurements</h2>
+                    <h2 className="text-xl font-bold text-ink-950 mb-6 font-['Syne']">Body Measurements</h2>
                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
                       {measurements.map((m, i) => (
-                        <div key={i} className="bg-white/5 border border-white/10 rounded-xl p-4 text-center hover:border-white/20 transition-all hover:-translate-y-1">
-                          <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-2">{m.label}</p>
-                          <p className="text-xl font-black text-white font-['Syne'] mb-1.5 leading-none">
-                            <AnimatedStat target={m.value} duration={1200} delay={i * 80} /> <span className="text-[11px] text-gray-500">{m.unit}</span>
+                        <div key={i} className="bg-white border border-gray-200 rounded-xl p-4 text-center hover:border-gray-300 transition-all hover:-translate-y-1 shadow-sm">
+                          <p className="text-[10px] font-bold text-ink-500 uppercase tracking-wider mb-2">{m.label}</p>
+                          <p className="text-xl font-black text-ink-950 font-['Syne'] mb-1.5 leading-none">
+                            <AnimatedStat target={m.value} duration={1200} delay={i * 80} /> <span className="text-[11px] text-ink-500">{m.unit}</span>
                           </p>
                           <motion.p 
                             initial={{ opacity: 0 }}
                             whileInView={{ opacity: 1 }}
                             viewport={{ once: true, amount: 0.5 }}
                             transition={{ delay: 0.8 + (i * 0.08), duration: 0.5 }}
-                            className={`text-[10px] font-bold ${m.down === true ? 'text-[#C4F135]' : m.down === false ? 'text-red-400' : 'text-gray-500'}`}
+                            className={`text-[10px] font-bold ${m.down === true ? 'text-[#0B0B0C]' : m.down === false ? 'text-red-500' : 'text-ink-500'}`}
                           >
                             prev {m.prev} {m.unit}
                           </motion.p>
@@ -882,8 +882,8 @@ export default function ProgressTrackerPage() {
                   <div className={`${GLASS} p-6 sm:p-8`}>
                     <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
                       <div>
-                        <h2 className="text-xl font-bold text-white font-['Syne']">Daily Progress Photos</h2>
-                        <p className="text-sm text-gray-400 mt-1 font-medium">Upload daily photos to visually track your body transformation.</p>
+                        <h2 className="text-xl font-bold text-ink-950 font-['Syne']">Daily Progress Photos</h2>
+                        <p className="text-sm text-ink-500 mt-1 font-medium">Upload daily photos to visually track your body transformation.</p>
                       </div>
                       <div>
                         <input 
@@ -895,7 +895,7 @@ export default function ProgressTrackerPage() {
                         />
                         <label 
                           htmlFor="photo-upload"
-                          className="px-6 py-3 bg-[rgba(196,241,53,0.1)] border border-[rgba(196,241,53,0.3)] hover:bg-[#C4F135] hover:text-[#0a0a0b] text-[#C4F135] font-black rounded-full text-[13px] transition-all cursor-pointer flex items-center gap-2"
+                          className="px-6 py-3 bg-[rgba(11,11,12,0.06)] border border-[rgba(11,11,12,0.15)] hover:bg-[#0B0B0C] hover:text-white text-[#0B0B0C] font-black rounded-full text-[13px] transition-all cursor-pointer flex items-center gap-2"
                         >
                           + Upload Check-in Photo
                         </label>
@@ -904,53 +904,53 @@ export default function ProgressTrackerPage() {
 
                     {/* Comparison Slider / Side-by-side viewer */}
                     {photos.length >= 2 && (
-                      <div className="bg-black/20 border border-white/5 rounded-[20px] p-5 sm:p-6 mb-8">
-                        <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-5">Transformation Comparison</h3>
+                      <div className="bg-gray-100 border border-gray-200 rounded-[24px] p-5 sm:p-6 mb-8">
+                        <h3 className="text-xs font-bold text-ink-500 uppercase tracking-wider mb-5">Transformation Comparison</h3>
                         <div className="grid grid-cols-2 gap-4 mb-6">
                           <div>
-                            <label className="block text-[10px] font-bold text-gray-500 uppercase mb-2">Compare From (Before)</label>
+                            <label className="block text-[10px] font-bold text-ink-500 uppercase mb-2">Compare From (Before)</label>
                             <select 
                               value={compA} 
                               onChange={e => setCompA(Number(e.target.value))}
-                              className="w-full bg-white/5 border border-white/10 text-white font-bold rounded-xl p-3 text-xs focus:outline-none focus:border-[#C4F135] transition-colors cursor-pointer"
+                              className="w-full bg-white border border-gray-300 text-ink-950 font-bold rounded-xl p-3 text-xs focus:outline-none focus:border-[#0B0B0C] transition-colors cursor-pointer"
                             >
                               {photos.map(p => (
-                                <option key={p.id} value={p.id} className="bg-[#111318]">{p.date} ({p.tag})</option>
+                                <option key={p.id} value={p.id}>{p.date} ({p.tag})</option>
                               ))}
                             </select>
                           </div>
                           <div>
-                            <label className="block text-[10px] font-bold text-gray-500 uppercase mb-2">Compare To (After)</label>
+                            <label className="block text-[10px] font-bold text-ink-500 uppercase mb-2">Compare To (After)</label>
                             <select 
                               value={compB} 
                               onChange={e => setCompB(Number(e.target.value))}
-                              className="w-full bg-white/5 border border-white/10 text-white font-bold rounded-xl p-3 text-xs focus:outline-none focus:border-[#C4F135] transition-colors cursor-pointer"
+                              className="w-full bg-white border border-gray-300 text-ink-950 font-bold rounded-xl p-3 text-xs focus:outline-none focus:border-[#0B0B0C] transition-colors cursor-pointer"
                             >
                               {photos.map(p => (
-                                <option key={p.id} value={p.id} className="bg-[#111318]">{p.date} ({p.tag})</option>
+                                <option key={p.id} value={p.id}>{p.date} ({p.tag})</option>
                               ))}
                             </select>
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6 border-t border-white/5">
-                          <div className="relative rounded-2xl overflow-hidden aspect-[4/5] bg-black/40 border border-white/10 flex items-center justify-center">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6 border-t border-gray-200">
+                          <div className="relative rounded-2xl overflow-hidden aspect-[4/5] bg-gray-200 flex items-center justify-center border border-gray-300">
                             <img 
                               src={photos.find(p => p.id === compA)?.url || 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=600&q=80'} 
                               alt="Before" 
                               className="w-full h-full object-cover" 
                             />
-                            <span className="absolute bottom-4 left-4 bg-black/80 backdrop-blur-md border border-white/10 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg shadow-sm">
+                            <span className="absolute bottom-4 left-4 bg-white/90 backdrop-blur-md border border-gray-300 text-ink-950 text-[11px] font-bold px-3 py-1.5 rounded-lg shadow-sm">
                               Before: {photos.find(p => p.id === compA)?.date}
                             </span>
                           </div>
-                          <div className="relative rounded-2xl overflow-hidden aspect-[4/5] bg-black/40 border border-white/10 flex items-center justify-center">
+                          <div className="relative rounded-2xl overflow-hidden aspect-[4/5] bg-gray-200 flex items-center justify-center border border-gray-300">
                             <img 
                               src={photos.find(p => p.id === compB)?.url || 'https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?w=600&q=80'} 
                               alt="After" 
                               className="w-full h-full object-cover" 
                             />
-                            <span className="absolute bottom-4 left-4 bg-[#C4F135] text-[#0a0a0b] text-[11px] font-black px-3 py-1.5 rounded-lg shadow-sm">
+                            <span className="absolute bottom-4 left-4 bg-[#0B0B0C] text-white text-[11px] font-black px-3 py-1.5 rounded-lg shadow-sm">
                               After: {photos.find(p => p.id === compB)?.date}
                             </span>
                           </div>
@@ -960,7 +960,7 @@ export default function ProgressTrackerPage() {
 
                     {/* Gallery Timeline */}
                     <div>
-                      <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-5">Photo Check-in Timeline</h3>
+                      <h3 className="text-xs font-bold text-ink-500 uppercase tracking-wider mb-5">Photo Check-in Timeline</h3>
                       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
                         <AnimatePresence>
                           {photos.map((photo, i) => (
@@ -970,20 +970,20 @@ export default function ProgressTrackerPage() {
                               animate={{ opacity: 1, scale: 1 }}
                               exit={{ opacity: 0, scale: 0.9 }}
                               transition={{ delay: i * 0.05 }}
-                              className="relative group rounded-[16px] overflow-hidden aspect-[3/4] bg-white/5 border border-white/10 hover:border-[#C4F135]/50 transition-colors flex flex-col shadow-sm"
+                              className="relative group rounded-[16px] overflow-hidden aspect-[3/4] bg-white border border-gray-200 hover:border-[#0B0B0C]/50 transition-colors flex flex-col shadow-sm"
                             >
                               <div className="flex-1 overflow-hidden relative">
                                 <img src={photo.url} alt={photo.tag} className="w-full h-full object-cover group-hover:scale-105 transition-all duration-500 ease-out" />
-                                <span className="absolute top-2 right-2 bg-black/80 backdrop-blur-md text-[9px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-md text-[#C4F135] border border-[#C4F135]/30">
+                                <span className="absolute top-2 right-2 bg-white/90 backdrop-blur-md text-[9px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-md text-[#0B0B0C] border border-[#0B0B0C]/30 shadow-sm">
                                   {photo.tag}
                                 </span>
                               </div>
-                              <div className="p-3 bg-black/40 backdrop-blur-md text-center border-t border-white/5 flex flex-col items-center justify-center min-h-[64px]">
-                                <p className="text-[11px] font-bold text-white leading-none">{photo.date}</p>
-                                <p className="text-[9px] text-gray-500 font-bold mt-1.5 leading-none">{photo.time}</p>
+                              <div className="p-3 bg-gray-50 text-center border-t border-gray-200 flex flex-col items-center justify-center min-h-[64px]">
+                                <p className="text-[11px] font-bold text-ink-950 leading-none">{photo.date}</p>
+                                <p className="text-[9px] text-ink-500 font-bold mt-1.5 leading-none">{photo.time}</p>
                                 <button 
                                   onClick={() => handleDeletePhoto(photo.id)}
-                                  className="text-[10px] text-red-400 hover:text-red-500 font-bold mt-2 cursor-pointer transition-colors block leading-none"
+                                  className="text-[10px] text-red-500 hover:text-red-700 font-bold mt-2 cursor-pointer transition-colors block leading-none"
                                 >
                                   Delete
                                 </button>
@@ -1007,121 +1007,121 @@ export default function ProgressTrackerPage() {
       <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title="Log Today's Check-in">
         <form onSubmit={handleSave} className="space-y-6">
           <div>
-            <label className="block text-[12px] font-bold text-gray-400 uppercase tracking-wider mb-2">Check-in Date</label>
+            <label className="block text-[12px] font-bold text-ink-500 uppercase tracking-wider mb-2">Check-in Date</label>
             <input
               type="date"
               required
               value={formDate}
               onChange={e => setFormDate(e.target.value)}
-              className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:border-[#C4F135] transition-colors cursor-pointer"
+              className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-[#0B0B0C] transition-colors cursor-pointer"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-[12px] font-bold text-gray-400 uppercase tracking-wider mb-2">Weight (kg)</label>
+              <label className="block text-[12px] font-bold text-ink-500 uppercase tracking-wider mb-2">Weight (kg)</label>
               <input
                 type="number"
                 step="0.1"
                 required
                 value={formWeight}
                 onChange={e => setFormWeight(e.target.value)}
-                className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:border-[#C4F135] transition-colors"
+                className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-[#0B0B0C] transition-colors"
               />
             </div>
             <div>
-              <label className="block text-[12px] font-bold text-gray-400 uppercase tracking-wider mb-2">Body Fat (%)</label>
+              <label className="block text-[12px] font-bold text-ink-500 uppercase tracking-wider mb-2">Body Fat (%)</label>
               <input
                 type="number"
                 step="0.1"
                 required
                 value={formBodyFat}
                 onChange={e => setFormBodyFat(e.target.value)}
-                className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:border-[#C4F135] transition-colors"
+                className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-[#0B0B0C] transition-colors"
               />
             </div>
           </div>
 
-          <div className="border-t border-white/10 pt-5 mt-2">
-            <h4 className="text-[13px] font-bold text-white mb-4 uppercase tracking-widest text-[#C4F135]">Today's Strength Performance</h4>
+          <div className="border-t border-gray-200 pt-5 mt-2">
+            <h4 className="text-[13px] font-bold uppercase tracking-widest text-[#0B0B0C] mb-4">Today's Strength Performance</h4>
             <div className="grid grid-cols-2 gap-4 mb-4">
               <div>
-                <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2">Exercise</label>
+                <label className="block text-[11px] font-bold text-ink-500 uppercase tracking-wider mb-2">Exercise</label>
                 <select
                   value={strengthExercise}
                   onChange={e => setStrengthExercise(e.target.value)}
-                  className="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:border-[#C4F135] transition-colors cursor-pointer"
+                  className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-[#0B0B0C] transition-colors cursor-pointer"
                 >
-                  <option className="bg-[#111318]">Bench Press</option>
-                  <option className="bg-[#111318]">Squat</option>
-                  <option className="bg-[#111318]">Deadlift</option>
+                  <option value="Bench Press">Bench Press</option>
+                  <option value="Squat">Squat</option>
+                  <option value="Deadlift">Deadlift</option>
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2">Weight Lifted (kg)</label>
+                <label className="block text-[11px] font-bold text-ink-500 uppercase tracking-wider mb-2">Weight Lifted (kg)</label>
                 <input
                   type="number"
                   step="0.5"
                   required
                   value={formExWeight}
                   onChange={e => setFormExWeight(e.target.value)}
-                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:border-[#C4F135] transition-colors"
+                  className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-[#0B0B0C] transition-colors"
                 />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2">Reps Completed</label>
+                <label className="block text-[11px] font-bold text-ink-500 uppercase tracking-wider mb-2">Reps Completed</label>
                 <input
                   type="number"
                   required
                   value={formExReps}
                   onChange={e => setFormExReps(e.target.value)}
-                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:border-[#C4F135] transition-colors"
+                  className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-[#0B0B0C] transition-colors"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2">Sets Completed</label>
+                <label className="block text-[11px] font-bold text-ink-500 uppercase tracking-wider mb-2">Sets Completed</label>
                 <input
                   type="number"
                   required
                   value={formExSets}
                   onChange={e => setFormExSets(e.target.value)}
-                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:border-[#C4F135] transition-colors"
+                  className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-[#0B0B0C] transition-colors"
                 />
               </div>
             </div>
           </div>
 
-          <div className="border-t border-white/10 pt-5 mt-2">
-            <h4 className="text-[13px] font-bold text-white mb-4 uppercase tracking-widest text-[#C4F135]">Measurements (cm)</h4>
+          <div className="border-t border-gray-200 pt-5 mt-2">
+            <h4 className="text-[13px] font-bold uppercase tracking-widest text-[#0B0B0C] mb-4">Measurements (cm)</h4>
             <div className="grid grid-cols-3 gap-3">
               {Object.keys(formMeasurements).map((field) => (
                 <div key={field}>
-                  <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">{field}</label>
+                  <label className="block text-[10px] font-bold text-ink-500 uppercase tracking-wider mb-1.5">{field}</label>
                   <input
                     type="number"
                     required
                     value={formMeasurements[field]}
                     onChange={e => setFormMeasurements(prev => ({ ...prev, [field]: Number(e.target.value) }))}
-                    className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:border-[#C4F135] transition-colors"
+                    className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-[#0B0B0C] transition-colors"
                   />
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="pt-6 border-t border-white/10 flex justify-end gap-3">
+          <div className="pt-6 border-t border-gray-200 flex justify-end gap-3">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="px-6 py-3 border border-white/10 text-white hover:bg-white/10 rounded-full text-[13px] font-bold transition-colors cursor-pointer"
+              className="px-6 py-3 border border-gray-300 text-ink-950 hover:bg-gray-100 rounded-full text-[13px] font-bold transition-colors cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-6 py-3 bg-[#C4F135] hover:bg-[#a3d625] text-[#0a0a0b] rounded-full text-[13px] font-black transition-all shadow-[0_4px_16px_rgba(196,241,53,0.3)] cursor-pointer"
+              className="px-6 py-3 bg-[#0B0B0C] hover:bg-[#1E2024] text-white rounded-full text-[13px] font-black transition-all shadow-md cursor-pointer"
             >
               Save Check-in
             </button>

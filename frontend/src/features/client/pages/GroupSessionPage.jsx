@@ -355,8 +355,8 @@ export default function GroupSessionPage() {
   // ── Render States ─────────────────────────────────────────────────────────
   if (isVerifying) {
     return (
-      <div className="min-h-screen bg-[#050810] flex items-center justify-center text-gray-400">
-        <Loader2 size={32} className="animate-spin text-[#F97316] mr-3" />
+      <div className="min-h-dvh bg-[#0B0B0C] flex items-center justify-center text-gray-400">
+        <Loader2 size={32} className="animate-spin text-white mr-3" />
         <span>Verifying slot session permissions...</span>
       </div>
     )
@@ -364,7 +364,7 @@ export default function GroupSessionPage() {
 
   if (errorMessage) {
     return (
-      <div className="min-h-screen bg-[#050810] flex flex-col items-center justify-center text-center px-4">
+      <div className="min-h-dvh bg-[#0B0B0C] flex flex-col items-center justify-center text-center px-4">
         <div className="bg-red-500/10 border border-red-500/30 text-red-400 p-6 rounded-2xl max-w-md">
           <h2 className="text-lg font-bold mb-2">Access Denied / Error</h2>
           <p className="text-sm">{errorMessage}</p>
@@ -381,8 +381,8 @@ export default function GroupSessionPage() {
 
   if (isRequestingMedia) {
     return (
-      <div className="min-h-screen bg-[#050810] flex flex-col items-center justify-center text-gray-400 px-6 text-center">
-        <Loader2 size={32} className="animate-spin text-[#2563EB] mb-4" />
+      <div className="min-h-dvh bg-[#0B0B0C] flex flex-col items-center justify-center text-gray-400 px-6 text-center">
+        <Loader2 size={32} className="animate-spin text-white mb-4" />
         <span className="text-lg font-bold text-white mb-2">Requesting Camera & Microphone</span>
         <span className="text-sm">Please click "Allow" on the browser prompt to join the workout.</span>
       </div>
@@ -392,7 +392,7 @@ export default function GroupSessionPage() {
   // A. LOBBY PREVIEW RENDER
   if (!inCall) {
     return (
-      <div className="h-screen w-full bg-[#050810] flex flex-col items-center justify-center px-6">
+      <div className="h-dvh w-full bg-[#0B0B0C] flex flex-col items-center justify-center px-6">
         <div className="max-w-md w-full text-center space-y-6">
           <h1 className="text-3xl font-black text-white">Lobby Setup</h1>
           <p className="text-gray-400">Prepare your camera and mic before starting group training.</p>
@@ -403,7 +403,7 @@ export default function GroupSessionPage() {
             </div>
           )}
 
-          <div className="relative aspect-video bg-[#0F172A] rounded-2xl overflow-hidden border border-white/10 shadow-2xl">
+          <div className="relative aspect-video bg-[#141517] rounded-2xl overflow-hidden border border-white/10 shadow-2xl">
             <video
               ref={localVideoRef}
               autoPlay
@@ -435,7 +435,7 @@ export default function GroupSessionPage() {
 
           <button
             onClick={() => setInCall(true)}
-            className="w-full py-3.5 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl shadow-lg transition-all"
+            className="w-full py-3.5 bg-white hover:bg-white/90 text-ink-950 font-bold rounded-xl shadow-lg transition-all"
           >
             Join Call Session
           </button>
@@ -446,11 +446,11 @@ export default function GroupSessionPage() {
 
   // B. IN-CALL GRID RENDER
   return (
-    <div className="h-screen w-full bg-[#050810] flex flex-col p-6 overflow-y-auto overflow-x-hidden">
+    <div className="h-dvh w-full bg-[#0B0B0C] flex flex-col p-6 overflow-y-auto overflow-x-hidden">
       {/* Video Grid */}
       <div className="flex-1 grid gap-4 grid-cols-1 lg:grid-cols-2 max-w-6xl mx-auto w-full rounded-2xl">
         {/* Local Stream */}
-        <div className="relative bg-[#0F172A] border border-white/5 rounded-2xl overflow-hidden aspect-video">
+        <div className="relative bg-[#141517] border border-white/5 rounded-2xl overflow-hidden aspect-video">
           <video
             ref={localVideoRef}
             autoPlay
@@ -465,7 +465,7 @@ export default function GroupSessionPage() {
 
         {/* Remote Streams or Waiting Message */}
         {Object.keys(peers).length === 0 && (
-          <div className="bg-[#0F172A] border border-white/5 rounded-2xl flex flex-col items-center justify-center aspect-video text-gray-500 text-sm">
+          <div className="bg-[#141517] border border-white/5 rounded-2xl flex flex-col items-center justify-center aspect-video text-gray-500 text-sm">
             <Loader2 size={32} className="animate-spin text-gray-600 mb-3" />
             <span className="text-gray-400 font-medium">
               {user?.role === 'trainer' || user?.role === 'wellness_coach' 
@@ -478,7 +478,7 @@ export default function GroupSessionPage() {
         {Object.entries(peers).map(([peerUserId, peerData]) => {
           if (!peerData.stream && !peerData.connected) {
             return (
-              <div key={peerUserId} className="relative bg-[#0F172A] border border-white/5 rounded-2xl flex items-center justify-center aspect-video text-gray-500 text-sm">
+              <div key={peerUserId} className="relative bg-[#141517] border border-white/5 rounded-2xl flex items-center justify-center aspect-video text-gray-500 text-sm">
                 <Loader2 size={24} className="animate-spin text-gray-600 mr-2" />
                 Connecting peer user...
               </div>
@@ -487,7 +487,7 @@ export default function GroupSessionPage() {
 
           if (!peerData.stream && peerData.connected) {
             return (
-              <div key={peerUserId} className="relative bg-[#0F172A] border border-white/5 rounded-2xl flex flex-col items-center justify-center aspect-video text-gray-500 text-sm">
+              <div key={peerUserId} className="relative bg-[#141517] border border-white/5 rounded-2xl flex flex-col items-center justify-center aspect-video text-gray-500 text-sm">
                 <div className="w-16 h-16 bg-gray-800 rounded-full flex items-center justify-center mb-3 border border-white/5 shadow-lg">
                   <Users className="text-gray-400" size={32} />
                 </div>
@@ -497,7 +497,7 @@ export default function GroupSessionPage() {
           }
 
           return (
-            <div key={peerUserId} className="relative bg-[#0F172A] border border-white/5 rounded-2xl overflow-hidden aspect-video">
+            <div key={peerUserId} className="relative bg-[#141517] border border-white/5 rounded-2xl overflow-hidden aspect-video">
               <video
                 autoPlay
                 playsInline
@@ -534,14 +534,14 @@ export default function GroupSessionPage() {
           <button
             onClick={() => handleMessageClick()}
             disabled={Object.keys(peers).length === 0}
-            className={`p-3.5 rounded-full border transition-all ${Object.keys(peers).length === 0 ? 'bg-white/5 border-white/5 text-gray-600 cursor-not-allowed' : 'bg-blue-600 border-blue-500 text-white hover:bg-blue-700 shadow-lg'}`}
+            className={`p-3.5 rounded-full border transition-all ${Object.keys(peers).length === 0 ? 'bg-white/5 border-white/5 text-gray-600 cursor-not-allowed' : 'bg-white/10 border-white/20 text-white hover:bg-white/20 shadow-lg'}`}
           >
             <MessageSquare size={22} />
           </button>
 
           {/* Multiple Peers Chat Dropdown */}
           {showChatMenu && Object.keys(peers).length > 1 && (
-            <div className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 w-48 bg-[#0F172A] border border-white/10 rounded-xl shadow-2xl overflow-hidden z-50">
+            <div className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 w-48 bg-[#141517] border border-white/10 rounded-xl shadow-2xl overflow-hidden z-50">
               <div className="px-3 py-2 border-b border-white/5 text-xs font-semibold text-gray-400">
                 Message Participant
               </div>
@@ -566,7 +566,7 @@ export default function GroupSessionPage() {
 
         <button
           onClick={handleDisconnect}
-          className="p-3.5 rounded-full bg-red-600 hover:bg-red-700 text-white shadow-lg transition-all"
+          className="p-3.5 rounded-full bg-[#B42318] hover:bg-[#912015] text-white shadow-lg transition-all"
         >
           <PhoneOff size={22} />
         </button>

@@ -7,13 +7,13 @@
 ---
 
 ## Progress Overview
-- **Phase 0: Setup & Baseline Audit** — `[IN PROGRESS]`
+- **Phase 0: Setup & Baseline Audit** — `[COMPLETED]`
 - **Phase 1: Redesign Checklist Seeded** — `[COMPLETED]`
-- **Phase 2: Tokens, Typography, Theme & Design System** — `[NOT STARTED]`
-- **Phase 3: Core Primitives System** — `[NOT STARTED]`
-- **Phase 4: Layouts & Navigation** — `[NOT STARTED]`
-- **Phase 5: Page Inventory Migration** — `[NOT STARTED]`
-  - Public Pages
+- **Phase 2: Tokens, Typography, Theme & Design System** — `[COMPLETED]`
+- **Phase 3: Core Primitives System** — `[COMPLETED]`
+- **Phase 4: Layouts & Navigation** — `[COMPLETED]`
+- **Phase 5: Page Inventory Migration** — `[IN PROGRESS]`
+  - Public Pages: In Progress
   - Auth Pages
   - Client Role Pages
   - Trainer & Coach Pages

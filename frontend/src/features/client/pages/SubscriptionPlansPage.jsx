@@ -1,44 +1,85 @@
 import { useState } from 'react'
-import { ChevronDown } from 'lucide-react'
 import PricingSection from '../sections/PricingSection'
+import Card from '../../../shared/components/Card'
+import { Accordion, LabelBox, MetaCorner } from '../../../shared/components/EditorialPrimitives'
 
 export default function SubscriptionPlansPage() {
   const [openFaq, setOpenFaq] = useState(null)
 
   const faqs = [
-    { q: 'Can I switch trainers later?', a: 'Yes, you can request a change of coach at any time from your dashboard.' },
-    { q: 'How does live video training work?', a: 'You and your coach join a secure video call directly from the platform. They guide your form in real-time.' },
-    { q: 'Is the diet plan customized for Indian food?', a: 'Absolutely. Our AI and coaches are trained on diverse regional diets, from Kerala Sadya to North Indian rotis.' },
-    { q: 'What happens if I miss a live session?', a: 'Sessions can be rescheduled up to 24 hours in advance without penalty.' },
+    { 
+      q: 'Can I switch my dedicated coach at any point?', 
+      a: 'Yes. If your training schedule or goals pivot, you can request a coach change anytime from your client portal without losing previous workout history or diet logs.' 
+    },
+    { 
+      q: 'How does live 1-on-1 video training operate?', 
+      a: 'You and your coach connect through our proprietary low-latency WebRTC studio interface directly in your browser. Coaches correct posture, tempo, and joint angles in real time.' 
+    },
+    { 
+      q: 'Are nutrition protocols tailored to regional diets?', 
+      a: 'Yes. Our nutrition engine and coaches support regional Indian, continental, vegetarian, high-protein vegan, and pescatarian meal architectures with macro breakdowns.' 
+    },
+    { 
+      q: 'What occurs if I need to reschedule a scheduled session?', 
+      a: 'Sessions can be rescheduled up to 24 hours prior directly in your schedule calendar without forfeiture of workout credits.' 
+    },
   ]
 
   return (
-    <div className="min-h-screen bg-black text-white font-['Inter'] selection:bg-white selection:text-black">
-      {/* Master-Class Black & White Video Pricing Section */}
-      <div className="min-h-[88vh] flex items-center justify-center">
-        <PricingSection />
+    <div className="min-h-screen text-ink-950 font-editorial relative overflow-x-hidden">
+      {/* Background Video with Editorial Studio Scrim */}
+      <div className="fixed inset-0 w-full h-full overflow-hidden z-0 pointer-events-none bg-canvas-mid">
+        <video
+          autoPlay
+          loop
+          muted
+          playsInline
+          className="w-full h-full object-cover opacity-25 grayscale scale-105"
+        >
+          <source src="/videos/hero-bg.mp4" type="video/mp4" />
+        </video>
+        <div className="absolute inset-0 bg-canvas-gradient/90 backdrop-blur-[2px] pointer-events-none" />
       </div>
 
-      {/* FAQs Section (Black & White Luxury Theme) */}
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16 relative z-20 border-t border-white/10">
-        <h2 className="text-3xl font-black text-center mb-10 text-white font-['Syne'] uppercase tracking-tight">Frequently Asked Questions</h2>
-        <div className="space-y-4">
-          {faqs.map((faq, i) => (
-            <div key={i} className="border border-white/15 rounded-2xl overflow-hidden bg-[#0a0a0a]">
-              <button 
-                onClick={() => setOpenFaq(openFaq === i ? null : i)}
-                className="w-full flex items-center justify-between p-6 text-left hover:bg-white/5 transition-colors cursor-pointer"
-              >
-                <span className="font-bold text-white text-base">{faq.q}</span>
-                <ChevronDown size={20} className={`text-gray-400 transition-transform duration-200 ${openFaq === i ? 'rotate-180 text-white' : ''}`} />
-              </button>
-              {openFaq === i && (
-                <div className="px-6 pb-6 text-gray-300 text-sm leading-relaxed border-t border-white/10 pt-4 bg-[#0a0a0a]">
-                  {faq.a}
-                </div>
-              )}
+      <div className="relative z-10 pt-24 pb-20">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 mb-8 text-center">
+          <div className="flex justify-center mb-4">
+            <MetaCorner leftText="SUBSCRIPTION ARCHITECTURE" rightText="FITFORGE MEMBERSHIP" />
+          </div>
+        </div>
+
+        {/* Pricing Matrix Section */}
+        <div className="relative z-10 mb-16">
+          <PricingSection />
+        </div>
+
+        {/* FAQ Accordion Section */}
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 relative z-20">
+          <div className="text-center mb-8">
+            <div className="flex justify-center mb-3">
+              <LabelBox text="KNOWLEDGE BASE" />
             </div>
-          ))}
+            <h2 className="text-3xl font-black font-syne uppercase tracking-tight text-ink-950">
+              Frequently Asked Questions
+            </h2>
+            <p className="text-xs text-ink-500 mt-2">
+              Everything you need to know about billing, coach allocation, and session credits.
+            </p>
+          </div>
+
+          <div className="space-y-3">
+            {faqs.map((faq, i) => (
+              <Accordion
+                key={i}
+                title={faq.q}
+                defaultOpen={i === 0}
+              >
+                <p className="text-xs sm:text-sm text-ink-700 leading-relaxed font-medium">
+                  {faq.a}
+                </p>
+              </Accordion>
+            ))}
+          </div>
         </div>
       </div>
     </div>

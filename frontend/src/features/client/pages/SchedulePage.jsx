@@ -7,8 +7,9 @@ import {
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../../shared/context/AuthContext'
 import Modal from '../../../shared/components/Modal'
-import Toast from '../../../shared/components/Toast'
 import API from '../../../shared/utils/api'
+import { PageHeader, LabelBox, MetaCorner } from '../../../shared/components/EditorialPrimitives'
+import EmptyState from '../../../shared/components/EmptyState'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const formatTime = (iso) =>
@@ -31,10 +32,10 @@ const getJoinStatus = (startTime) => {
 
 // Booking status pill styling
 const statusPill = {
-  pending:   'bg-amber-500/10 text-amber-400 border-amber-500/20',
-  accepted:  'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-  rejected:  'bg-red-500/10 text-red-400 border-red-500/20',
-  cancelled: 'bg-gray-500/10 text-gray-400 border-gray-500/20',
+  pending:   'bg-amber-500/10 text-[#93370D] border border-amber-500/20',
+  accepted:  'bg-emerald-500/10 text-[#067647] border border-emerald-500/20',
+  rejected:  'bg-red-500/10 text-[#B42318] border border-red-500/20',
+  cancelled: 'bg-black/5 text-ink-500 border border-black/10',
 }
 
 export default function SchedulePage() {
@@ -58,7 +59,7 @@ export default function SchedulePage() {
   const [submitting,    setSubmitting]    = useState(false)
   const [cancelling,    setCancelling]    = useState(null)   // bookingId being cancelled
 
-  const isLocked = subscriptionTier !== 'personal_training'
+  const isLocked = subscriptionTier === 'free' || !subscriptionTier
 
   const [currentTime, setCurrentTime] = useState(new Date())
 
@@ -90,7 +91,7 @@ export default function SchedulePage() {
       setLoadingBookings(true)
       const res  = await fetch(`${API}/schedule/bookings/my`, { credentials: 'include' })
       const data = await res.json()
-      if (data.success) setMyBookings(data.data)
+      if (data.success) setMyBookings(data.data || [])
     } catch (err) {
       setToastMsg('Failed to load your bookings.')
     } finally {
@@ -98,242 +99,242 @@ export default function SchedulePage() {
     }
   }, [user, isLocked])
 
-  useEffect(() => { fetchMyBookings() }, [fetchMyBookings])
-
-  // ── Fetch open slots when browse modal opens / date changes ─────────────
   useEffect(() => {
-    if (!browseOpen || !trainerUserId) return
-    const fetchSlots = async () => {
-      try {
-        setLoadingSlots(true)
-        const res  = await fetch(
-          `${API}/schedule/slots?trainerId=${trainerUserId}&date=${selectedDate}`,
-          { credentials: 'include' }
-        )
-        const data = await res.json()
-        setSlots(data.success ? data.data : [])
-      } catch (err) {
-        setToastMsg('Could not load available slots.')
-      } finally {
-        setLoadingSlots(false)
-      }
-    }
-    fetchSlots()
-  }, [browseOpen, selectedDate, trainerUserId])
+    fetchMyBookings()
+  }, [fetchMyBookings])
 
-  // ── Submit booking request ───────────────────────────────────────────────
-  const handleBook = async () => {
+  // ── Fetch slots for a given date ─────────────────────────────────────────
+  const fetchSlots = useCallback(async (date) => {
+    if (!trainerUserId) return
+    try {
+      setLoadingSlots(true)
+      const res  = await fetch(`${API}/schedule/slots?trainerId=${trainerUserId}&date=${date}`, { credentials: 'include' })
+      const data = await res.json()
+      if (data.success) setSlots(data.data || [])
+    } catch (err) {
+      setToastMsg('Failed to load available slots.')
+    } finally {
+      setLoadingSlots(false)
+    }
+  }, [trainerUserId])
+
+  useEffect(() => {
+    if (browseOpen && trainerUserId) {
+      fetchSlots(selectedDate)
+    }
+  }, [browseOpen, selectedDate, trainerUserId, fetchSlots])
+
+  // ── Handle booking a slot ────────────────────────────────────────────────
+  const handleBookSlot = async () => {
     if (!bookingSlot) return
     try {
       setSubmitting(true)
       const res  = await fetch(`${API}/schedule/bookings`, {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method:      'POST',
+        headers:     { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({
+        body:        JSON.stringify({
           slotId:     bookingSlot._id,
-          clientNote: clientNote.trim(),
-          isRebook
-        })
+          clientNote,
+          isRebook,
+        }),
       })
       const data = await res.json()
       if (data.success) {
-        setToastMsg('✅ Booking request sent! Waiting for trainer approval.')
-        setBrowseOpen(false)
+        setToastMsg('Session request submitted successfully.')
         setBookingSlot(null)
         setClientNote('')
-        setIsRebook(false)
+        setBrowseOpen(false)
         fetchMyBookings()
       } else {
-        setToastMsg(data.message || 'Booking failed.')
+        setToastMsg(data.message || 'Could not book slot.')
       }
     } catch (err) {
-      setToastMsg('Network error. Please try again.')
+      setToastMsg('Booking failed. Please try again.')
     } finally {
       setSubmitting(false)
     }
   }
 
-  // ── Cancel a booking ─────────────────────────────────────────────────────
-  const handleCancel = async (bookingId) => {
-    if (!window.confirm('Cancel this booking request?')) return
+  // ── Handle cancelling a booking ──────────────────────────────────────────
+  const handleCancelBooking = async (bookingId) => {
     try {
       setCancelling(bookingId)
       const res  = await fetch(`${API}/schedule/bookings/${bookingId}/cancel`, {
-        method: 'PATCH',
-        credentials: 'include'
+        method:      'PATCH',
+        credentials: 'include',
       })
       const data = await res.json()
       if (data.success) {
         setToastMsg('Booking cancelled.')
         fetchMyBookings()
       } else {
-        setToastMsg(data.message || 'Could not cancel.')
+        setToastMsg(data.message || 'Could not cancel booking.')
       }
     } catch (err) {
-      setToastMsg('Network error.')
+      setToastMsg('Cancellation failed. Try again.')
     } finally {
       setCancelling(null)
     }
   }
 
-  // ── Open rebook flow ─────────────────────────────────────────────────────
+  // Find rejected bookings that are eligible for a free rebook
+  const rejectedRebookable = myBookings.find(
+    b => b.status === 'rejected' && !b.rebookUsed
+  )
+  const hasRebookChance = Boolean(rejectedRebookable)
+
   const handleRebook = () => {
     setIsRebook(true)
     setBrowseOpen(true)
   }
 
-  // ── Rejected booking — has free rebook? ──────────────────────────────────
-  const rejectedBookings = myBookings.filter(
-    b => b.status === 'rejected' && !b.rebookUsed
-  )
-  const hasRebookChance = rejectedBookings.length > 0
-
-  // ── Render ─────────────────────────────────────────────────────────────────
   return (
-    <div className="relative max-w-4xl mx-auto min-h-[500px]">
-
-      {/* ── Premium Lock Overlay ── */}
-      {isLocked && (
-        <div className="absolute inset-0 z-40 bg-black/40 backdrop-blur-md flex flex-col items-center justify-center text-center p-6 rounded-2xl border border-white/5">
-          <div className="w-16 h-16 rounded-full bg-[#F97316]/10 border border-[#F97316]/20 flex items-center justify-center mb-4 text-[#F97316] animate-pulse">
-            <Lock size={28} />
+    <div className="max-w-5xl mx-auto space-y-6 pb-20 pt-2 min-h-[500px]">
+      {/* Page Header */}
+      <PageHeader
+        eyebrow="CALENDAR & LIVE VIDEO"
+        title="Training Schedule"
+        callout="Reserve 1-on-1 and group live workouts"
+        action={
+          <div className="flex items-center gap-3">
+            {hasRebookChance && (
+              <button
+                onClick={handleRebook}
+                className="btn-secondary text-xs py-2 px-3 flex items-center gap-1.5"
+              >
+                <RefreshCw size={13} /> Free Rebook Available
+              </button>
+            )}
+            <button
+              onClick={() => { setIsRebook(false); setBrowseOpen(true) }}
+              disabled={!trainerUserId}
+              className="btn-primary text-xs py-2.5 px-4"
+              title={!trainerUserId ? 'No trainer assigned yet' : ''}
+            >
+              Browse Slots
+            </button>
           </div>
-          <h3 className="text-xl font-bold text-white mb-2">Live Video Scheduling Locked</h3>
-          <p className="text-sm text-gray-400 max-w-sm mb-6 leading-relaxed">
-            Schedule group training sessions with your personal coach. Upgrade to Personal Training to unlock.
+        }
+      />
+
+      {/* Free Tier Lock Overlay */}
+      {isLocked && (
+        <div className="glass-l1 rounded-panel p-8 text-center flex flex-col items-center border border-black/10">
+          <div className="w-14 h-14 rounded-full bg-ink-950 text-white flex items-center justify-center mb-4">
+            <Lock size={22} />
+          </div>
+          <h3 className="text-xl font-bold text-ink-950 mb-2 font-display">Live Scheduling Locked</h3>
+          <p className="text-xs text-ink-500 max-w-sm mb-6 leading-relaxed">
+            Schedule live training sessions and join real-time WebRTC coaching calls. Upgrade to Personal Training to unlock.
           </p>
           <button
             onClick={() => navigate('/plans')}
-            className="px-6 py-3 bg-gradient-to-r from-[#F97316] to-[#ff8c3a] text-white rounded-xl text-sm font-bold shadow-[0_0_15px_rgba(249,115,22,0.3)] hover:shadow-[0_0_25px_rgba(249,115,22,0.5)] transition-all cursor-pointer"
+            className="btn-primary"
           >
             Upgrade Plan
           </button>
         </div>
       )}
 
-      {/* ── Main Content ── */}
-      <div className={`space-y-8 ${isLocked ? 'blur-sm pointer-events-none select-none' : ''}`}>
-
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-[32px] font-bold text-white">Schedule</h1>
-            <p className="text-[14px] text-gray-400 mt-1">
-              Book group training sessions with your coach.
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            {/* Rebook alert badge */}
-            {hasRebookChance && (
-              <button
-                onClick={handleRebook}
-                className="flex items-center gap-2 px-4 py-2.5 bg-amber-500/10 border border-amber-500/30 text-amber-400 rounded-lg text-[13px] font-bold hover:bg-amber-500/20 transition-colors cursor-pointer"
-              >
-                <RefreshCw size={15} /> Free Rebook Available
-              </button>
-            )}
-            <button
-              onClick={() => { setIsRebook(false); setBrowseOpen(true) }}
-              disabled={!trainerUserId}
-              className="px-6 py-3 bg-[#F97316] hover:bg-[#EA580C] text-white rounded-xl text-[14px] font-bold transition-all shadow-[0_4px_12px_rgba(249,115,22,0.3)] cursor-pointer disabled:opacity-40"
-              title={!trainerUserId ? 'No trainer assigned yet' : ''}
-            >
-              Browse Slots
-            </button>
-          </div>
+      {/* Toast Notice */}
+      {toastMsg && (
+        <div className="fixed top-6 right-6 z-50 flex items-center gap-3 px-5 py-3 rounded-full bg-ink-950 text-white shadow-xl text-xs font-semibold">
+          <span>{toastMsg}</span>
+          <button onClick={() => setToastMsg(null)} className="ml-2 text-ink-300 hover:text-white">✕</button>
         </div>
+      )}
 
-        {/* No trainer assigned message */}
+      <div className={`space-y-6 ${isLocked ? 'filter blur-sm pointer-events-none select-none' : ''}`}>
+        {/* No trainer assigned banner */}
         {!trainerUserId && !isLocked && (
-          <div className="bg-amber-500/5 border border-amber-500/20 rounded-2xl p-6 flex items-start gap-4">
-            <AlertCircle size={20} className="text-amber-400 mt-0.5 shrink-0" />
+          <div className="glass-tile p-5 rounded-tile flex items-start gap-3.5 border border-amber-500/20 bg-amber-50/50">
+            <AlertCircle size={18} className="text-[#93370D] shrink-0 mt-0.5" />
             <div>
-              <p className="font-bold text-amber-300 text-[14px]">No trainer assigned yet</p>
-              <p className="text-[13px] text-gray-400 mt-1">
-                A trainer will be assigned to your account after your subscription is processed. Check back soon!
+              <p className="text-xs font-bold text-[#93370D]">No trainer assigned yet</p>
+              <p className="text-xs text-ink-500 mt-0.5">
+                A certified trainer is being assigned to your account. You will be able to book live slots once assigned.
               </p>
             </div>
           </div>
         )}
 
-        {/* ── My Bookings ── */}
-        <div>
-          <h2 className="text-[20px] font-bold text-white mb-5">My Bookings</h2>
+        {/* ── My Bookings List ── */}
+        <div className="glass-l2 rounded-panel p-6 space-y-4">
+          <div className="flex items-center justify-between border-b border-line pb-3">
+            <h2 className="text-sm font-bold text-ink-950 uppercase tracking-wider">
+              Confirmed & Pending Bookings
+            </h2>
+            <span className="text-xs font-semibold text-ink-500 tabular-nums">
+              {myBookings.length} sessions
+            </span>
+          </div>
 
           {loadingBookings ? (
-            <div className="flex items-center gap-3 text-gray-400 py-10 justify-center">
-              <Loader2 size={22} className="animate-spin" />
-              <span>Loading your bookings...</span>
+            <div className="flex items-center justify-center gap-3 py-12 text-ink-500 text-xs">
+              <Loader2 size={18} className="animate-spin text-ink-950" />
+              <span>Loading schedule...</span>
             </div>
           ) : myBookings.length === 0 ? (
-            <div className="bg-white/5 border border-white/10 rounded-2xl p-10 text-center flex flex-col items-center">
-              <div className="w-16 h-16 rounded-full bg-white/5 border border-white/10 flex items-center justify-center mb-4">
-                <UserCheck size={28} className="text-gray-500" />
-              </div>
-              <p className="font-bold text-white text-[16px] mb-1">No bookings yet</p>
-              <p className="text-[13px] text-gray-400">
-                Click "Browse Slots" to request a session with your coach.
-              </p>
-            </div>
+            <EmptyState
+              icon={CalendarIcon}
+              title="No booked sessions"
+              description="Click 'Browse Slots' above to select a training window with your personal coach."
+              actionLabel="Browse Slots"
+              onAction={() => { setIsRebook(false); setBrowseOpen(true) }}
+            />
           ) : (
-            <div className="space-y-4">
-              {myBookings.map(booking => {
-                const slot     = booking.slotId
-                const join     = slot ? getJoinStatus(slot.startTime) : null
+            <div className="space-y-3">
+              {myBookings.map((booking) => {
+                const slot = booking.slotId
                 const isActive = booking.status === 'accepted'
 
                 return (
                   <div
                     key={booking._id}
-                    className="bg-white/5 border border-white/10 rounded-2xl p-5 flex items-center gap-5"
+                    className="glass-tile p-4 rounded-tile flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all hover:bg-white/70"
                   >
-                    {/* Date block */}
-                    {slot && (
-                      <div className="text-center w-14 shrink-0 border-r border-white/10 pr-4">
-                        <p className="text-[11px] font-bold text-gray-500 uppercase">
-                          {new Date(slot.startTime).toLocaleDateString([], { month: 'short' })}
-                        </p>
-                        <p className="text-[26px] font-black text-white leading-none">
-                          {new Date(slot.startTime).getUTCDate()}
-                        </p>
+                    <div className="flex items-center gap-4">
+                      {slot && (
+                        <div className="w-14 h-14 rounded-control bg-black/5 flex flex-col items-center justify-center shrink-0 border border-black/10">
+                          <span className="text-[10px] uppercase font-bold text-ink-500">
+                            {new Date(slot.startTime).toLocaleDateString([], { month: 'short' })}
+                          </span>
+                          <span className="text-lg font-black text-ink-950 font-display leading-none">
+                            {new Date(slot.startTime).getDate()}
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="min-w-0">
+                        {slot ? (
+                          <>
+                            <div className="flex items-center gap-2 mb-0.5">
+                              <span className="text-sm font-bold text-ink-950 tabular-nums">
+                                {formatTime(slot.startTime)} – {formatTime(slot.endTime)}
+                              </span>
+                            </div>
+                            <p className="text-xs text-ink-500 font-medium">
+                              {formatDate(slot.startTime)}
+                            </p>
+                          </>
+                        ) : (
+                          <p className="text-xs text-ink-500">Slot details unavailable</p>
+                        )}
+
+                        {booking.rejectionReason && (
+                          <p className="text-xs text-[#B42318] mt-1">
+                            Note: "{booking.rejectionReason}"
+                          </p>
+                        )}
                       </div>
-                    )}
-
-                    {/* Info */}
-                    <div className="flex-1 min-w-0">
-                      {slot ? (
-                        <>
-                          <div className="flex items-center gap-2 mb-1">
-                            <Clock size={13} className="text-orange-400" />
-                            <span className="text-[14px] font-bold text-white">
-                              {formatTime(slot.startTime)} – {formatTime(slot.endTime)}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-2 text-[12px] text-gray-400">
-                            <CalendarIcon size={11} />
-                            {formatDate(slot.startTime)}
-                          </div>
-                        </>
-                      ) : (
-                        <p className="text-[13px] text-gray-500">Slot details unavailable</p>
-                      )}
-
-                      {booking.rejectionReason && (
-                        <p className="text-[12px] text-red-400 mt-1.5">
-                          Reason: "{booking.rejectionReason}"
-                        </p>
-                      )}
                     </div>
 
-                    {/* Right: status + actions */}
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 shrink-0">
-                      {/* Status badge */}
-                      <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full border uppercase tracking-wide ${statusPill[booking.status] || ''}`}>
+                    <div className="flex items-center gap-3 shrink-0 self-end sm:self-center">
+                      <span className={`text-[11px] font-bold px-3 py-1 rounded-full uppercase tracking-wider ${statusPill[booking.status] || ''}`}>
                         {booking.status}
                       </span>
 
-                      {/* Actions based on status */}
                       {booking.status === 'accepted' && slot && (() => {
                         const now = new Date()
                         const start = new Date(slot.startTime)
@@ -344,60 +345,37 @@ export default function SchedulePage() {
                           return (
                             <button
                               onClick={() => navigate(`/dashboard/video/${slot._id}`)}
-                              className="flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-[12px] font-black transition-all shadow-[0_4px_12px_rgba(34,197,94,0.3)] cursor-pointer"
+                              className="btn-primary text-xs py-2 px-3.5 flex items-center gap-1.5"
                             >
                               <Video size={13} />
                               Join Call
                             </button>
                           )
                         } else if (diffMin > 15) {
-                          // Calculate precise hours/minutes remaining
                           const totalSec = Math.floor((start - now) / 1000)
                           const hrs = Math.floor(totalSec / 3600)
                           const mins = Math.floor((totalSec % 3600) / 60)
-                          const secs = totalSec % 60
-                          const countdownStr = hrs > 0 
-                            ? `${hrs}h ${mins}m` 
-                            : `${mins}m ${secs}s`
-
                           return (
-                            <span className="px-3 py-2 bg-white/5 border border-white/10 text-gray-500 rounded-lg text-[11px] font-bold flex items-center gap-1">
-                              <Clock size={11} />
-                              Starts in {countdownStr}
+                            <span className="text-[11px] font-semibold text-ink-500 bg-black/5 px-2.5 py-1 rounded-full">
+                              Starts in {hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`}
                             </span>
                           )
                         } else {
                           return (
-                            <span className="text-[11px] text-gray-600 font-bold">
-                              Session Ended
+                            <span className="text-[11px] font-semibold text-ink-300">
+                              Ended
                             </span>
                           )
                         }
                       })()}
 
-                      {booking.status === 'rejected' && !booking.rebookUsed && (
-                        <button
-                          onClick={handleRebook}
-                          className="flex items-center gap-1.5 px-3 py-2 bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500/20 rounded-lg text-[12px] font-bold transition-colors cursor-pointer"
-                        >
-                          <RefreshCw size={13} /> Rebook
-                        </button>
-                      )}
-
-                      {booking.status === 'rejected' && booking.rebookUsed && (
-                        <span className="text-[11px] text-gray-500">Rebook used</span>
-                      )}
-
                       {booking.status === 'pending' && (
                         <button
-                          onClick={() => handleCancel(booking._id)}
+                          onClick={() => handleCancelBooking(booking._id)}
                           disabled={cancelling === booking._id}
-                          className="px-3 py-2 border border-red-500/20 text-red-400 hover:bg-red-500/10 rounded-lg text-[12px] font-bold transition-colors cursor-pointer disabled:opacity-50"
+                          className="btn-secondary text-xs py-1.5 px-3"
                         >
-                          {cancelling === booking._id
-                            ? <Loader2 size={13} className="animate-spin" />
-                            : 'Cancel'
-                          }
+                          {cancelling === booking._id ? 'Cancelling...' : 'Cancel'}
                         </button>
                       )}
                     </div>
@@ -412,108 +390,98 @@ export default function SchedulePage() {
       {/* ── Browse Slots Modal ── */}
       <Modal
         isOpen={browseOpen}
-        onClose={() => { setBrowseOpen(false); setBookingSlot(null); setIsRebook(false) }}
-        title={isRebook ? '🔄 Choose a New Slot (Free Rebook)' : 'Browse Available Slots'}
+        onClose={() => { setBrowseOpen(false); setBookingSlot(null) }}
+        title="Available Coaching Slots"
       >
-        <div className="space-y-5">
-
-          {isRebook && (
-            <div className="bg-amber-500/10 border border-amber-500/20 rounded-lg p-3 text-[13px] text-amber-400">
-              You have one free rebook after your rejection. Choose a different slot below.
-            </div>
-          )}
-
-          {/* Date picker */}
+        <div className="space-y-4">
           <div>
-            <label className="block text-[13px] font-bold text-gray-300 mb-2">Select Date</label>
+            <label className="eyebrow block mb-1 text-ink-700">Select Date</label>
             <input
               type="date"
-              min={new Date().toISOString().split('T')[0]}
               value={selectedDate}
-              onChange={e => { setSelectedDate(e.target.value); setBookingSlot(null) }}
-              className="w-full px-4 py-3 border border-white/10 rounded-lg text-[14px] bg-slate-900 text-white focus:outline-none focus:border-[#F97316] cursor-pointer"
+              min={new Date().toISOString().split('T')[0]}
+              onChange={(e) => setSelectedDate(e.target.value)}
+              className="w-full h-11 px-3 rounded-control text-xs font-semibold bg-white border border-black/15 text-ink-950 focus:outline-none focus:ring-2 focus:ring-ink-950/20"
             />
           </div>
 
-          {/* Available slots */}
-          <div>
-            <label className="block text-[13px] font-bold text-gray-300 mb-2">Available Slots</label>
+          <div className="space-y-2 max-h-64 overflow-y-auto pt-2">
             {loadingSlots ? (
-              <div className="flex items-center gap-2 text-gray-400 py-6 justify-center">
-                <Loader2 size={18} className="animate-spin" />
-                <span className="text-[13px]">Loading slots...</span>
+              <div className="flex items-center justify-center gap-2 py-8 text-xs text-ink-500">
+                <Loader2 size={16} className="animate-spin text-ink-950" />
+                <span>Loading available slots...</span>
               </div>
             ) : slots.length === 0 ? (
-              <div className="text-center py-6 text-gray-500 text-[13px]">
-                No open slots on this date. Try another date.
-              </div>
+              <p className="text-center text-xs text-ink-500 py-6">
+                No slots open for this date. Please pick another day.
+              </p>
             ) : (
-              <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                {slots.map(slot => (
+              slots.map((slot) => {
+                const isSelected = bookingSlot?._id === slot._id
+                return (
                   <button
                     key={slot._id}
-                    type="button"
                     onClick={() => setBookingSlot(slot)}
-                    className={`w-full flex items-center justify-between px-4 py-3 border rounded-xl text-left transition-all cursor-pointer ${
-                      bookingSlot?._id === slot._id
-                        ? 'border-[#F97316] bg-[#F97316]/10'
-                        : 'border-white/10 bg-white/5 hover:border-white/20'
+                    className={`w-full p-3.5 rounded-tile flex items-center justify-between text-left transition-all border ${
+                      isSelected
+                        ? 'bg-ink-950 text-white border-ink-950'
+                        : 'bg-white/80 border-black/10 text-ink-950 hover:bg-white'
                     }`}
                   >
-                    <div className="flex items-center gap-3">
-                      <Clock size={14} className="text-orange-400" />
-                      <span className="text-[14px] font-bold text-white">
+                    <div>
+                      <span className="text-xs font-bold tabular-nums">
                         {formatTime(slot.startTime)} – {formatTime(slot.endTime)}
                       </span>
+                      <span className={`block text-[11px] mt-0.5 ${isSelected ? 'text-white/70' : 'text-ink-500'}`}>
+                        {slot.type === 'group' ? 'Group Workout' : '1-on-1 Coaching'}
+                      </span>
                     </div>
-                    <span className="text-[12px] text-gray-400">
-                      {slot.capacity - slot.bookedCount} spot{slot.capacity - slot.bookedCount !== 1 ? 's' : ''} left
+
+                    <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                      isSelected ? 'bg-white/20 text-white' : 'bg-black/5 text-ink-700'
+                    }`}>
+                      Select
                     </span>
                   </button>
-                ))}
-              </div>
+                )
+              })
             )}
           </div>
 
-          {/* Note */}
           {bookingSlot && (
-            <div>
-              <label className="block text-[13px] font-bold text-gray-300 mb-2">
-                Note to trainer <span className="text-gray-500 font-normal">(optional)</span>
-              </label>
-              <textarea
-                rows={2}
-                maxLength={500}
-                value={clientNote}
-                onChange={e => setClientNote(e.target.value)}
-                placeholder="e.g. I have a knee injury, please adjust exercises..."
-                className="w-full px-4 py-3 border border-white/10 rounded-lg text-[13px] bg-slate-900 text-white placeholder-gray-600 focus:outline-none focus:border-[#F97316] resize-none"
-              />
+            <div className="pt-3 border-t border-line space-y-3">
+              <div>
+                <label className="eyebrow block mb-1 text-ink-700">Client Note (Optional)</label>
+                <input
+                  type="text"
+                  placeholder="Focus areas (e.g. form check, recovery, squat critique)..."
+                  value={clientNote}
+                  onChange={(e) => setClientNote(e.target.value)}
+                  className="w-full h-10 px-3 rounded-control text-xs font-medium bg-white border border-black/15 text-ink-950 focus:outline-none focus:ring-2 focus:ring-ink-950/20"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setBookingSlot(null)}
+                  className="btn-secondary text-xs py-2 px-3.5"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={handleBookSlot}
+                  className="btn-primary text-xs py-2 px-4"
+                >
+                  {submitting ? 'Confirming...' : 'Request Slot'}
+                </button>
+              </div>
             </div>
           )}
-
-          <div className="pt-4 border-t border-white/10 flex justify-end gap-3">
-            <button
-              type="button"
-              onClick={() => { setBrowseOpen(false); setBookingSlot(null); setIsRebook(false) }}
-              className="px-5 py-3 border border-white/10 text-white hover:bg-white/10 rounded-lg text-[14px] font-bold transition-colors cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={handleBook}
-              disabled={!bookingSlot || submitting}
-              className="px-5 py-3 bg-[#F97316] hover:bg-[#EA580C] text-white rounded-lg text-[14px] font-bold transition-all cursor-pointer disabled:opacity-40 flex items-center gap-2"
-            >
-              {submitting && <Loader2 size={15} className="animate-spin" />}
-              {submitting ? 'Sending...' : 'Request Booking'}
-            </button>
-          </div>
         </div>
       </Modal>
-
-      {/* Toast */}
-      {toastMsg && <Toast message={toastMsg} onClose={() => setToastMsg(null)} />}
     </div>
   )
 }

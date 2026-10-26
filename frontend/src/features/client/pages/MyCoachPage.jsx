@@ -14,10 +14,15 @@ import {
   Sparkles,
   ChevronRight,
   Bot,
-  Zap
+  Zap,
+  Star,
+  Check
 } from 'lucide-react'
-
 import API from '../../../shared/utils/api'
+import { motion, AnimatePresence } from 'framer-motion'
+import { PageHeader, LabelBox, MetaCorner, StatTile } from '../../../shared/components/EditorialPrimitives'
+import Modal from '../../../shared/components/Modal'
+import EmptyState from '../../../shared/components/EmptyState'
 
 // ─── Animated stat counter ─────────────────────────────────────────────
 function AnimatedStat({ target, duration = 900, delay = 0 }) {
@@ -42,15 +47,11 @@ function AnimatedStat({ target, duration = 900, delay = 0 }) {
 
 export default function MyCoachPage() {
   const navigate = useNavigate()
-
   const { subscriptionTier, user } = useAuth()
-  const [selectedSlot, setSelectedSlot] = useState(null)
-  const [requestStatus, setRequestStatus] = useState('idle')
-  const [showUpgradePrompt, setShowUpgradePrompt] = useState(false)
-  
   const [availableSlots, setAvailableSlots] = useState([])
   const [sessions, setSessions] = useState([])
   const [isLoading, setIsLoading] = useState(true)
+  const [feedbackNotice, setFeedbackNotice] = useState(null)
 
   // Reporting State
   const [showReportModal, setShowReportModal] = useState(false)
@@ -80,6 +81,11 @@ export default function MyCoachPage() {
     subscription = { planName: 'Free Preview Mode', renewDate: 'N/A' }
   }
 
+  const showToast = (msg, type = 'success') => {
+    setFeedbackNotice({ msg, type })
+    setTimeout(() => setFeedbackNotice(null), 4500)
+  }
+
   useEffect(() => {
     const fetchCoachData = async () => {
       if (subscriptionTier === 'free' || !subscriptionTier) {
@@ -89,11 +95,11 @@ export default function MyCoachPage() {
       try {
         const slotsRes = await fetch(`${API}/sessions/slots`, { credentials: 'include' })
         const slotsData = await slotsRes.json()
-        if (slotsData.success) setAvailableSlots(slotsData.data)
+        if (slotsData.success) setAvailableSlots(slotsData.data || [])
 
         const sessionsRes = await fetch(`${API}/sessions/my-sessions`, { credentials: 'include' })
         const sessionsData = await sessionsRes.json()
-        if (sessionsData.success) setSessions(sessionsData.data)
+        if (sessionsData.success) setSessions(sessionsData.data || [])
       } catch (error) {
         console.error('Failed to fetch coach data:', error)
       } finally {
@@ -101,66 +107,32 @@ export default function MyCoachPage() {
       }
     }
     fetchCoachData()
-  }, [subscriptionTier, user])
-
-  const handleBookSession = async () => {
-    if (!selectedSlot) return
-    setRequestStatus('sending')
-    try {
-      const slotData = availableSlots.find(s => s.id === selectedSlot)
-      const res = await fetch(`${API}/sessions/book`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ startTime: slotData.exactDate, sessionType: 'Weekly Check-in' })
-      })
-      const data = await res.json()
-      if (data.success) {
-        setRequestStatus('sent')
-        const sessionsRes = await fetch(`${API}/sessions/my-sessions`, { credentials: 'include' })
-        const sessionsData = await sessionsRes.json()
-        if (sessionsData.success) {
-          setSessions(sessionsData.data)
-          setAvailableSlots(prev => prev.filter(s => s.id !== selectedSlot))
-        }
-      } else {
-        alert(data.message || 'Error booking session')
-        setRequestStatus('idle')
-      }
-    } catch (error) {
-      console.error(error)
-      console.error(error)
-      setRequestStatus('idle')
-    }
-  }
+  }, [subscriptionTier])
 
   const handleReportSubmit = async (e) => {
     e.preventDefault()
-    if (!reportDetails.trim()) return alert("Please provide details for the report.")
-    
     setIsSubmittingReport(true)
     try {
-      const res = await fetch(`${API}/reports`, {
+      const res = await fetch(`${API}/trainers/${user?.assignedTrainer?._id}/report`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
         body: JSON.stringify({
-          reportedTrainer: user.assignedTrainer._id,
           reason: reportReason,
           details: reportDetails
         })
       })
       const data = await res.json()
       if (data.success) {
-        alert("Report submitted successfully. Our managers will review it shortly.")
+        showToast('Report submitted. Operations will review within 24 hours.')
         setShowReportModal(false)
         setReportDetails('')
       } else {
-        alert(data.message || "Failed to submit report")
+        showToast(data.message || 'Failed to submit report', 'error')
       }
     } catch (err) {
       console.error(err)
-      alert("An error occurred while submitting the report.")
+      showToast('An error occurred while submitting the report.', 'error')
     } finally {
       setIsSubmittingReport(false)
     }
@@ -170,7 +142,7 @@ export default function MyCoachPage() {
     e.preventDefault()
     setIsSubmittingRating(true)
     try {
-      const res = await fetch(`${API}/trainers/${user.assignedTrainer._id}/review`, {
+      const res = await fetch(`${API}/trainers/${user?.assignedTrainer?._id}/review`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -178,16 +150,16 @@ export default function MyCoachPage() {
       })
       const data = await res.json()
       if (res.ok) {
-        alert("Thank you! Your rating has been submitted.")
+        showToast('Thank you! Your feedback was submitted.')
         setShowRatingModal(false)
         setRatingComment('')
         setRating(5)
       } else {
-        alert(data.message || "Failed to submit rating")
+        showToast(data.message || 'Failed to submit rating', 'error')
       }
     } catch (err) {
       console.error(err)
-      alert("An error occurred while submitting your rating.")
+      showToast('An error occurred while submitting your rating.', 'error')
     } finally {
       setIsSubmittingRating(false)
     }
@@ -204,640 +176,365 @@ export default function MyCoachPage() {
 
   const isAwaitingCoach = assignedCoach.name === 'Awaiting Assignment'
 
-  const statSessions = 12
-  const statDaysUntil = 2
-  const statStreak = 4
+  // Dynamic Stats Calculation
+  const pastSessions = sessions.filter(s => new Date(s.startTime) < new Date())
+  const statSessions = pastSessions.length
+  const upcomingSessions = sessions
+    .filter(s => new Date(s.startTime) >= new Date())
+    .sort((a, b) => new Date(a.startTime) - new Date(b.startTime))
+
+  let statDaysUntil = '-'
+  if (upcomingSessions.length > 0) {
+    const nextSession = new Date(upcomingSessions[0].startTime)
+    const today = new Date()
+    const diffTime = nextSession.getTime() - today.getTime()
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+    statDaysUntil = diffDays <= 0 ? 0 : diffDays
+  }
+
+  const statStreak = pastSessions.length > 0 ? 1 : 0
 
   return (
-    <div className="max-w-4xl mx-auto relative min-h-[500px] space-y-6">
-
-      {/* Ambient glows */}
-      <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[400px] rounded-full"
-          style={{ background: 'radial-gradient(circle, rgba(196,241,53,0.04) 0%, transparent 70%)' }} />
-      </div>
-
-      {/* ── Upgrade toast (free tier) ── */}
-      {showUpgradePrompt && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-4 px-5 py-4 rounded-[16px] border shadow-2xl"
-          style={{ background: '#0f1117', borderColor: 'rgba(196,241,53,0.3)', boxShadow: '0 0 30px rgba(196,241,53,0.1)' }}>
-          <AlertCircle size={18} style={{ color: '#C4F135' }} className="shrink-0" />
-          <p className="font-bold text-sm text-white">Upgrade to unlock coach messaging</p>
-          <button
-            onClick={() => navigate('/plans')}
-            className="ml-1 px-4 py-2 rounded-full text-xs font-black transition-all active:scale-95"
-            style={{ background: 'linear-gradient(135deg, #C4F135, #a3d625)', color: '#0a0a0b' }}
+    <div className="max-w-4xl mx-auto relative min-h-[500px] space-y-6 pb-20 pt-2">
+      {/* Toast Notification */}
+      <AnimatePresence>
+        {feedbackNotice && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="fixed top-6 right-6 z-50 flex items-center gap-3 px-5 py-3 rounded-full bg-ink-950 text-white shadow-xl text-xs font-semibold"
           >
-            Upgrade
-          </button>
-        </div>
-      )}
+            {feedbackNotice.type === 'error' ? (
+              <AlertCircle size={15} className="text-danger" />
+            ) : (
+              <Check size={15} className="text-white" />
+            )}
+            <span>{feedbackNotice.msg}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {/* ── Free Tier Lock Overlay ── */}
+      {/* ── Page Header ── */}
+      <PageHeader
+        eyebrow="PERFORMANCE OVERVIEW"
+        title="My Coach"
+        callout="Dedicated athletic supervision & live calls"
+        action={
+          <MetaCorner section="ATHLETIC ROSTER" counter="ACTIVE" />
+        }
+      />
+
+      {/* Free Tier Preview Notice */}
       {subscriptionTier === 'free' && (
-        <div className="absolute inset-0 z-40 backdrop-blur-xl flex flex-col items-center justify-center text-center p-6 rounded-[24px]"
-          style={{ background: 'rgba(10,10,11,0.75)', border: '1px solid rgba(255,255,255,0.06)' }}>
-          <div className="w-20 h-20 rounded-full flex items-center justify-center mb-6"
-            style={{ background: 'rgba(196,241,53,0.08)', border: '1px solid rgba(196,241,53,0.2)', boxShadow: '0 0 40px rgba(196,241,53,0.12)' }}>
-            <Lock size={32} style={{ color: '#C4F135' }} className="glow-pulse" />
+        <div className="glass-l1 rounded-panel p-6 flex flex-col sm:flex-row items-center justify-between gap-5 border border-black/10">
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-full bg-ink-950 text-white flex items-center justify-center shrink-0">
+              <Lock size={20} />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-ink-950">Premium Coach Preview</h3>
+              <p className="text-xs text-ink-500 mt-0.5">
+                Upgrade to a Personal Training or Wellness plan to unlock 1-on-1 live video coaching and direct messaging.
+              </p>
+            </div>
           </div>
-          <h3 className="text-3xl font-black text-white mb-3 font-['Syne']">Sample Coach Preview</h3>
-          <p className="text-sm text-gray-400 max-w-md mb-8 leading-relaxed">
-            This is a preview of what premium unlocks. Join FitForge Premium to get matched with a real certified coach, unlock personalized workout routines, and track your progress with advanced analytics.
-          </p>
           <button
             onClick={() => navigate('/plans')}
-            className="px-8 py-4 rounded-full text-sm font-black transition-all active:scale-95 hover:-translate-y-0.5 uppercase tracking-wider"
-            style={{ background: 'linear-gradient(135deg, #C4F135, #a3d625)', color: '#0a0a0b', boxShadow: '0 4px 24px rgba(196,241,53,0.35)' }}
+            className="btn-primary shrink-0 w-full sm:w-auto"
           >
-            Upgrade to Premium
+            Upgrade Plan
           </button>
         </div>
       )}
 
-      {/* ── Main Content ── */}
-      <div className={`relative z-10 space-y-6 ${subscriptionTier === 'free' ? 'blur-sm pointer-events-none select-none' : ''}`}>
-
-        {/* Header */}
-        <div className="coach-card-1">
-          <h1 className="text-[28px] font-black text-white tracking-tight font-['Syne']">My Coach</h1>
-          <p className="text-gray-500 text-sm mt-0.5">Your personal coaching overview</p>
-        </div>
-
-        {/* ── Coach Info Card ── */}
-        <div
-          className="coach-card-1 rounded-[20px] p-6 md:p-8 transition-all duration-300 hover:-translate-y-0.5"
-          style={{
-            background: 'linear-gradient(135deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.02) 100%)',
-            border: '1px solid rgba(255,255,255,0.08)',
-            boxShadow: '0 8px 32px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.06)',
-          }}
-        >
-          {assignedCoach && (
-            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
-              {/* Coach Avatar */}
-              <div
-                className={`w-14 h-14 rounded-full flex items-center justify-center text-xl font-black shrink-0 font-['Syne'] overflow-hidden ${
-                  isAwaitingCoach ? 'glow-pulse' : ''
-                }`}
-                style={{
-                  background: isAwaitingCoach ? 'rgba(196,241,53,0.08)' : 'rgba(196,241,53,0.12)',
-                  border: `1px solid ${isAwaitingCoach ? 'rgba(196,241,53,0.2)' : 'rgba(196,241,53,0.3)'}`,
-                  color: '#C4F135',
-                  boxShadow: isAwaitingCoach ? '0 0 20px rgba(196,241,53,0.1)' : '0 0 16px rgba(196,241,53,0.15)',
-                }}
-              >
-                {isAwaitingCoach ? (
-                  <Search size={22} />
-                ) : assignedCoach.avatar ? (
-                  <img src={assignedCoach.avatar} alt={assignedCoach.name} className="w-full h-full object-cover" />
-                ) : (
-                  assignedCoach.name.charAt(0)
-                )}
-              </div>
-
-              {/* Coach Details */}
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 mb-0.5">
-                  <h2 className="text-[18px] font-black text-white">{assignedCoach.name}</h2>
-                  {isAwaitingCoach && (
-                    <span className="text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full"
-                      style={{ color: '#C4F135', background: 'rgba(196,241,53,0.1)', border: '1px solid rgba(196,241,53,0.2)' }}>
-                      Pending
-                    </span>
-                  )}
-                </div>
-                <p className="text-sm text-gray-500 font-medium">
-                  {isAwaitingCoach
-                    ? "We're matching you with the perfect coach…"
-                    : assignedCoach.role}
-                </p>
-              </div>
-
-              {/* Message Coach */}
-              <button
-                onClick={(e) => {
-                  if (subscriptionTier === 'free') {
-                    e.preventDefault(); e.stopPropagation()
-                    setShowUpgradePrompt(true)
-                    setTimeout(() => setShowUpgradePrompt(false), 5000)
-                    return
-                  }
-                  const chatUserId = user.assignedTrainer?.userId?._id || user.assignedTrainer?.trainerUserId || user.assignedTrainer?.userId
-                  navigate(`/dashboard/chat/${chatUserId}`)
-                }}
-                aria-label="Message your coach"
-                className={`flex items-center gap-2 px-5 py-2.5 rounded-full text-[13px] font-black transition-all duration-200 active:scale-95 shrink-0 ${
-                  subscriptionTier === 'free'
-                    ? 'bg-[#111318] text-gray-400 border border-white/10'
-                    : 'bg-[#C4F135] text-black hover:bg-[#a3d625] shadow-[0_4px_20px_rgba(196,241,53,0.3)]'
-                }`}
-              >
-                {subscriptionTier === 'free' ? <Lock size={16} /> : <MessageSquare size={16} />}
-                Message Coach
-              </button>
-
-              {/* Rate Coach */}
-              {!isAwaitingCoach && subscriptionTier !== 'free' && (
-                <button
-                  onClick={() => setShowRatingModal(true)}
-                  aria-label="Rate your coach"
-                  className="p-2.5 text-yellow-500 hover:text-yellow-400 bg-[#111318] hover:bg-white/5 border border-white/10 rounded-full transition-all shrink-0 group"
-                  title="Rate Coach"
-                >
-                  <Sparkles size={16} className="group-hover:scale-110 transition-transform" />
-                </button>
-              )}
-
-              {/* Report Coach */}
-              {!isAwaitingCoach && subscriptionTier !== 'free' && (
-                <button
-                  onClick={() => setShowReportModal(true)}
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-full text-[13px] font-black transition-all duration-200 active:scale-95 shrink-0 bg-red-500/10 text-red-500 border border-red-500/30 hover:bg-red-500/20"
-                >
-                  <AlertCircle size={16} />
-                  Report
-                </button>
+      {/* ── Coach Card ── */}
+      <div className="glass-l2 rounded-panel p-6 md:p-8 space-y-6">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 pb-6 border-b border-line">
+          <div className="flex items-center gap-4">
+            <div className="w-16 h-16 rounded-full bg-ink-950 text-white flex items-center justify-center text-xl font-bold font-display overflow-hidden shrink-0 border border-black/10">
+              {isAwaitingCoach ? (
+                <Search size={22} />
+              ) : assignedCoach.avatar ? (
+                <img src={assignedCoach.avatar} alt={assignedCoach.name} className="w-full h-full object-cover" />
+              ) : (
+                assignedCoach.name.charAt(0)
               )}
             </div>
-          )}
+
+            <div>
+              <div className="flex items-center gap-2 mb-1">
+                <h2 className="text-xl font-bold text-ink-950">{assignedCoach.name}</h2>
+                {isAwaitingCoach ? (
+                  <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-black/10 text-ink-700">
+                    MATCHING
+                  </span>
+                ) : (
+                  <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-ink-950 text-white">
+                    VERIFIED
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-ink-500 font-medium">
+                {isAwaitingCoach ? 'We are matching you with an expert trainer...' : assignedCoach.role}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+            <button
+              onClick={() => {
+                if (subscriptionTier === 'free') {
+                  showToast('Messaging requires a coaching plan.', 'error')
+                  return
+                }
+                const chatUserId = user?.assignedTrainer?.userId?._id || user?.assignedTrainer?.trainerUserId || user?.assignedTrainer?.userId
+                navigate(`/dashboard/chat/${chatUserId}`)
+              }}
+              className="btn-primary text-xs py-2.5 px-4 w-full sm:w-auto"
+            >
+              {subscriptionTier === 'free' ? <Lock size={14} className="mr-1.5" /> : <MessageSquare size={14} className="mr-1.5" />}
+              Message Coach
+            </button>
+
+            {!isAwaitingCoach && subscriptionTier !== 'free' && (
+              <>
+                <button
+                  onClick={() => setShowRatingModal(true)}
+                  className="btn-secondary p-2.5 rounded-full"
+                  title="Rate Coach"
+                  aria-label="Rate Coach"
+                >
+                  <Sparkles size={16} />
+                </button>
+                <button
+                  onClick={() => setShowReportModal(true)}
+                  className="btn-danger p-2.5 rounded-full"
+                  title="Report Trainer"
+                  aria-label="Report Trainer"
+                >
+                  <AlertCircle size={16} />
+                </button>
+              </>
+            )}
+          </div>
         </div>
 
         {/* ── Quick Actions ── */}
-        <div className="coach-card-2 grid grid-cols-1 md:grid-cols-3 gap-4">
-          {/* Coach Chat */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <button
-            onClick={(e) => {
+            onClick={() => {
               if (subscriptionTier === 'free') {
-                e.preventDefault(); e.stopPropagation()
-                setShowUpgradePrompt(true)
-                setTimeout(() => setShowUpgradePrompt(false), 5000)
+                showToast('Messaging requires a coaching plan.', 'error')
                 return
               }
               navigate('/dashboard/chat')
             }}
-            aria-label="Open coach chat"
-            className="group flex items-center justify-between p-5 rounded-[18px] transition-all duration-200 hover:-translate-y-1 text-left"
-            style={{
-              background: 'rgba(255,255,255,0.04)',
-              border: '1px solid rgba(255,255,255,0.08)',
-              boxShadow: '0 4px 16px rgba(0,0,0,0.2)',
-            }}
-            onMouseEnter={e => { e.currentTarget.style.boxShadow = '0 8px 28px rgba(196,241,53,0.1)'; e.currentTarget.style.borderColor = 'rgba(196,241,53,0.2)' }}
-            onMouseLeave={e => { e.currentTarget.style.boxShadow = '0 4px 16px rgba(0,0,0,0.2)'; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)' }}
+            className="glass-tile p-5 rounded-tile text-left transition-all hover:bg-white/70 group flex items-center justify-between"
           >
             <div className="flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-full flex items-center justify-center shrink-0 transition-all duration-200 group-hover:scale-110"
-                style={{ background: 'rgba(196,241,53,0.1)', border: '1px solid rgba(196,241,53,0.2)' }}>
-                <MessageSquare size={18} style={{ color: '#C4F135' }} />
+              <div className="w-10 h-10 rounded-full bg-ink-950 text-white flex items-center justify-center shrink-0">
+                <MessageSquare size={16} />
               </div>
               <div>
-                <h4 className="font-black text-sm text-white mb-0.5">Coach Chat</h4>
-                <p className="text-xs text-gray-500">Message your coach</p>
+                <h4 className="text-sm font-bold text-ink-950">Coach Chat</h4>
+                <p className="text-xs text-ink-500">24/7 direct messaging</p>
               </div>
             </div>
-            <ChevronRight size={16} className="text-gray-600 transition-all duration-200 group-hover:text-white group-hover:translate-x-1" />
+            <ChevronRight size={16} className="text-ink-300 group-hover:text-ink-950 transition-colors" />
           </button>
 
-          {/* Schedule */}
           <button
             onClick={() => navigate('/dashboard/schedule')}
-            aria-label="Go to schedule"
-            className="group flex items-center justify-between p-5 rounded-[18px] transition-all duration-200 hover:-translate-y-1 text-left"
-            style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', boxShadow: '0 4px 16px rgba(0,0,0,0.2)' }}
-            onMouseEnter={e => { e.currentTarget.style.boxShadow = '0 8px 28px rgba(196,241,53,0.1)'; e.currentTarget.style.borderColor = 'rgba(196,241,53,0.2)' }}
-            onMouseLeave={e => { e.currentTarget.style.boxShadow = '0 4px 16px rgba(0,0,0,0.2)'; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)' }}
+            className="glass-tile p-5 rounded-tile text-left transition-all hover:bg-white/70 group flex items-center justify-between"
           >
             <div className="flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-full flex items-center justify-center shrink-0 transition-all duration-200 group-hover:scale-110"
-                style={{ background: 'rgba(196,241,53,0.1)', border: '1px solid rgba(196,241,53,0.2)' }}>
-                <CalendarDays size={18} style={{ color: '#C4F135' }} />
+              <div className="w-10 h-10 rounded-full bg-ink-950 text-white flex items-center justify-center shrink-0">
+                <CalendarDays size={16} />
               </div>
               <div>
-                <h4 className="font-black text-sm text-white mb-0.5">Schedule</h4>
-                <p className="text-xs text-gray-500">Manage sessions</p>
+                <h4 className="text-sm font-bold text-ink-950">Schedule</h4>
+                <p className="text-xs text-ink-500">Book upcoming slots</p>
               </div>
             </div>
-            <ChevronRight size={16} className="text-gray-600 transition-all duration-200 group-hover:text-white group-hover:translate-x-1" />
+            <ChevronRight size={16} className="text-ink-300 group-hover:text-ink-950 transition-colors" />
           </button>
 
-          {/* AI Chatbot */}
           <button
             onClick={() => navigate('/dashboard/ai')}
-            aria-label="Open AI chatbot"
-            className="group flex items-center justify-between p-5 rounded-[18px] transition-all duration-200 hover:-translate-y-1 text-left"
-            style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', boxShadow: '0 4px 16px rgba(0,0,0,0.2)' }}
-            onMouseEnter={e => { e.currentTarget.style.boxShadow = '0 8px 28px rgba(196,241,53,0.1)'; e.currentTarget.style.borderColor = 'rgba(196,241,53,0.2)' }}
-            onMouseLeave={e => { e.currentTarget.style.boxShadow = '0 4px 16px rgba(0,0,0,0.2)'; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)' }}
+            className="glass-tile p-5 rounded-tile text-left transition-all hover:bg-white/70 group flex items-center justify-between"
           >
             <div className="flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-full flex items-center justify-center shrink-0 transition-all duration-200 group-hover:scale-110"
-                style={{ background: 'rgba(196,241,53,0.1)', border: '1px solid rgba(196,241,53,0.2)' }}>
-                <Bot size={18} style={{ color: '#C4F135' }} />
+              <div className="w-10 h-10 rounded-full bg-ink-950 text-white flex items-center justify-center shrink-0">
+                <Bot size={16} />
               </div>
               <div>
-                <h4 className="font-black text-sm text-white mb-0.5">AI Chatbot</h4>
-                <p className="text-xs text-gray-500">Ask anything</p>
+                <h4 className="text-sm font-bold text-ink-950">FitForge AI</h4>
+                <p className="text-xs text-ink-500">Assistant & diet answers</p>
               </div>
             </div>
-            <ChevronRight size={16} className="text-gray-600 transition-all duration-200 group-hover:text-white group-hover:translate-x-1" />
+            <ChevronRight size={16} className="text-ink-300 group-hover:text-ink-950 transition-colors" />
           </button>
         </div>
+      </div>
 
-        {/* ── Stats Row ── */}
-        {(subscriptionTier === 'personal_training' || subscriptionTier === 'wellness' || subscriptionTier === 'free') && (
-          <div className="coach-card-3 grid grid-cols-3 gap-4">
-            {/* Sessions Done */}
-            <div
-              className="rounded-[20px] p-6 text-center flex flex-col items-center justify-center transition-all duration-300 hover:-translate-y-0.5"
-              style={{
-                background: 'rgba(255,255,255,0.04)',
-                border: '1px solid rgba(255,255,255,0.08)',
-                boxShadow: '0 4px 20px rgba(0,0,0,0.2)',
-              }}
-            >
-              <span className="text-3xl font-black text-white font-['Syne']">
-                <AnimatedStat target={statSessions} delay={0} />
-              </span>
-              <span className="text-[10px] font-bold text-gray-600 uppercase tracking-widest mt-1.5">Sessions Done</span>
-            </div>
+      {/* ── Stats Row ── */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <StatTile
+          label="SESSIONS COMPLETED"
+          value={<AnimatedStat target={statSessions} delay={0} />}
+          sublabel="Total conducted calls"
+        />
+        <StatTile
+          label="DAYS TO NEXT CALL"
+          value={statDaysUntil === '-' ? '-' : <AnimatedStat target={statDaysUntil} delay={120} />}
+          sublabel="Next confirmed slot"
+        />
+        <StatTile
+          label="TRAINING STREAK"
+          value={<AnimatedStat target={statStreak} delay={240} />}
+          sublabel="Active weekly consistency"
+        />
+      </div>
 
-            {/* Days Until Next — highlighted with lime */}
-            <div
-              className="rounded-[20px] p-6 text-center flex flex-col items-center justify-center transition-all duration-300 hover:-translate-y-0.5 relative overflow-hidden"
-              style={{
-                background: 'rgba(196,241,53,0.05)',
-                border: '1px solid rgba(196,241,53,0.2)',
-                boxShadow: '0 0 24px rgba(196,241,53,0.08), 0 4px 20px rgba(0,0,0,0.2)',
-              }}
-            >
-              <div className="absolute top-0 right-0 w-20 h-20 rounded-full pointer-events-none"
-                style={{ background: 'radial-gradient(circle, rgba(196,241,53,0.15) 0%, transparent 70%)', transform: 'translate(30%, -30%)' }} />
-              <span className="text-3xl font-black text-white font-['Syne'] relative z-10">
-                <AnimatedStat target={statDaysUntil} delay={120} />
-              </span>
-              <span className="text-[10px] font-bold uppercase tracking-widest mt-1.5 relative z-10" style={{ color: '#C4F135' }}>Days Until Next</span>
-            </div>
-
-            {/* Week Streak */}
-            <div
-              className="rounded-[20px] p-6 text-center flex flex-col items-center justify-center transition-all duration-300 hover:-translate-y-0.5"
-              style={{
-                background: 'rgba(255,255,255,0.04)',
-                border: '1px solid rgba(255,255,255,0.08)',
-                boxShadow: '0 4px 20px rgba(0,0,0,0.2)',
-              }}
-            >
-              <span className="text-3xl font-black text-white font-['Syne']">
-                <AnimatedStat target={statStreak} delay={240} />
-              </span>
-              <span className="text-[10px] font-bold text-gray-600 uppercase tracking-widest mt-1.5">Week Streak</span>
-            </div>
-          </div>
-        )}
-
-        {/* ── Active Plan Card ── */}
-        <div
-          className="coach-card-4 rounded-[20px] p-6 md:p-8 transition-all duration-300 hover:-translate-y-0.5"
-          style={{
-            background: 'rgba(255,255,255,0.03)',
-            border: '1px solid rgba(255,255,255,0.08)',
-            boxShadow: '0 8px 32px rgba(0,0,0,0.25)',
-          }}
-        >
-          <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-5">Active Plan</p>
-          {subscription && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <p className="text-[18px] font-black text-white font-['Syne'] mb-1">{subscription.planName}</p>
-                <p className="text-sm text-gray-500">Renews {subscription.renewDate}</p>
-              </div>
-              <div className="flex flex-col items-start sm:items-end gap-3">
-                {/* Active badge */}
-                <span
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold"
-                  style={{ color: '#4ade80', background: 'rgba(74,222,128,0.1)', border: '1px solid rgba(74,222,128,0.2)', boxShadow: '0 0 12px rgba(74,222,128,0.08)' }}
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-green-400 inline-block glow-pulse" />
-                  Active
-                </span>
-                {subscriptionTier === 'free' && (
-                  <button
-                    onClick={() => navigate('/plans')}
-                    className="text-xs font-bold flex items-center gap-1 transition-all duration-200 hover:gap-2 group"
-                    style={{ color: '#C4F135' }}
-                  >
-                    Upgrade for full access
-                    <ChevronRight size={13} className="transition-transform duration-200 group-hover:translate-x-1" />
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
+      {/* ── Active Subscription Detail ── */}
+      <div className="glass-l1 rounded-panel p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div>
+          <span className="eyebrow text-ink-500">CURRENT PLAN</span>
+          <h3 className="text-lg font-bold text-ink-950 font-display mt-0.5">{subscription.planName}</h3>
+          <p className="text-xs text-ink-500 mt-0.5">Renews: {subscription.renewDate}</p>
         </div>
 
-        {/* ── Upcoming Sessions — Wellness (Locked) ── */}
-        {subscriptionTier === 'wellness' && (
-          <div
-            className="coach-card-5 rounded-[20px] p-8 relative overflow-hidden"
-            style={{
-              background: 'linear-gradient(135deg, rgba(196,241,53,0.03) 0%, rgba(255,255,255,0.02) 100%)',
-              border: '1px solid rgba(196,241,53,0.15)',
-              boxShadow: '0 0 40px rgba(196,241,53,0.06), 0 8px 32px rgba(0,0,0,0.3)',
-            }}
-          >
-            {/* Decorative glow */}
-            <div className="absolute top-0 right-0 w-48 h-48 rounded-full pointer-events-none"
-              style={{ background: 'radial-gradient(circle, rgba(196,241,53,0.08) 0%, transparent 70%)', transform: 'translate(30%, -30%)' }} />
-
-            <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-6 relative z-10">Upcoming Sessions</p>
-
-            <div className="flex flex-col items-center text-center py-4 relative z-10">
-              {/* Premium upsell icon */}
-              <div className="relative mb-6">
-                <div className="absolute inset-0 rounded-full blur-xl"
-                  style={{ background: 'rgba(196,241,53,0.2)', transform: 'scale(1.6)' }} />
-                <div
-                  className="relative w-16 h-16 rounded-full flex items-center justify-center"
-                  style={{ background: 'rgba(196,241,53,0.1)', border: '1px solid rgba(196,241,53,0.3)' }}
-                >
-                  <Zap size={28} style={{ color: '#C4F135' }} />
-                </div>
-              </div>
-
-              <h4 className="font-black text-white text-[16px] mb-2 font-['Syne']">Live Video Sessions</h4>
-              <p className="text-[13px] text-gray-500 max-w-xs mb-7 leading-relaxed">
-                1-on-1 live video coaching calls are exclusive to our Personal Training plan.
-                Upgrade to unlock real-time sessions with your trainer.
-              </p>
-
-              <button
-                onClick={() => navigate('/plans')}
-                className="px-7 py-3 rounded-full text-[13px] font-black transition-all duration-200 active:scale-95 hover:-translate-y-0.5 flex items-center gap-2"
-                style={{
-                  background: 'linear-gradient(135deg, #C4F135, #a3d625)',
-                  color: '#0a0a0b',
-                  boxShadow: '0 4px 20px rgba(196,241,53,0.35)',
-                }}
-              >
-                <Sparkles size={14} /> Upgrade Plan
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* ── Upcoming Sessions — Personal Training / Free ── */}
-        {(subscriptionTier === 'personal_training' || subscriptionTier === 'free') && (
-          <div
-            className="coach-card-5 rounded-[20px] p-6 md:p-8"
-            style={{
-              background: 'rgba(255,255,255,0.03)',
-              border: '1px solid rgba(255,255,255,0.08)',
-              boxShadow: '0 8px 32px rgba(0,0,0,0.25)',
-            }}
-          >
-            <div className="flex items-center justify-between mb-6">
-              <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">Upcoming Sessions</p>
-              {sessions.length > 0 && (
-                <button
-                  onClick={() => navigate('/dashboard/schedule')}
-                  className="text-[12px] font-bold transition-all duration-200 hover:gap-2 flex items-center gap-1 group"
-                  style={{ color: '#C4F135' }}
-                >
-                  View Schedule <ChevronRight size={12} className="transition-transform duration-200 group-hover:translate-x-1" />
-                </button>
-              )}
-            </div>
-
-            {sessions.length > 0 ? (
-              <div className="space-y-3">
-                {sessions.map((session) => {
-                  const { status, label, canJoin } = getSessionStatus(session.startTime)
-                  return (
-                    <div
-                      key={session._id}
-                      className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 rounded-[14px] transition-all duration-200 hover:-translate-y-0.5"
-                      style={{
-                        background: 'rgba(255,255,255,0.025)',
-                        border: '1px solid rgba(255,255,255,0.06)',
-                      }}
-                      onMouseEnter={e => e.currentTarget.style.borderColor = 'rgba(196,241,53,0.15)'}
-                      onMouseLeave={e => e.currentTarget.style.borderColor = 'rgba(255,255,255,0.06)'}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-[12px] flex items-center justify-center shrink-0"
-                          style={{ background: 'rgba(196,241,53,0.08)', border: '1px solid rgba(196,241,53,0.15)' }}>
-                          <Video size={16} style={{ color: '#C4F135' }} />
-                        </div>
-                        <div>
-                          <p className="text-[14px] font-black text-white">{session.type}</p>
-                          <div className="flex items-center gap-2 mt-0.5">
-                            <CalendarDays size={11} className="text-gray-600" />
-                            <span className="text-[11px] text-gray-500">
-                              {new Date(session.startTime).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}
-                            </span>
-                            <Clock size={11} className="text-gray-600" />
-                            <span className="text-[11px] text-gray-500">
-                              {new Date(session.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {status === 'active' && (
-                        <button
-                          onClick={() => navigate(`/dashboard/video/${session._id}`)}
-                          className="px-5 py-2.5 rounded-full text-[13px] font-black transition-all active:scale-95 flex items-center gap-2"
-                          style={{ background: 'rgba(34,197,94,0.15)', color: '#4ade80', border: '1px solid rgba(34,197,94,0.3)', boxShadow: '0 4px 12px rgba(34,197,94,0.2)' }}
-                        >
-                          <Video size={13} /> Join Call
-                        </button>
-                      )}
-                      {status === 'upcoming' && (
-                        <span className="px-4 py-2.5 rounded-full text-[12px] font-bold flex items-center gap-2"
-                          style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: '#6b7280' }}>
-                          <Clock size={12} /> {label}
-                        </span>
-                      )}
-                      {status === 'past' && (
-                        <span className="text-[12px] font-bold flex items-center gap-2 text-gray-600">
-                          <CheckCircle2 size={13} /> {label}
-                        </span>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            ) : (
-              <div className="flex flex-col items-center text-center py-8">
-                <div className="w-14 h-14 rounded-full flex items-center justify-center mb-4"
-                  style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
-                  <CalendarDays size={22} className="text-gray-600" />
-                </div>
-                <h3 className="text-[15px] font-black text-white mb-1.5">No upcoming sessions</h3>
-                <p className="text-[13px] text-gray-500 max-w-xs mb-6">Book a session with your coach below to get started.</p>
-                <button
-                  onClick={() => document.getElementById('book-session-section')?.scrollIntoView({ behavior: 'smooth' })}
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-full text-[13px] font-bold transition-all duration-200 hover:-translate-y-0.5"
-                  style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)', color: '#d1d5db' }}
-                >
-                  <CalendarDays size={13} /> Book a Session
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ── Real Booking Redirection Card ── */}
-        {(subscriptionTier === 'personal_training' || subscriptionTier === 'free') && (
-          <div
-            className="coach-card-6 rounded-[20px] p-6 md:p-8 text-center relative overflow-hidden"
-            style={{
-              background: 'linear-gradient(135deg, rgba(249,115,22,0.05) 0%, rgba(255,255,255,0.02) 100%)',
-              border: '1px solid rgba(249,115,22,0.15)',
-              boxShadow: '0 8px 32px rgba(0,0,0,0.3)',
-            }}
-          >
-            {/* Ambient orange glow */}
-            <div className="absolute top-0 right-0 w-32 h-32 rounded-full pointer-events-none"
-              style={{ background: 'radial-gradient(circle, rgba(249,115,22,0.1) 0%, transparent 70%)', transform: 'translate(20%, -20%)' }} />
-
-            <div className="flex flex-col items-center py-4 relative z-10">
-              <div className="w-14 h-14 rounded-full flex items-center justify-center mb-4"
-                style={{ background: 'rgba(249,115,22,0.1)', border: '1px solid rgba(249,115,22,0.2)' }}>
-                <CalendarDays size={24} className="text-[#F97316]" />
-              </div>
-              <h3 className="text-xl font-bold text-white mb-2 font-['Syne']">Book Live Sessions</h3>
-              <p className="text-sm text-gray-400 max-w-sm mb-6 leading-relaxed">
-                Manage your availability slots, request new personal/group workouts, and join WebRTC calls with your coach directly from the dedicated Schedule page.
-              </p>
-              <button
-                onClick={() => navigate('/dashboard/schedule')}
-                className="px-6 py-3 rounded-full text-xs font-black transition-all active:scale-95 flex items-center gap-2"
-                style={{
-                  background: 'linear-gradient(135deg, #F97316, #ff8c3a)',
-                  color: 'white',
-                  boxShadow: '0 4px 14px rgba(249,115,22,0.3)',
-                }}
-              >
-                Go to Schedule
-                <ChevronRight size={14} />
-              </button>
-            </div>
-          </div>
-        )}
-
+        <div className="flex items-center gap-3">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-ink-950 text-white">
+            <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+            Active
+          </span>
+          {subscriptionTier === 'free' && (
+            <button
+              onClick={() => navigate('/plans')}
+              className="btn-primary text-xs py-2 px-3.5"
+            >
+              Upgrade
+            </button>
+          )}
+        </div>
       </div>
 
       {/* ── Report Modal ── */}
-      {showReportModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="bg-[#111318] border border-white/10 rounded-2xl p-6 w-full max-w-md shadow-2xl">
-            <h2 className="text-xl font-bold text-white mb-2">Report Trainer</h2>
-            <p className="text-sm text-gray-400 mb-6">If you're experiencing issues with your coach, please let us know. Our managers will review your report.</p>
-            
-            <form onSubmit={handleReportSubmit} className="space-y-4">
-              <div>
-                <label className="block text-sm font-bold text-gray-300 mb-2">Reason</label>
-                <select 
-                  value={reportReason}
-                  onChange={(e) => setReportReason(e.target.value)}
-                  className="w-full bg-[#0a0a0b] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#C4F135]"
-                >
-                  <option>Unprofessional behavior</option>
-                  <option>Inappropriate language or content</option>
-                  <option>Not responding or late</option>
-                  <option>Spam or advertising</option>
-                  <option>Other</option>
-                </select>
-              </div>
-              
-              <div>
-                <label className="block text-sm font-bold text-gray-300 mb-2">Details</label>
-                <textarea 
-                  required
-                  value={reportDetails}
-                  onChange={(e) => setReportDetails(e.target.value)}
-                  placeholder="Please provide specific details..."
-                  className="w-full h-32 bg-[#0a0a0b] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#C4F135] resize-none"
-                />
-              </div>
+      <Modal
+        isOpen={showReportModal}
+        onClose={() => setShowReportModal(false)}
+        title="Report Trainer"
+      >
+        <form onSubmit={handleReportSubmit} className="space-y-4">
+          <p className="text-xs text-ink-500">
+            If you are experiencing inappropriate conduct or failure to show for sessions, submit details below for supervisory review.
+          </p>
 
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-white/10">
-                <button 
-                  type="button"
-                  onClick={() => setShowReportModal(false)}
-                  className="px-4 py-2 rounded-lg text-sm font-bold text-gray-400 hover:text-white transition-colors"
-                >
-                  Cancel
-                </button>
-                <button 
-                  type="submit"
-                  disabled={isSubmittingReport}
-                  className="px-4 py-2 rounded-lg text-sm font-bold bg-red-500 text-white hover:bg-red-600 disabled:opacity-50 transition-colors"
-                >
-                  {isSubmittingReport ? 'Submitting...' : 'Submit Report'}
-                </button>
-              </div>
-            </form>
+          <div>
+            <label className="eyebrow block mb-1 text-ink-700">Reason</label>
+            <select
+              value={reportReason}
+              onChange={(e) => setReportReason(e.target.value)}
+              className="w-full h-11 px-3 rounded-control text-xs font-medium bg-white border border-black/15 text-ink-950 focus:outline-none focus:ring-2 focus:ring-ink-950/20"
+            >
+              <option>Unprofessional behavior</option>
+              <option>Inappropriate language or content</option>
+              <option>Not responding or late</option>
+              <option>Spam or advertising</option>
+              <option>Other</option>
+            </select>
           </div>
-        </div>
-      )}
+
+          <div>
+            <label className="eyebrow block mb-1 text-ink-700">Details</label>
+            <textarea
+              required
+              value={reportDetails}
+              onChange={(e) => setReportDetails(e.target.value)}
+              placeholder="Provide specific dates and details..."
+              rows={4}
+              className="w-full p-3 rounded-control text-xs font-medium bg-white border border-black/15 text-ink-950 focus:outline-none focus:ring-2 focus:ring-ink-950/20 resize-none"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-line">
+            <button
+              type="button"
+              onClick={() => setShowReportModal(false)}
+              className="btn-secondary text-xs py-2 px-4"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmittingReport}
+              className="btn-danger text-xs py-2 px-4"
+            >
+              {isSubmittingReport ? 'Submitting...' : 'Submit Report'}
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       {/* ── Rate Coach Modal ── */}
-      {showRatingModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="bg-[#111318] border border-white/10 rounded-2xl w-full max-w-md shadow-2xl p-6 relative">
-            <h3 className="text-xl font-bold text-white mb-2 font-['Syne']">Rate Your Coach</h3>
-            <p className="text-sm text-gray-400 mb-6">How was your experience with {assignedCoach.name}?</p>
-            
-            <form onSubmit={handleRatingSubmit} className="space-y-4">
-              <div className="flex items-center justify-center gap-2 mb-6">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <button
-                    key={star}
-                    type="button"
-                    onClick={() => setRating(star)}
-                    className={`p-2 transition-all hover:scale-110 ${rating >= star ? 'text-yellow-400' : 'text-gray-600'}`}
-                  >
-                    <Sparkles size={32} />
-                  </button>
-                ))}
-              </div>
+      <Modal
+        isOpen={showRatingModal}
+        onClose={() => setShowRatingModal(false)}
+        title="Rate Your Coach"
+      >
+        <form onSubmit={handleRatingSubmit} className="space-y-5">
+          <p className="text-xs text-ink-500">
+            How was your training experience with {assignedCoach.name}? Your feedback helps maintain our performance standard.
+          </p>
 
-              <div>
-                <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Review (Optional)</label>
-                <textarea 
-                  value={ratingComment}
-                  onChange={e => setRatingComment(e.target.value)}
-                  placeholder="Share your thoughts..."
-                  rows={4}
-                  className="w-full bg-[#0a0a0b] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#C4F135] resize-none"
+          <div className="flex items-center justify-center gap-3 py-2">
+            {[1, 2, 3, 4, 5].map((star) => (
+              <button
+                key={star}
+                type="button"
+                onClick={() => setRating(star)}
+                className="p-1.5 transition-transform hover:scale-110"
+                aria-label={`${star} Stars`}
+              >
+                <Star
+                  size={28}
+                  className={rating >= star ? 'text-ink-950 fill-ink-950' : 'text-ink-300'}
                 />
-              </div>
-
-              <div className="pt-4 flex justify-end gap-3">
-                <button 
-                  type="button"
-                  onClick={() => setShowRatingModal(false)}
-                  className="px-5 py-2.5 text-sm font-bold text-gray-400 hover:text-white transition-colors"
-                >
-                  Cancel
-                </button>
-                <button 
-                  type="submit"
-                  disabled={isSubmittingRating}
-                  className="px-6 py-2.5 rounded-xl text-sm font-black transition-all active:scale-95 disabled:opacity-50"
-                  style={{ background: '#C4F135', color: '#0a0a0b' }}
-                >
-                  {isSubmittingRating ? 'Submitting...' : 'Submit Rating'}
-                </button>
-              </div>
-            </form>
+              </button>
+            ))}
           </div>
-        </div>
-      )}
 
+          <div>
+            <label className="eyebrow block mb-1 text-ink-700">Review Notes (Optional)</label>
+            <textarea
+              value={ratingComment}
+              onChange={(e) => setRatingComment(e.target.value)}
+              placeholder="Share thoughts on workouts, communication, and punctuality..."
+              rows={3}
+              className="w-full p-3 rounded-control text-xs font-medium bg-white border border-black/15 text-ink-950 focus:outline-none focus:ring-2 focus:ring-ink-950/20 resize-none"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-line">
+            <button
+              type="button"
+              onClick={() => setShowRatingModal(false)}
+              className="btn-secondary text-xs py-2 px-4"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmittingRating}
+              className="btn-primary text-xs py-2 px-4"
+            >
+              {isSubmittingRating ? 'Saving...' : 'Submit Rating'}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   )
 }

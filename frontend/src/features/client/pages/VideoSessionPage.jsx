@@ -173,20 +173,20 @@ export default function VideoSessionPage() {
   // ════════════════════════════════════════════════════════════════════════
   if (pageState === 'lobby') {
     return (
-      <div className="h-screen w-full bg-[#050810] fixed top-0 left-0 z-50 flex items-center justify-center overflow-hidden"
+      <div className="h-dvh w-full bg-[#0B0B0C] fixed top-0 left-0 z-50 flex items-center justify-center overflow-hidden"
         style={{ fontFamily: "'Inter', sans-serif" }}>
 
         {/* Background glow */}
         <div className="absolute inset-0 pointer-events-none">
           <div className="absolute top-1/4 left-1/4 w-1/2 h-1/2 bg-blue-600/8 rounded-full blur-[140px]" />
-          <div className="absolute bottom-1/4 right-1/4 w-1/3 h-1/3 bg-[#F97316]/8 rounded-full blur-[120px]" />
+          <div className="absolute bottom-1/4 right-1/4 w-1/3 h-1/3 bg-[#FFFFFF]/8 rounded-full blur-[120px]" />
         </div>
 
         <div className="w-full max-w-4xl grid md:grid-cols-2 gap-8 z-10 px-6">
 
           {/* ── Left: Live Camera Preview ─────────────────────────────── */}
           <div className="flex flex-col gap-4">
-            <div className="relative aspect-video bg-[#0F172A] rounded-3xl overflow-hidden border border-white/10 shadow-2xl">
+            <div className="relative aspect-video bg-[#141517] rounded-3xl overflow-hidden border border-white/10 shadow-2xl">
 
               {/* Live video element */}
               <video
@@ -200,7 +200,7 @@ export default function VideoSessionPage() {
               {/* Camera off overlay */}
               {isVideoOff && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-gray-500">
-                  <div className="w-16 h-16 rounded-full bg-[#1E293B] flex items-center justify-center mb-3">
+                  <div className="w-16 h-16 rounded-full bg-[#1E2024] flex items-center justify-center mb-3">
                     <span className="text-2xl font-black text-white">{user?.name?.charAt(0) || 'Y'}</span>
                   </div>
                   <span className="text-sm font-semibold tracking-widest uppercase text-gray-500">Camera is off</span>
@@ -209,8 +209,8 @@ export default function VideoSessionPage() {
 
               {/* Camera loading / error */}
               {!camReady && !camError && !isVideoOff && (
-                <div className="absolute inset-0 flex items-center justify-center bg-[#0F172A]">
-                  <Loader2 size={32} className="text-[#F97316] animate-spin" />
+                <div className="absolute inset-0 flex items-center justify-center bg-[#141517]">
+                  <Loader2 size={32} className="text-white animate-spin" />
                 </div>
               )}
 
@@ -278,7 +278,7 @@ export default function VideoSessionPage() {
             {/* Coach card */}
             <div className="bg-white/5 border border-white/10 rounded-2xl p-5 mb-8 backdrop-blur-sm">
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-full bg-[#F97316]/20 border border-[#F97316]/30 flex items-center justify-center text-[#F97316] font-black text-lg">
+                <div className="w-12 h-12 rounded-full bg-white/10 border border-white/20 flex items-center justify-center text-white font-black text-lg">
                   {user?.assignedTrainer?.name?.charAt(0) || <Users size={20} />}
                 </div>
                 <div>
@@ -307,7 +307,7 @@ export default function VideoSessionPage() {
               className={`w-full py-4 rounded-xl font-bold text-lg transition-all duration-200 flex items-center justify-center gap-3 ${
                 camError
                   ? 'bg-gray-800 text-gray-500 cursor-not-allowed'
-                  : 'bg-[#F97316] hover:bg-[#EA580C] text-white shadow-[0_0_24px_rgba(249,115,22,0.35)] hover:shadow-[0_0_36px_rgba(249,115,22,0.5)] hover:scale-[1.02] active:scale-[0.98] cursor-pointer'
+                  : 'bg-white hover:bg-white/90 text-[#0B0B0C] shadow-[0_0_24px_rgba(249,115,22,0.35)] hover:shadow-[0_0_36px_rgba(249,115,22,0.5)] hover:scale-[1.02] active:scale-[0.98] cursor-pointer'
               }`}>
               <Phone size={20} className={camError ? '' : 'fill-white'} />
               {camError ? 'Camera Required to Join' : 'Call Coach'}
@@ -323,21 +323,21 @@ export default function VideoSessionPage() {
   // ════════════════════════════════════════════════════════════════════════
   if (pageState === 'calling') {
     return (
-      <div className="h-screen w-full bg-[#050810] fixed top-0 left-0 z-50 flex flex-col items-center justify-center"
+      <div className="h-dvh w-full bg-[#0B0B0C] fixed top-0 left-0 z-50 flex flex-col items-center justify-center"
         style={{ fontFamily: "'Inter', sans-serif" }}>
 
         <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute top-1/3 left-1/2 -translate-x-1/2 w-96 h-96 bg-[#F97316]/6 rounded-full blur-[150px]" />
+          <div className="absolute top-1/3 left-1/2 -translate-x-1/2 w-96 h-96 bg-white/5 rounded-full blur-[150px]" />
         </div>
 
         {/* Animated ring avatar */}
         <div className="relative mb-8">
-          <div className="w-32 h-32 rounded-full bg-gradient-to-br from-[#F97316]/30 to-[#F97316]/10 border-2 border-[#F97316]/50 flex items-center justify-center text-4xl font-black text-white z-10 relative"
+          <div className="w-32 h-32 rounded-full bg-gradient-to-br from-white/20 to-white/5 border-2 border-white/40 flex items-center justify-center text-4xl font-black text-white z-10 relative"
             style={{ animation: 'scalePulse 2s ease-in-out infinite' }}>
             {user?.assignedTrainer?.name?.charAt(0) || '?'}
           </div>
-          <div className="absolute inset-0 rounded-full border-2 border-[#F97316]/30 animate-ping" />
-          <div className="absolute -inset-4 rounded-full border border-[#F97316]/15 animate-ping" style={{ animationDelay: '0.4s' }} />
+          <div className="absolute inset-0 rounded-full border-2 border-white/30 animate-ping" />
+          <div className="absolute -inset-4 rounded-full border border-white/15 animate-ping" style={{ animationDelay: '0.4s' }} />
         </div>
 
         <h2 className="text-2xl font-black text-white mb-2">Calling your coach…</h2>
@@ -379,7 +379,7 @@ export default function VideoSessionPage() {
   // ════════════════════════════════════════════════════════════════════════
   if (pageState === 'ended') {
     return (
-      <div className="h-screen w-full bg-[#050810] fixed top-0 left-0 z-50 flex items-center justify-center"
+      <div className="h-dvh w-full bg-[#0B0B0C] fixed top-0 left-0 z-50 flex items-center justify-center"
         style={{ fontFamily: "'Inter', sans-serif" }}>
 
         <div className="absolute inset-0 pointer-events-none">
@@ -401,7 +401,7 @@ export default function VideoSessionPage() {
 
           <button
             onClick={() => navigate('/dashboard/schedule')}
-            className="w-full py-4 bg-[#F97316] hover:bg-[#EA580C] text-white rounded-xl font-bold text-base transition-all duration-200 shadow-[0_0_20px_rgba(249,115,22,0.3)] hover:scale-[1.02] active:scale-[0.98] cursor-pointer mb-3">
+            className="w-full py-4 bg-white hover:bg-white/90 text-[#0B0B0C] rounded-xl font-bold text-base transition-all duration-200 shadow-[0_0_20px_rgba(249,115,22,0.3)] hover:scale-[1.02] active:scale-[0.98] cursor-pointer mb-3">
             Back to Schedule
           </button>
           <button

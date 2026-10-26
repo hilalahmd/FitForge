@@ -57,8 +57,8 @@ export default function Navbar() {
     let lastScrollY = window.scrollY
 
     const handleScroll = () => {
-      // Don't apply scroll logic on home page since it uses slides now
-      if (window.location.pathname === '/') return;
+      // Don't apply scroll logic on home page or plans page
+      if (window.location.pathname === '/' || window.location.pathname === '/plans') return;
 
       const currentScrollY = window.scrollY
       
@@ -91,7 +91,7 @@ export default function Navbar() {
     }
   }, [])
 
-  const isHome = location.pathname === '/'
+  const isHome = location.pathname === '/' || location.pathname === '/trainers' || location.pathname === '/plans'
 
   return (
     <header className={`fixed top-0 w-full z-[100] transition-all duration-500 ease-in-out ${hidden ? '-translate-y-full' : 'translate-y-0'} ${

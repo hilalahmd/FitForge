@@ -1,42 +1,54 @@
-import React from 'react';
+import React from 'react'
+import Button from './Button'
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
-    super(props);
-    this.state = { hasError: false };
+    super(props)
+    this.state = { hasError: false }
   }
 
-  static getDerivedStateFromError(error) {
-    return { hasError: true };
+  static getDerivedStateFromError() {
+    return { hasError: true }
   }
 
   componentDidCatch(error, errorInfo) {
-    console.error('ErrorBoundary caught an error:', error, errorInfo);
+    console.error('ErrorBoundary caught an error:', error, errorInfo)
   }
 
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#0F172A] flex flex-col items-center justify-center p-4">
-          <div className="text-center space-y-6 max-w-md">
-            <h1 className="text-3xl font-bold text-white tracking-tight">Something went wrong.</h1>
-            <p className="text-gray-400">An unexpected error occurred in the application. Please try reloading the page.</p>
-            <button
+        <div className="min-h-screen bg-canvas flex flex-col items-center justify-center p-6">
+          <div className="glass-l3 p-8 sm:p-10 rounded-[28px] max-w-md w-full text-center space-y-6 shadow-xl border border-white/70">
+            <div className="w-12 h-12 rounded-full bg-black/5 mx-auto flex items-center justify-center text-[#0B0B0C] font-black text-xl font-['Syne']">
+              !
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold text-[#0B0B0C] font-['Inter_Tight'] tracking-tight">
+                Something went wrong.
+              </h1>
+              <p className="text-sm text-[#55595F] mt-2 font-['Inter_Tight'] leading-relaxed">
+                An unexpected error occurred. Please refresh the page to continue.
+              </p>
+            </div>
+            <Button
               onClick={() => {
-                this.setState({ hasError: false });
-                window.location.reload();
+                this.setState({ hasError: false })
+                window.location.reload()
               }}
-              className="px-6 py-3 bg-[#2563EB] text-white rounded-xl font-bold shadow-[0_0_15px_rgba(37,99,235,0.4)] hover:bg-blue-600 transition-colors"
+              variant="primary"
+              size="md"
+              fullWidth
             >
               Try Again
-            </button>
+            </Button>
           </div>
         </div>
-      );
+      )
     }
 
-    return this.props.children;
+    return this.props.children
   }
 }
 
-export default ErrorBoundary;
+export default ErrorBoundary

@@ -1,14 +1,15 @@
 export default function Avatar({ src, name = '', size = 'md', className = '' }) {
   const sizes = {
-    xs:  'w-6 h-6 text-[8px]',
+    xs:  'w-6 h-6 text-[9px]',
     sm:  'w-8 h-8 text-xs',
     md:  'w-10 h-10 text-sm',
-    lg:  'w-14 h-14 text-lg',
-    xl:  'w-20 h-20 text-2xl'
+    lg:  'w-14 h-14 text-base',
+    xl:  'w-20 h-20 text-xl'
   }
 
   const initials = name
-    .split(' ')
+    .trim()
+    .split(/\s+/)
     .map(w => w[0])
     .slice(0, 2)
     .join('')
@@ -19,15 +20,15 @@ export default function Avatar({ src, name = '', size = 'md', className = '' }) 
       src={src}
       alt={name || 'Avatar'}
       loading="lazy"
-      className={`${sizes[size]} rounded-full object-cover border border-white/10 ${className}`}
+      className={`${sizes[size] || sizes.md} rounded-full object-cover border border-black/10 shadow-xs shrink-0 ${className}`}
     />
   ) : (
     <div
+      aria-label={name || 'Avatar'}
       className={`
-        ${sizes[size]} rounded-full flex items-center justify-center
-        bg-[#2563EB]/20 border border-[#2563EB]/30
-        text-[#2563EB] font-[800] font-['Syne']
-        shadow-[0_0_15px_rgba(37,99,235,0.2)]
+        ${sizes[size] || sizes.md} rounded-full flex items-center justify-center
+        bg-[#0B0B0C] border border-white/20 text-white font-bold font-['Inter_Tight']
+        shadow-xs shrink-0 select-none
         ${className}
       `}
     >

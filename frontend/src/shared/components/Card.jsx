@@ -1,33 +1,39 @@
-import { useAuth } from '../context/AuthContext'
-
 export default function Card({
   children,
   className = '',
-  padding = 'md'
+  padding = 'md',
+  variant = 'l2',
+  as: Component = 'div',
+  ...props
 }) {
-  const { role } = useAuth()
-  const isClient = role !== 'trainer' && role !== 'admin'
-
   const paddings = {
     none: 'p-0',
+    xs:   'p-3',
     sm:   'p-4',
-    md:   isClient ? 'p-5' : 'p-6',
-    lg:   isClient ? 'p-5' : 'p-6'
+    md:   'p-5 sm:p-6',
+    lg:   'p-6 sm:p-8',
+    xl:   'p-8 sm:p-10'
   }
 
-  const baseTheme = isClient 
-    ? 'bg-white/5 border border-white/10 rounded-[16px] shadow-sm transition-all hover:border-white/20'
-    : 'bg-[#111827] border border-[#1E293B] rounded-xl shadow-sm'
+  const variants = {
+    l1: 'glass-l1 rounded-[24px]',
+    l2: 'glass-l2 rounded-[24px] shadow-[0_8px_24px_rgba(11,11,12,0.04)]',
+    l3: 'glass-l3 rounded-[28px]',
+    dense: 'bg-white/80 border border-black/10 rounded-[20px] shadow-sm',
+    flat: 'bg-white/50 border border-white/60 rounded-[20px]'
+  }
 
   return (
-    <div
+    <Component
       className={`
-        ${baseTheme}
-        ${paddings[padding]}
+        ${variants[variant] || variants.l2}
+        ${paddings[padding] || paddings.md}
+        transition-all duration-200
         ${className}
       `}
+      {...props}
     >
       {children}
-    </div>
+    </Component>
   )
 }

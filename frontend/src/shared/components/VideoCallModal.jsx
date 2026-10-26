@@ -200,21 +200,21 @@ export default function VideoCallModal({ callData, onClose }) {
   // ─── Connection Status Badge ─────────────────────────────────────────────
   const StatusBadge = () => {
     if (connStatus === 'connected') return (
-      <div className="flex items-center gap-1.5 bg-green-500/20 border border-green-500/40 px-3 py-1.5 rounded-full">
-        <Wifi size={13} className="text-green-400" />
-        <span className="text-green-400 font-bold text-xs tracking-wider">CONNECTED · {formatTime(callSeconds)}</span>
+      <div className="flex items-center gap-1.5 bg-[#067647]/20 border border-[#067647]/40 px-3 py-1.5 rounded-full font-['Inter_Tight']">
+        <Wifi size={13} className="text-[#067647]" />
+        <span className="text-[#067647] font-bold text-xs tracking-wider uppercase">CONNECTED · {formatTime(callSeconds)}</span>
       </div>
     )
     if (connStatus === 'failed') return (
-      <div className="flex items-center gap-1.5 bg-red-500/20 border border-red-500/40 px-3 py-1.5 rounded-full">
-        <WifiOff size={13} className="text-red-400" />
-        <span className="text-red-400 font-bold text-xs tracking-wider">CONNECTION FAILED</span>
+      <div className="flex items-center gap-1.5 bg-[#B42318]/20 border border-[#B42318]/40 px-3 py-1.5 rounded-full font-['Inter_Tight']">
+        <WifiOff size={13} className="text-[#B42318]" />
+        <span className="text-[#B42318] font-bold text-xs tracking-wider uppercase">CONNECTION FAILED</span>
       </div>
     )
     return (
-      <div className="flex items-center gap-1.5 bg-yellow-500/20 border border-yellow-500/40 px-3 py-1.5 rounded-full">
-        <Loader2 size={13} className="text-yellow-400 animate-spin" />
-        <span className="text-yellow-400 font-bold text-xs tracking-wider">CONNECTING…</span>
+      <div className="flex items-center gap-1.5 bg-white/10 border border-white/20 px-3 py-1.5 rounded-full font-['Inter_Tight']">
+        <Loader2 size={13} className="text-white animate-spin" />
+        <span className="text-white font-bold text-xs tracking-wider uppercase">CONNECTING…</span>
       </div>
     )
   }
@@ -224,16 +224,16 @@ export default function VideoCallModal({ callData, onClose }) {
   const callerInitial = callerName.charAt(0).toUpperCase()
 
   return (
-    <div className="fixed inset-0 z-[99999] bg-[#050810] flex flex-col select-none" style={{ fontFamily: "'Inter', sans-serif" }}>
+    <div className="fixed inset-0 z-modal bg-[#0B0B0C] flex flex-col select-none font-['Inter_Tight']">
 
       {/* ── Top Bar ────────────────────────────────────────────────────── */}
       <div className="absolute top-0 w-full px-6 py-4 flex justify-between items-center z-20 bg-gradient-to-b from-black/80 to-transparent">
         <StatusBadge />
-        <div className="text-white/50 text-xs font-semibold">FitForge Video</div>
+        <div className="text-white/60 text-xs font-bold uppercase tracking-[0.16em]">FITFORGE LIVE</div>
       </div>
 
       {/* ── Remote Video (Full Screen) ────────────────────────────────── */}
-      <div className="flex-1 relative bg-[#0a0a12] overflow-hidden">
+      <div className="flex-1 relative bg-[#0B0B0C] overflow-hidden">
         <video
           ref={remoteVideoRef}
           autoPlay
@@ -243,64 +243,60 @@ export default function VideoCallModal({ callData, onClose }) {
 
         {/* Connecting overlay — shown until remote stream arrives */}
         {connStatus !== 'connected' && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#050810]/80 backdrop-blur-sm">
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0B0B0C]/85 backdrop-blur-md">
             {/* Animated avatar ring */}
             <div className="relative mb-6">
-              <div className="w-28 h-28 rounded-full bg-gradient-to-br from-[#F97316]/30 to-[#F97316]/10 border-2 border-[#F97316]/40 flex items-center justify-center text-4xl font-black text-white"
+              <div className="w-28 h-28 rounded-full bg-[#1A1D20] border-2 border-white/20 flex items-center justify-center text-4xl font-black text-white font-['Syne'] shadow-2xl"
                 style={{ animation: 'pulse 2s ease-in-out infinite' }}>
                 {callerInitial}
               </div>
-              {/* Ripple rings */}
-              <div className="absolute inset-0 rounded-full border-2 border-[#F97316]/20 animate-ping" />
-              <div className="absolute -inset-3 rounded-full border border-[#F97316]/10 animate-ping" style={{ animationDelay: '0.3s' }} />
+              <div className="absolute inset-0 rounded-full border border-white/20 animate-ping" />
             </div>
-            <p className="text-white font-bold text-lg mb-1">{callerName}</p>
-            <p className="text-gray-400 text-sm">{connStatus === 'failed' ? 'Could not connect. Check network.' : 'Connecting, please wait…'}</p>
+            <p className="text-white font-bold text-lg mb-1 tracking-tight">{callerName}</p>
+            <p className="text-[#9EA3A9] text-xs uppercase tracking-wider">{connStatus === 'failed' ? 'Could not connect. Check network.' : 'Connecting video session…'}</p>
           </div>
         )}
 
         {/* Name tag bottom-left */}
         {connStatus === 'connected' && (
-          <div className="absolute bottom-6 left-6 bg-black/60 backdrop-blur-md px-4 py-2 rounded-xl border border-white/10">
-            <span className="text-white font-bold text-sm">{callerName}</span>
+          <div className="absolute bottom-6 left-6 bg-black/70 backdrop-blur-md px-4 py-2 rounded-[14px] border border-white/10">
+            <span className="text-white font-bold text-sm tracking-tight">{callerName}</span>
           </div>
         )}
       </div>
 
       {/* ── Local PiP (you) ──────────────────────────────────────────── */}
-      <div className="absolute top-16 sm:top-20 right-3 sm:right-5 w-28 sm:w-36 md:w-48 aspect-video bg-[#111827] rounded-xl sm:rounded-2xl overflow-hidden shadow-2xl border border-white/10 z-20 group">
+      <div className="absolute top-16 sm:top-20 right-3 sm:right-5 w-28 sm:w-36 md:w-48 aspect-video bg-[#111318] rounded-[16px] overflow-hidden shadow-2xl border border-white/15 z-20 group">
         {cameraOn
           ? <video ref={localVideoRef} autoPlay playsInline muted className="w-full h-full object-cover scale-x-[-1]" />
           : (
-            <div className="w-full h-full flex items-center justify-center bg-[#0F172A]">
-              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#1E293B] flex items-center justify-center">
-                <span className="text-white font-bold text-xs sm:text-base">{user?.name?.charAt(0) || 'Y'}</span>
+            <div className="w-full h-full flex items-center justify-center bg-[#1A1D20]">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white/10 flex items-center justify-center">
+                <span className="text-white font-bold text-xs sm:text-base font-['Syne']">{user?.name?.charAt(0) || 'Y'}</span>
               </div>
             </div>
           )
         }
-        {/* Muted indicator */}
         {!micOn && (
-          <div className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 bg-red-500 p-0.5 rounded-md">
+          <div className="absolute top-2 right-2 bg-[#B42318] p-1 rounded-md">
             <MicOff size={10} className="text-white sm:w-3 sm:h-3" />
           </div>
         )}
-        <div className="absolute bottom-1.5 left-1.5 sm:bottom-2 sm:left-2 bg-black/70 px-1.5 py-0.5 rounded-md">
-          <span className="text-white text-[9px] sm:text-[10px] font-semibold">You</span>
+        <div className="absolute bottom-2 left-2 bg-black/70 px-2 py-0.5 rounded-[6px] text-white text-[9px] sm:text-[10px] font-bold uppercase tracking-wider">
+          You
         </div>
       </div>
 
       {/* ── Controls Bar ──────────────────────────────────────────────── */}
-      <div className="h-24 sm:h-28 bg-black/80 backdrop-blur-xl border-t border-white/5 flex items-center justify-center gap-4 sm:gap-6 px-4">
-
+      <div className="h-24 sm:h-28 bg-[#0B0B0C]/90 backdrop-blur-xl border-t border-white/10 flex items-center justify-center gap-4 sm:gap-6 px-4">
         {/* Mic */}
         <button
           onClick={toggleMic}
           title={micOn ? 'Mute Mic' : 'Unmute Mic'}
           className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center transition-all duration-200 border cursor-pointer ${
             micOn
-              ? 'bg-white/10 border-white/10 text-white hover:bg-white/20 active:scale-95'
-              : 'bg-red-500/20 border-red-500/50 text-red-400 hover:bg-red-500/30 active:scale-95'
+              ? 'bg-white/10 border-white/15 text-white hover:bg-white/20 active:scale-95'
+              : 'bg-[#B42318]/20 border-[#B42318]/50 text-red-300 hover:bg-[#B42318]/30 active:scale-95'
           }`}
         >
           {micOn ? <Mic size={20} className="sm:w-5 sm:h-5" /> : <MicOff size={20} className="sm:w-5 sm:h-5" />}
@@ -310,7 +306,7 @@ export default function VideoCallModal({ callData, onClose }) {
         <button
           onClick={endCall}
           title="End Call"
-          className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center transition-all duration-200 shadow-[0_0_24px_rgba(220,38,38,0.5)] hover:scale-105 active:scale-95 border border-red-500/30 cursor-pointer"
+          className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[#B42318] hover:bg-red-700 text-white flex items-center justify-center transition-all duration-200 shadow-[0_4px_24px_rgba(180,35,24,0.4)] hover:scale-105 active:scale-95 border border-white/20 cursor-pointer"
         >
           <PhoneOff size={22} className="sm:w-6 sm:h-6" />
         </button>
@@ -321,13 +317,12 @@ export default function VideoCallModal({ callData, onClose }) {
           title={cameraOn ? 'Turn off Camera' : 'Turn on Camera'}
           className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center transition-all duration-200 border cursor-pointer ${
             cameraOn
-              ? 'bg-white/10 border-white/10 text-white hover:bg-white/20 active:scale-95'
-              : 'bg-red-500/20 border-red-500/50 text-red-400 hover:bg-red-500/30 active:scale-95'
+              ? 'bg-white/10 border-white/15 text-white hover:bg-white/20 active:scale-95'
+              : 'bg-[#B42318]/20 border-[#B42318]/50 text-red-300 hover:bg-[#B42318]/30 active:scale-95'
           }`}
         >
           {cameraOn ? <Video size={20} className="sm:w-5 sm:h-5" /> : <VideoOff size={20} className="sm:w-5 sm:h-5" />}
         </button>
-
       </div>
 
       <style>{`

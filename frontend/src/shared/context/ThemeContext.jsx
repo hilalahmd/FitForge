@@ -5,19 +5,17 @@ const ThemeContext = createContext()
 export const useTheme = () => useContext(ThemeContext)
 
 export const ThemeProvider = ({ children }) => {
-  const theme = 'dark'
+  // FitForge Editorial Single Theme: mid-grey monochrome canvas
+  const theme = 'editorial'
 
   useEffect(() => {
     const root = window.document.documentElement
-    // Force dark theme classes and remove any lingering light theme classes
-    root.classList.remove('theme-light', 'light')
-    root.classList.add('theme-dark', 'dark')
-    // Clear the local storage so it doesn't remember any light mode preference
+    root.classList.remove('theme-light', 'theme-dark', 'light', 'dark')
+    root.classList.add('theme-editorial')
     localStorage.removeItem('fitforge_theme')
-    localStorage.setItem('fitforge_theme', 'dark')
   }, [])
 
-  // Dummy toggle function so nothing breaks if it's called elsewhere
+  // toggleTheme remains exported as a no-op so nothing breaks
   const toggleTheme = () => {}
 
   return (

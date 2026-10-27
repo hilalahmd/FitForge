@@ -229,25 +229,11 @@ export default function ClientDashboardPage() {
     weekday: 'long', month: 'long', day: 'numeric'
   })
 
-  const formatTarget = (val) => (!val || val === 0 ? '–' : val)
+  const formatTarget = (val) => (!val || val === 0 ? '0' : val)
 
   return (
     <div className="relative z-10 w-full min-h-[calc(100dvh-5rem)] font-editorial text-ink-950">
       
-      {/* ── 1. BACKGROUND ATHLETE PHOTOGRAPHY (z-0, underneath content, never covers nav) ── */}
-      <div 
-        className="fixed inset-0 z-0 pointer-events-none overflow-hidden select-none bg-canvas-mid" 
-        aria-hidden="true"
-      >
-        <img 
-          src="/images/hero/hero-full-bleed-athlete.jpg" 
-          alt="" 
-          className="w-full h-full object-cover scale-105 origin-center opacity-30 lg:opacity-40 transition-opacity duration-300 pointer-events-none motion-reduce:transition-none grayscale"
-          style={{ objectPosition: '60% center' }}
-        />
-        <div className="absolute inset-0 bg-canvas-gradient/60 pointer-events-none" />
-      </div>
-
       {/* ── Main Dashboard Content (z-panels = 30) ── */}
       <div className="max-w-7xl mx-auto relative z-panels pt-4 md:pt-6 pb-24 px-4 sm:px-6 lg:px-8 overflow-x-hidden">
         
@@ -257,24 +243,26 @@ export default function ClientDashboardPage() {
           {/* ── LEFT COLUMN: Greeting, Progress & Workout ── */}
           <div className="w-full lg:col-span-7 flex flex-col space-y-6 relative z-panels">
             
-            {/* Greeting: Mixed case tight heavy grotesk, letter-spacing -0.04em, line-height 0.9 */}
-            <div className="relative z-panels">
+            {/* Greeting: Difference blend dynamic contrast (Turns white over athlete body/hands, dark over light background) */}
+            <div className="relative z-panels mix-blend-difference select-none">
               <div className="flex items-center gap-2 mb-2">
-                <MetaCorner leftText="ATHLETE OVERVIEW" rightText={todayFormatted.toUpperCase()} />
+                <MetaCorner leftText="ATHLETE OVERVIEW" rightText={todayFormatted.toUpperCase()} className="!text-white/80" />
               </div>
               <h1 
-                className="font-black font-syne leading-[0.95] text-ink-950 tracking-[-0.03em] drop-shadow-sm"
+                className="font-black font-syne leading-[0.95] text-white tracking-[-0.03em]"
                 style={{ fontSize: 'clamp(2.5rem, 5.5vw, 4.5rem)' }}
               >
                 {greeting},
                 <br />
-                <span className="text-ink-950 underline decoration-line decoration-4 underline-offset-4">
+                <span className="text-white underline decoration-white/40 decoration-4 underline-offset-4">
                   {firstName}!
                 </span>
               </h1>
               <div className="mt-4 flex items-center gap-2">
-                <LabelBox text="TODAY'S MISSION" />
-                <span className="text-xs font-semibold uppercase tracking-wider text-ink-500">
+                <div className="[mix-blend-mode:normal]">
+                  <LabelBox text="TODAY'S MISSION" className="bg-white text-[#0B0B0C]" />
+                </div>
+                <span className="text-xs font-semibold uppercase tracking-wider text-white/80">
                   Execute with intent
                 </span>
               </div>
@@ -459,14 +447,14 @@ export default function ClientDashboardPage() {
               <div className="rounded-2xl p-4 bg-white/70 border border-line shadow-sm">
                 <div className="flex items-center justify-between mb-3">
                   <div>
-                    <p className="text-2xl font-black font-syne leading-tight flex items-baseline gap-1 text-ink-950">
+                    <p className="text-2xl font-black font-syne leading-tight flex items-baseline gap-1.5 text-ink-950">
                       <AnimatedStat target={todaysNutrition.calories} duration={1200} />
-                      <span className="text-sm font-semibold text-ink-500 font-mono">
-                        / {formatTarget(todaysNutrition.targetCalories)}
+                      <span className="text-xs font-semibold text-ink-500 font-mono">
+                        of {formatTarget(todaysNutrition.targetCalories)} kcal
                       </span>
                     </p>
                     <p className="text-[11px] font-bold uppercase tracking-wider text-ink-500 mt-0.5">
-                      kcal consumed
+                      daily intake
                     </p>
                     
                     {(!todaysNutrition.targetCalories || todaysNutrition.targetCalories === 0) && (
@@ -488,22 +476,22 @@ export default function ClientDashboardPage() {
                   </div>
                 </div>
                 
-                {/* Macros breakdown (Greyscale ramp with PRO / CARB / FAT) */}
+                {/* Macros breakdown (Clean Numeric Gram Counters) */}
                 <div className="grid grid-cols-3 gap-2">
                   {[
-                    { label: 'Pro', val: todaysNutrition.protein, target: todaysNutrition.targetProtein },
-                    { label: 'Carb', val: todaysNutrition.carbs, target: todaysNutrition.targetCarbs },
-                    { label: 'Fat', val: todaysNutrition.fat, target: todaysNutrition.targetFat },
+                    { label: 'Protein', val: todaysNutrition.protein, target: todaysNutrition.targetProtein },
+                    { label: 'Carbs', val: todaysNutrition.carbs, target: todaysNutrition.targetCarbs },
+                    { label: 'Fats', val: todaysNutrition.fat, target: todaysNutrition.targetFat },
                   ].map((m, i) => (
-                    <div key={i} className="flex flex-col items-center p-2 rounded-xl bg-white/80 border border-line">
-                      <span className="text-xs font-black flex items-baseline text-ink-950 font-mono">
-                        <AnimatedStat target={m.val} duration={1000} />
-                        <span className="text-[10px] font-medium ml-0.5 text-ink-500">
-                          /{formatTarget(m.target)}
-                        </span>
+                    <div key={i} className="flex flex-col items-center p-2.5 rounded-xl bg-white/80 border border-line text-center">
+                      <span className="text-sm font-black text-ink-950 font-mono leading-none">
+                        <AnimatedStat target={m.val} duration={1000} />g
                       </span>
-                      <span className="text-[10px] font-bold uppercase tracking-widest mt-0.5 text-ink-500">
+                      <span className="text-[10px] font-bold uppercase tracking-wider mt-1 text-ink-700">
                         {m.label}
+                      </span>
+                      <span className="text-[9px] font-medium text-ink-500 mt-0.5 font-mono">
+                        goal: {formatTarget(m.target)}g
                       </span>
                     </div>
                   ))}

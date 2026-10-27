@@ -17,8 +17,10 @@
   --ink-950: #0B0B0C;
   --headline: #3A3B3D;
   --ink-700: #2A2D31;
-  --ink-500: #55595F; /* ≥4.5:1 text-safe contrast */
-  --ink-300: #9EA3A9; /* decorative borders/dividers */
+  --ink-500: #55595F;
+  /* ≥4.5:1 text-safe contrast */
+  --ink-300: #9EA3A9;
+  /* decorative borders/dividers */
   --ink-100: #E5E7EB;
 
   --label-bg: #FFFFFF;
@@ -79,6 +81,7 @@
 
 /* ── Fallbacks for Reduced Transparency or Non-supporting Browsers ── */
 @supports not (backdrop-filter: blur(10px)) {
+
   .glass-l1,
   .glass-l2,
   .glass-l3 {
@@ -88,6 +91,7 @@
 }
 
 @media (prefers-reduced-transparency: reduce) {
+
   .glass-l1,
   .glass-l2,
   .glass-l3 {

@@ -73,6 +73,21 @@ export const AuthProvider = ({ children }) => {
     return data
   }
 
+  const googleAuth = async (credential) => {
+    const res = await fetch(`${API}/auth/google`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ credential })
+    })
+    const data = await res.json()
+    if (data.user) {
+      setUser(data.user)
+      localStorage.setItem('fitforge_user', JSON.stringify(data.user))
+    }
+    return data
+  }
+
   const logout = async () => {
     await fetch(`${API}/auth/logout`, {
       method: 'POST',
@@ -106,6 +121,7 @@ export const AuthProvider = ({ children }) => {
     register,
     verifyOTP,
     login,
+    googleAuth,
     logout,
     updateSubscription,
     loading

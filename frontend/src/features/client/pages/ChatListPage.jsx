@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Search, MessageCircle, Lock, ArrowRight } from 'lucide-react'
+import { Search, MessageCircle, Lock, ArrowRight, X } from 'lucide-react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../../shared/context/AuthContext'
 import API from '../../../shared/utils/api'
@@ -87,9 +87,19 @@ export default function ChatListPage() {
         <div className={`w-full md:w-[340px] border-r border-black/[0.08] flex flex-col bg-neutral-50/70 shrink-0 ${activeChat ? 'hidden md:flex' : 'flex'}`}>
           {/* Header */}
           <div className="p-5 border-b border-black/[0.08]">
-            <h2 className="text-xl font-black text-neutral-950 font-['Syne'] tracking-tight mb-4">
-              Messages
-            </h2>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-black text-neutral-950 font-['Syne'] tracking-tight">
+                Messages
+              </h2>
+              <button
+                onClick={() => navigate(basePath === '/trainer' ? '/trainer/dashboard' : '/dashboard')}
+                aria-label="Close Chat"
+                className="w-8 h-8 rounded-full bg-black/5 hover:bg-black/10 text-neutral-800 hover:text-black flex items-center justify-center transition-all cursor-pointer border border-black/10 group"
+                title="Close and return to Dashboard"
+              >
+                <X size={15} className="group-hover:rotate-90 transition-transform duration-200" />
+              </button>
+            </div>
             <div className="relative">
               <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
               <input

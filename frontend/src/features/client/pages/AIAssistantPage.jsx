@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { Plus, Lock, Loader2, MessageSquare, Menu, Bot, Trash2, ArrowUp, Sparkles, ChevronRight, Dumbbell, Apple, Flame, TrendingUp } from 'lucide-react'
+import { Plus, Lock, Loader2, MessageSquare, Menu, Bot, Trash2, ArrowUp, Sparkles, ChevronRight, Dumbbell, Apple, Flame, TrendingUp, X } from 'lucide-react'
 import { useAuth } from '../../../shared/context/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -292,13 +292,25 @@ export default function AIAssistantPage() {
               </div>
             </div>
 
-            <button
-              onClick={startNewChat}
-              className="text-xs font-bold text-neutral-700 hover:text-black hover:bg-black/5 px-3 py-1.5 rounded-xl border border-black/10 transition-colors flex items-center gap-1.5 cursor-pointer"
-            >
-              <Plus size={14} />
-              <span className="hidden sm:inline">New Session</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={startNewChat}
+                className="text-xs font-bold text-neutral-700 hover:text-black hover:bg-black/5 px-3 py-1.5 rounded-xl border border-black/10 transition-colors flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus size={14} />
+                <span className="hidden sm:inline">New Session</span>
+              </button>
+
+              {/* Close Button — Returns to Dashboard */}
+              <button
+                onClick={() => navigate('/dashboard')}
+                aria-label="Close AI Assistant"
+                className="w-8 h-8 rounded-full bg-black/5 hover:bg-black/10 text-neutral-800 hover:text-black flex items-center justify-center transition-all cursor-pointer border border-black/10 group"
+                title="Close and return to Dashboard"
+              >
+                <X size={16} className="group-hover:rotate-90 transition-transform duration-200" />
+              </button>
+            </div>
           </header>
 
           {/* Content Area */}

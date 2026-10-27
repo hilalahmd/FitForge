@@ -1,7 +1,12 @@
 import { useState, useEffect } from 'react'
-import { Search, Eye, Ban, Trash2, X } from 'lucide-react'
+import { Search, Eye, Ban, Trash2, X, ChevronLeft, ChevronRight, User } from 'lucide-react'
 import API from '../../../shared/utils/api'
-
+import { PageHeader, LabelBox, StatusPill } from '../../../shared/components/EditorialPrimitives'
+import Card from '../../../shared/components/Card'
+import Modal from '../../../shared/components/Modal'
+import Button from '../../../shared/components/Button'
+import { Input, Select } from '../../../shared/components/Input'
+import Table from '../../../shared/components/Table'
 
 export default function UserManagementPage() {
   const [selectedUser, setSelectedUser] = useState(null)
@@ -13,7 +18,6 @@ export default function UserManagementPage() {
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
 
-  // Reset page to 1 when filters change
   useEffect(() => {
     setPage(1)
   }, [searchTerm, roleFilter, statusFilter])
@@ -45,221 +49,226 @@ export default function UserManagementPage() {
     const timer = setTimeout(fetchUsers, 300)
     return () => clearTimeout(timer)
   }, [page, searchTerm, roleFilter, statusFilter])
+
   const handleSuspend = async (userId, currentStatus) => {
-    if (!window.confirm(`Are you sure you want to ${currentStatus === 'active' ? 'suspend' : 'activate'} this user?`)) return
     try {
       const res = await fetch(`${API}/admin/users/${userId}/suspend`, {
         method: 'PUT',
         credentials: 'include'
       })
       if (res.ok) {
-        // Refresh users list (using current page filters)
-        const params = new URLSearchParams()
-        params.append('page', page)
-        params.append('limit', 10)
-        if (searchTerm) params.append('search', searchTerm)
-        if (roleFilter !== 'All Roles') params.append('role', roleFilter)
-        if (statusFilter !== 'All Statuses') params.append('status', statusFilter)
-
-        const result = await fetch(`${API}/admin/users?${params.toString()}`, { credentials: 'include' }).then(r => r.json())
-        setUsers(result.data || [])
+        setUsers(prev => prev.map(u => u._id === userId ? { ...u, status: currentStatus === 'active' ? 'suspended' : 'active' } : u))
         if (selectedUser && selectedUser._id === userId) {
-          setSelectedUser((result.data || []).find(u => u._id === userId))
+          setSelectedUser(prev => ({ ...prev, status: currentStatus === 'active' ? 'suspended' : 'active' }))
         }
       }
     } catch (err) {
-      console.error("Failed to suspend user", err)
+      console.error("Failed to update status", err)
     }
   }
 
-  const handleDelete = async (userId) => {
-    if (!window.confirm('Are you sure you want to delete this user completely?')) return
-    try {
-      const res = await fetch(`${API}/admin/users/${userId}`, {
-        method: 'DELETE',
-        credentials: 'include'
-      })
-      if (res.ok) {
-        setUsers(prev => prev.filter(u => u._id !== userId))
-        if (selectedUser && selectedUser._id === userId) {
-          setSelectedUser(null)
-        }
+  const columns = [
+    {
+      header: 'Account Identity',
+      render: (u) => (
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-black/5 border border-black/10 flex items-center justify-center font-bold text-sm text-[#0B0B0C] shrink-0">
+            {u.name?.charAt(0) || 'U'}
+          </div>
+          <div>
+            <p className="font-bold text-sm text-[#0B0B0C]">{u.name || 'Anonymous'}</p>
+            <p className="text-xs text-[#55595F]">{u.email}</p>
+          </div>
+        </div>
+      )
+    },
+    {
+      header: 'Assigned Role',
+      render: (u) => (
+        <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-black/5 text-[#0B0B0C] border border-black/10">
+          {u.role}
+        </span>
+      )
+    },
+    {
+      header: 'Account Status',
+      render: (u) => {
+        const variant = u.status === 'active' ? 'success' : 'danger'
+        return <StatusPill label={(u.status || 'ACTIVE').toUpperCase()} variant={variant} />
       }
-    } catch (err) {
-      console.error("Failed to delete user", err)
+    },
+    {
+      header: 'Registered Date',
+      render: (u) => (
+        <span className="text-xs text-[#55595F]">
+          {u.createdAt ? new Date(u.createdAt).toLocaleDateString() : '—'}
+        </span>
+      )
+    },
+    {
+      header: 'Actions',
+      render: (u) => (
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => setSelectedUser(u)}
+            className="text-xs py-1.5 px-3 flex items-center gap-1"
+          >
+            <Eye size={14} /> Profile
+          </Button>
+          <Button
+            size="sm"
+            variant={u.status === 'active' ? 'danger' : 'secondary'}
+            onClick={() => handleSuspend(u._id, u.status)}
+            className="text-xs py-1.5 px-3"
+          >
+            {u.status === 'active' ? 'Suspend' : 'Activate'}
+          </Button>
+        </div>
+      )
     }
-  }
-
-  // Filtering is now handled professionally by the backend API!
+  ]
 
   return (
-    <div className="max-w-7xl mx-auto relative overflow-hidden flex h-auto min-h-[calc(100vh-6rem)] -m-4 sm:-m-6 lg:-m-8 p-4 sm:p-6 lg:p-8 bg-[#F9FAFB]">
-      <div className={`flex-1 overflow-y-auto space-y-8 pr-0 sm:pr-4 transition-all duration-300 ${selectedUser ? 'lg:mr-96' : ''}`}>
-        <div>
-          <h1 className="text-3xl font-bold text-black tracking-tight">User Management</h1>
-          <p className="text-gray-500 mt-1 font-medium">Manage all clients and trainers.</p>
+    <div className="max-w-7xl mx-auto space-y-8 font-['Inter_Tight'] text-[#0B0B0C] pb-12">
+      <PageHeader
+        eyebrow="MEMBERSHIP DIRECTORY"
+        title="User Management"
+        subtitle="Manage all platform member accounts, role privileges, and suspension controls."
+      />
+
+      {/* Filter Row */}
+      <div className="flex flex-col sm:flex-row gap-4 items-center justify-between">
+        <div className="w-full sm:max-w-md">
+          <Input
+            type="text"
+            placeholder="Search by member name or email..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="h-11"
+          />
         </div>
-        
-        <div className="flex flex-col sm:flex-row gap-4 bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
-          <div className="flex-1 relative">
-            <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-            <input 
-              type="text" 
-              placeholder="Search by name or email..." 
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-black focus:ring-1 focus:ring-black transition-colors" 
-            />
-          </div>
-          <select 
+
+        <div className="flex gap-3 w-full sm:w-auto">
+          <Select
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
-            className="px-4 py-2.5 border border-gray-200 rounded-lg text-sm font-medium focus:outline-none focus:border-black focus:ring-1 focus:ring-black appearance-none bg-white cursor-pointer"
+            className="h-11"
           >
-            <option>All Roles</option><option>Client</option><option>Trainer</option>
-          </select>
-          <select 
+            <option value="All Roles">All Roles</option>
+            <option value="user">Clients (User)</option>
+            <option value="trainer">Personal Trainers</option>
+            <option value="wellness_coach">Wellness Coaches</option>
+            <option value="manager">Desk Managers</option>
+            <option value="admin">Administrators</option>
+          </Select>
+
+          <Select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-4 py-2.5 border border-gray-200 rounded-lg text-sm font-medium focus:outline-none focus:border-black focus:ring-1 focus:ring-black appearance-none bg-white cursor-pointer"
+            className="h-11"
           >
-            <option>All Statuses</option><option>Active</option><option>Suspended</option>
-          </select>
+            <option value="All Statuses">All Statuses</option>
+            <option value="active">Active</option>
+            <option value="suspended">Suspended</option>
+          </Select>
         </div>
+      </div>
 
-        <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-gray-200 bg-gray-50">
-                  {['User', 'Role', 'Plan', 'Joined', 'Status', 'Actions'].map(h => (
-                    <th key={h} className="text-left px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-                          <tbody className="divide-y divide-gray-100">
-                {users.length === 0 ? (
-                  <tr>
-                    <td colSpan="6" className="px-6 py-12 text-center text-gray-500 font-medium">
-                      No users match your filters.
-                    </td>
-                  </tr>
-                ) : users.map((row) => (
-                  <tr key={row._id} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center text-xs font-bold text-black shrink-0 border border-gray-200">
-                          {row.name ? row.name[0] : 'U'}
-                        </div>
-                        <div>
-                          <p className="font-bold text-black">{row.name}</p>
-                          <p className="text-xs text-gray-500 font-medium">{row.email}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className={`px-2.5 py-1 text-xs font-bold rounded-full border capitalize ${row.role === 'trainer' ? 'bg-white border-gray-300 text-gray-700' : 'bg-gray-100 border-gray-200 text-black'}`}>{row.role}</span>
-                    </td>
-                    <td className="px-6 py-4 font-medium text-gray-600 capitalize">{row.subscriptionTier || 'N/A'}</td>
-                    <td className="px-6 py-4 font-medium text-gray-600">{new Date(row.createdAt).toLocaleDateString()}</td>
-                    <td className="px-6 py-4">
-                      <span className={`px-2.5 py-1 text-xs font-bold rounded-full capitalize ${row.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{row.status}</span>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-2">
-                        <button onClick={() => setSelectedUser(row)} className="p-1.5 text-gray-400 hover:text-black transition-colors rounded hover:bg-gray-100"><Eye size={16} /></button>
-                        <button onClick={() => handleSuspend(row._id, row.status)} className="p-1.5 text-gray-400 hover:text-amber-500 transition-colors rounded hover:bg-amber-50" title={row.status === 'active' ? 'Suspend' : 'Activate'}><Ban size={16} /></button>
-                        <button onClick={() => handleDelete(row._id)} className="p-1.5 text-gray-400 hover:text-red-500 transition-colors rounded hover:bg-red-50" title="Delete"><Trash2 size={16} /></button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
+      {/* Users Table */}
+      <Table
+        columns={columns}
+        data={users}
+        loading={loading}
+        emptyTitle="No members found"
+        emptyMessage="Try adjusting your search criteria or role filters."
+      />
 
-            </table>
+      {/* Pagination Controls */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between px-2 pt-2">
+          <p className="text-xs font-bold uppercase tracking-wider text-[#55595F]">
+            Page {page} of {totalPages}
+          </p>
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={page <= 1}
+              onClick={() => setPage(prev => Math.max(prev - 1, 1))}
+              className="px-3"
+            >
+              <ChevronLeft size={16} /> Previous
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={page >= totalPages}
+              onClick={() => setPage(prev => Math.min(prev + 1, totalPages))}
+              className="px-3"
+            >
+              Next <ChevronRight size={16} />
+            </Button>
           </div>
-          
-          {/* Pagination UI */}
-          {totalPages > 1 && (
-            <div className="flex justify-between items-center px-6 py-4 border-t border-gray-200 bg-gray-50">
-              <span className="text-sm text-gray-500">Page <span className="font-bold text-black">{page}</span> of {totalPages}</span>
-              <div className="flex gap-2">
-                <button 
-                  onClick={() => setPage(p => Math.max(1, p - 1))}
-                  disabled={page === 1}
-                  className="px-4 py-2 border border-gray-200 bg-white rounded-lg text-sm font-medium hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  Previous
-                </button>
-                <button 
-                  onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                  disabled={page === totalPages}
-                  className="px-4 py-2 border border-gray-200 bg-white rounded-lg text-sm font-medium hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  Next
-                </button>
-              </div>
-            </div>
-          )}
         </div>
-      </div>
+      )}
 
-      {/* Slide-out Panel */}
-      <div className={`fixed lg:absolute top-0 right-0 h-full w-full sm:w-96 bg-white border-l border-gray-200 shadow-2xl transform transition-transform duration-300 flex flex-col z-50 ${selectedUser ? 'translate-x-0' : 'translate-x-full'}`}>
+      {/* User Details Slide-out Drawer / Modal */}
+      <Modal
+        isOpen={Boolean(selectedUser)}
+        onClose={() => setSelectedUser(null)}
+        title="Member Dossier"
+      >
         {selectedUser && (
-          <>
-            <div className="flex justify-between items-center p-6 border-b border-gray-200">
-              <h2 className="text-xl font-bold text-black">User Details</h2>
-              <button onClick={() => setSelectedUser(null)} className="p-2 text-gray-400 hover:text-black hover:bg-gray-100 rounded-lg transition-colors"><X size={20} /></button>
-            </div>
-            <div className="p-6 overflow-y-auto flex-1 space-y-8">
-              <div className="text-center">
-               <div className="w-24 h-24 bg-gray-50 rounded-full flex items-center justify-center text-3xl font-black text-black mx-auto mb-4 border border-gray-200">
-  {selectedUser.name ? selectedUser.name[0] : 'U'}
-</div>
-
-                <h3 className="text-2xl font-bold text-black mb-1">{selectedUser.name}</h3>
-                <p className="text-sm text-gray-500 mb-3 font-medium">{selectedUser.email}</p>
-                <div className="flex justify-center gap-2">
-                  <span className="px-2.5 py-1 text-xs font-bold rounded-full bg-gray-100 border border-gray-200 text-black capitalize">{selectedUser.role}</span>
-                  <span className={`px-2.5 py-1 text-xs font-bold rounded-full capitalize ${selectedUser.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{selectedUser.status}</span>
-                </div>
-
+          <div className="space-y-6">
+            <div className="flex items-center gap-4 border-b border-black/10 pb-5">
+              <div className="w-16 h-16 rounded-full bg-[#0B0B0C] text-white flex items-center justify-center font-black font-['Syne'] text-xl">
+                {selectedUser.name?.charAt(0) || 'U'}
               </div>
               <div>
-                <h4 className="font-bold text-sm text-gray-400 uppercase tracking-wider mb-3">Subscription Info</h4>
-                <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
-                <div className="flex justify-between items-center mb-2"><span className="font-medium text-gray-500">Current Plan</span><span className="font-bold text-black capitalize">{selectedUser.subscriptionTier || 'None'}</span></div>
-                <div className="flex justify-between items-center"><span className="font-medium text-gray-500">Joined</span><span className="font-bold text-black">{new Date(selectedUser.createdAt).toLocaleDateString()}</span></div>
+                <h3 className="text-xl font-bold text-[#0B0B0C]">{selectedUser.name}</h3>
+                <p className="text-sm text-[#55595F]">{selectedUser.email}</p>
+                <div className="flex items-center gap-2 mt-1">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-black/5 text-[#0B0B0C] border border-black/10">
+                    {selectedUser.role}
+                  </span>
+                  <StatusPill
+                    label={(selectedUser.status || 'ACTIVE').toUpperCase()}
+                    variant={selectedUser.status === 'active' ? 'success' : 'danger'}
+                  />
+                </div>
+              </div>
+            </div>
 
-                </div>
+            <div className="grid grid-cols-2 gap-4 text-xs">
+              <div className="p-3.5 rounded-xl glass-l1 border border-black/5">
+                <span className="text-[10px] font-bold uppercase text-[#55595F] block mb-1">Account ID</span>
+                <span className="font-mono text-[11px] text-[#0B0B0C] break-all">{selectedUser._id}</span>
               </div>
-              <div>
-                <h4 className="font-bold text-sm text-gray-400 uppercase tracking-wider mb-3">Recent Activity</h4>
-                <div className="space-y-4">
-                  {[1,2,3].map(i => (
-                    <div key={i} className="flex gap-4">
-                      <div className="w-2 h-2 bg-black rounded-full mt-2 shrink-0"></div>
-                      <div>
-                        <p className="text-sm font-bold text-black">Logged in via Web</p>
-                        <p className="text-xs text-gray-500 font-medium">Oct {16 - i}, 2026</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+              <div className="p-3.5 rounded-xl glass-l1 border border-black/5">
+                <span className="text-[10px] font-bold uppercase text-[#55595F] block mb-1">Creation Date</span>
+                <span className="font-medium text-[#0B0B0C]">{selectedUser.createdAt ? new Date(selectedUser.createdAt).toLocaleDateString() : '—'}</span>
               </div>
             </div>
-            <div className="p-6 border-t border-gray-200 flex gap-3 bg-gray-50">
-              <button onClick={() => handleSuspend(selectedUser._id, selectedUser.status)} className="flex-1 py-2.5 border border-amber-200 bg-amber-50 text-amber-700 font-bold text-sm rounded-lg hover:bg-amber-100 transition-colors">
-                {selectedUser.status === 'active' ? 'Suspend' : 'Activate'}
-              </button>
-              <button onClick={() => handleDelete(selectedUser._id)} className="flex-1 py-2.5 border border-red-200 bg-red-50 text-red-700 font-bold text-sm rounded-lg hover:bg-red-100 transition-colors">
-                Delete
-              </button>
+
+            <div className="flex justify-end gap-3 pt-2">
+              <Button
+                variant="secondary"
+                onClick={() => setSelectedUser(null)}
+              >
+                Close
+              </Button>
+              <Button
+                variant={selectedUser.status === 'active' ? 'danger' : 'primary'}
+                onClick={() => handleSuspend(selectedUser._id, selectedUser.status)}
+              >
+                {selectedUser.status === 'active' ? 'Suspend Account' : 'Reactivate Account'}
+              </Button>
             </div>
-          </>
+          </div>
         )}
-      </div>
+      </Modal>
     </div>
   )
 }

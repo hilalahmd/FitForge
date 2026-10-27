@@ -98,7 +98,7 @@ export default function ProgressPage() {
         <button 
           onClick={() => setShowLogModal(true)}
           className="flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] rounded-full text-[13px] font-black transition-all active:scale-95 cursor-pointer self-start sm:self-auto"
-          style={{ background: 'linear-gradient(135deg, #C4F135, #a3d625)', color: '#0a0a0b', boxShadow: '0 4px 16px rgba(196,241,53,0.2)' }}
+          style={{ background: 'linear-gradient(135deg, #FFFFFF, #D2D3D5)', color: '#0a0a0b', boxShadow: '0 4px 16px rgba(255,255,255,0.2)' }}
         >
           <Plus size={16} />
           Log Today's Weight
@@ -114,7 +114,7 @@ export default function ProgressPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="p-6 rounded-2xl border border-white/10 bg-[#111318] shadow-lg">
               <div className="flex items-center gap-3 mb-4">
-                <div className="p-3 bg-[#C4F135]/10 rounded-xl text-[#C4F135]">
+                <div className="p-3 bg-[#FFFFFF]/10 rounded-xl text-[#FFFFFF]">
                   <Activity size={20} />
                 </div>
                 <h3 className="text-gray-400 font-bold text-sm uppercase tracking-wider">Current Weight</h3>
@@ -124,7 +124,7 @@ export default function ProgressPage() {
 
             <div className="p-6 rounded-2xl border border-white/10 bg-[#111318] shadow-lg">
               <div className="flex items-center gap-3 mb-4">
-                <div className="p-3 bg-blue-500/10 rounded-xl text-blue-400">
+                <div className="p-3 bg-white/10 rounded-xl text-[#D2D3D5]">
                   <Target size={20} />
                 </div>
                 <h3 className="text-gray-400 font-bold text-sm uppercase tracking-wider">Target Weight</h3>
@@ -177,12 +177,12 @@ export default function ProgressPage() {
                     <svg width="100%" height="100%" viewBox="0 0 800 200" preserveAspectRatio="none" className="overflow-visible">
                       <defs>
                         <linearGradient id="lineGrad" x1="0" y1="0" x2="1" y2="0">
-                          <stop offset="0%" stopColor="#C4F135" />
+                          <stop offset="0%" stopColor="#FFFFFF" />
                           <stop offset="100%" stopColor="#4ADE80" />
                         </linearGradient>
                         <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#C4F135" stopOpacity="0.2" />
-                          <stop offset="100%" stopColor="#C4F135" stopOpacity="0" />
+                          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.2" />
+                          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
                         </linearGradient>
                       </defs>
                       
@@ -206,7 +206,7 @@ export default function ProgressPage() {
                         const y = 200 - ((entry.weight - minWeight) / (maxWeight - minWeight)) * 200
                         return (
                           <g key={index}>
-                            <circle cx={x} cy={y} r="4" fill="#111318" stroke="#C4F135" strokeWidth="2" />
+                            <circle cx={x} cy={y} r="4" fill="#111318" stroke="#FFFFFF" strokeWidth="2" />
                             <text x={x} y={y - 15} fill="white" fontSize="12" fontWeight="bold" textAnchor="middle">
                               {entry.weight}
                             </text>
@@ -247,7 +247,7 @@ export default function ProgressPage() {
                     required
                     value={newWeight}
                     onChange={e => setNewWeight(e.target.value)}
-                    className="w-full bg-[#0a0a0b] border border-white/10 rounded-xl pl-4 pr-12 py-3 text-white focus:outline-none focus:border-[#C4F135] text-xl font-bold text-center"
+                    className="w-full bg-[#0a0a0b] border border-white/10 rounded-xl pl-4 pr-12 py-3 text-white focus:outline-none focus:border-[#FFFFFF] text-xl font-bold text-center"
                     placeholder="75.5"
                   />
                   <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 font-bold">kg</span>
@@ -266,7 +266,7 @@ export default function ProgressPage() {
                   type="submit"
                   disabled={isSubmitting}
                   className="px-5 py-2 rounded-xl text-sm font-black transition-all active:scale-95 disabled:opacity-50"
-                  style={{ background: '#C4F135', color: '#0a0a0b' }}
+                  style={{ background: '#FFFFFF', color: '#0a0a0b' }}
                 >
                   {isSubmitting ? 'Saving...' : 'Save Log'}
                 </button>

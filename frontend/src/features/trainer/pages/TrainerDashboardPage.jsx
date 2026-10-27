@@ -1,13 +1,15 @@
 import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Users, DollarSign, CalendarDays, MessageSquare, Video, ArrowRight, TrendingUp, X, Reply, CheckCircle2 } from 'lucide-react'
+import { Users, DollarSign, CalendarDays, MessageSquare, Video, ArrowRight, TrendingUp, X, Reply, CheckCircle2, ChevronRight } from 'lucide-react'
 import API from '../../../shared/utils/api'
 import { useAuth } from '../../../shared/context/AuthContext'
+import { PageHeader, LabelBox, MetaCorner, StatTile } from '../../../shared/components/EditorialPrimitives'
+import Modal from '../../../shared/components/Modal'
+import EmptyState from '../../../shared/components/EmptyState'
 
 export default function TrainerDashboardPage() {
   const navigate = useNavigate()
   const { role } = useAuth()
-  // Real stats store cheyyan ulla state
   const [dashboardStats, setDashboardStats] = useState({
     activeClients: 0,
     unreadMessages: 0,
@@ -21,7 +23,6 @@ export default function TrainerDashboardPage() {
   const [unreadList, setUnreadList] = useState([])
   const [loadingUnread, setLoadingUnread] = useState(false)
 
-  // Page load aakumbol backend-il ninnu stats edukkunna useEffect
   useEffect(() => {
     const fetchStats = async () => {
       try {
@@ -31,7 +32,7 @@ export default function TrainerDashboardPage() {
           setDashboardStats(data.stats)
         }
       } catch (error) {
-        console.error("Dashboard stats edukkan pattiyailla:", error)
+        console.error("Failed to load trainer dashboard stats:", error)
       }
     }
     fetchStats()
@@ -45,7 +46,7 @@ export default function TrainerDashboardPage() {
       const res = await fetch(`${API}/trainers/unread-messages`, { credentials: 'include' })
       const data = await res.json()
       if (data.success) {
-        setUnreadList(data.unreadMessages)
+        setUnreadList(data.unreadMessages || [])
       }
     } catch (error) {
       console.error("Failed to fetch unread messages", error)
@@ -63,79 +64,87 @@ export default function TrainerDashboardPage() {
     }
   }
 
-  // Nammude dummy data maatti, state-le real data vekkunnu
   const stats = [
-    { label: 'Active Clients', value: dashboardStats.activeClients.toString(), icon: Users, color: 'text-orange-500' },
-    { label: 'Unread Messages', value: dashboardStats.unreadMessages.toString(), icon: MessageSquare, color: 'text-amber-500' },
-    ...(role !== 'wellness_coach' ? [{ label: 'Upcoming Sessions', value: dashboardStats.upcomingSessions.toString(), icon: Video, color: 'text-green-500' }] : []),
-    { label: 'Earnings Balance', value: `$${dashboardStats.earnings}`, icon: DollarSign, color: 'text-emerald-400' },
+    { label: 'Active Clients', value: dashboardStats.activeClients.toString(), sublabel: 'Assigned athletes' },
+    { label: 'Unread Messages', value: dashboardStats.unreadMessages.toString(), sublabel: 'Awaiting replies', isActionable: dashboardStats.unreadMessages > 0 },
+    ...(role !== 'wellness_coach' ? [{ label: 'Upcoming Sessions', value: dashboardStats.upcomingSessions.toString(), sublabel: 'Confirmed calls today' }] : []),
+    { label: 'Earnings Balance', value: `₹${dashboardStats.earnings}`, sublabel: 'Available to withdraw' },
   ]
 
   const upcomingSessions = dashboardStats.upcomingSessionsList || []
 
-
   return (
-    <div className="max-w-6xl mx-auto space-y-8">
-      <div>
-        <h1 className="text-[32px] font-bold text-white tracking-tight">Trainer Dashboard</h1>
-        <p className="text-sm text-gray-400 mt-1">Here's your business overview for today.</p>
-      </div>
+    <div className="max-w-6xl mx-auto space-y-6 pb-20 pt-2">
+      <PageHeader
+        eyebrow="COACH OPERATIONS"
+        title="Trainer Dashboard"
+        callout="Athletic performance, upcoming sessions & client queue"
+        action={<MetaCorner section="OPERATIONS DESK" counter="ACTIVE" />}
+      />
 
       {/* Top Stats Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
-        {stats.map((s, i) => {
-          const Icon = s.icon
-          const isUnread = s.label === 'Unread Messages'
-          return (
-            <div 
-              key={i} 
-              onClick={isUnread ? handleOpenUnreadModal : undefined}
-              className={`bg-[#111827] border border-[#1E293B] rounded-2xl p-6 shadow-sm hover:border-[#F97316] transition-colors ${isUnread && dashboardStats.unreadMessages > 0 ? 'cursor-pointer hover:shadow-[0_0_20px_rgba(249,115,22,0.1)]' : ''}`}
-            >
-              <div className="flex items-center gap-4 mb-4">
-                <div className="w-10 h-10 rounded-xl bg-[#0F172A] border border-[#1E293B] flex items-center justify-center shrink-0">
-                  <Icon size={20} className={s.color} />
-                </div>
-                <p className="text-[13px] font-semibold text-gray-400 uppercase tracking-wider">{s.label}</p>
-              </div>
-              <p className="text-[32px] font-bold text-white">{s.value}</p>
-            </div>
-          )
-        })}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {stats.map((s, i) => (
+          <div
+            key={i}
+            onClick={s.isActionable ? handleOpenUnreadModal : undefined}
+            className={s.isActionable ? 'cursor-pointer hover:scale-[1.01] transition-transform' : ''}
+          >
+            <StatTile
+              label={s.label}
+              value={s.value}
+              sublabel={s.sublabel}
+            />
+          </div>
+        ))}
       </div>
 
       {/* Two Column Layout for Sessions and Messages */}
-      <div className={`grid lg:grid-cols-${role === 'wellness_coach' ? '1' : '2'} gap-8`}>
-        
+      <div className={`grid lg:grid-cols-${role === 'wellness_coach' ? '1' : '2'} gap-6`}>
         {/* Upcoming Video Sessions */}
         {role !== 'wellness_coach' && (
-          <div className="bg-[#111827] border border-[#1E293B] rounded-2xl p-6 flex flex-col">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-[20px] font-semibold text-white">Today's Video Sessions</h2>
-              <Link to="/trainer/schedule" className="text-sm font-semibold text-[#F97316] hover:text-orange-400 flex items-center gap-1 transition-colors">
-                View Schedule <ArrowRight size={16} />
+          <div className="glass-l2 rounded-panel p-6 flex flex-col space-y-4">
+            <div className="flex items-center justify-between border-b border-line pb-3">
+              <div>
+                <h2 className="text-sm font-bold text-ink-950 uppercase tracking-wider">
+                  Today's Live Sessions
+                </h2>
+                <p className="text-xs text-ink-500">Upcoming WebRTC appointments</p>
+              </div>
+              <Link
+                to="/trainer/schedule"
+                className="text-xs font-bold text-ink-950 hover:underline flex items-center gap-1"
+              >
+                Schedule <ArrowRight size={13} />
               </Link>
             </div>
-            
-            <div className="space-y-4 flex-1">
+
+            <div className="space-y-3 flex-1">
               {upcomingSessions.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-full text-gray-500 py-12">
-                  <CalendarDays size={40} className="mb-3 opacity-50" />
-                  <p className="font-medium">No upcoming sessions</p>
-                </div>
+                <EmptyState
+                  icon={CalendarDays}
+                  title="No sessions today"
+                  description="You have no confirmed video appointments scheduled for today."
+                />
               ) : (
                 upcomingSessions.map((session, i) => (
-                  <div key={i} className="flex items-center justify-between p-4 bg-[#0F172A] rounded-xl border border-[#1E293B] hover:border-gray-700 transition-colors">
-                    <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 bg-[#F97316]/10 text-[#F97316] font-bold rounded-full flex items-center justify-center">
-                        {session.time.split(':')[0]}
+                  <div
+                    key={i}
+                    className="glass-tile p-3.5 rounded-tile flex items-center justify-between transition-all hover:bg-white/80"
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <div className="w-10 h-10 rounded-full bg-ink-950 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                        {session.time ? session.time.split(':')[0] : 'S'}
                       </div>
                       <div>
-                        <h3 className="text-white font-bold">{session.client}</h3>
-                        <p className="text-sm text-gray-400 mt-0.5">{session.type} • {session.duration}</p>
+                        <h4 className="text-sm font-bold text-ink-950">{session.client}</h4>
+                        <p className="text-xs text-ink-500 mt-0.5">{session.type} • {session.duration}</p>
                       </div>
                     </div>
-                    <button className="px-4 py-2 bg-white/5 hover:bg-white/10 text-white text-sm font-semibold rounded-lg transition-colors">
+                    <button
+                      onClick={() => navigate('/trainer/schedule')}
+                      className="btn-primary text-xs py-1.5 px-3"
+                    >
                       Join
                     </button>
                   </div>
@@ -146,36 +155,50 @@ export default function TrainerDashboardPage() {
         )}
 
         {/* Unread Messages */}
-        <div className="bg-[#111827] border border-[#1E293B] rounded-2xl p-6 flex flex-col">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-[20px] font-semibold text-white">Unread Messages</h2>
-            <Link to="/trainer/chat" className="text-sm font-semibold text-[#F97316] hover:text-orange-400 flex items-center gap-1 transition-colors">
-              Go to Inbox <ArrowRight size={16} />
+        <div className="glass-l2 rounded-panel p-6 flex flex-col space-y-4">
+          <div className="flex items-center justify-between border-b border-line pb-3">
+            <div>
+              <h2 className="text-sm font-bold text-ink-950 uppercase tracking-wider">
+                Unread Messages
+              </h2>
+              <p className="text-xs text-ink-500">Recent inbound athlete inquiries</p>
+            </div>
+            <Link
+              to="/trainer/chat"
+              className="text-xs font-bold text-ink-950 hover:underline flex items-center gap-1"
+            >
+              Inbox <ArrowRight size={13} />
             </Link>
           </div>
 
-          <div className="space-y-4 flex-1">
+          <div className="space-y-3 flex-1">
             {(!dashboardStats.recentMessages || dashboardStats.recentMessages.length === 0) ? (
-              <div className="flex flex-col items-center justify-center h-full text-gray-500 py-12">
-                <MessageSquare size={40} className="mb-3 opacity-50" />
-                <p className="font-medium">All caught up!</p>
-              </div>
+              <EmptyState
+                icon={MessageSquare}
+                title="All caught up"
+                description="No unread messages from your assigned clients."
+              />
             ) : (
               dashboardStats.recentMessages.map((msg, i) => {
                 const time = new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
                 const clientName = msg.senderId?.name || 'Client'
-                
+                const clientId = msg.senderId?._id || msg.senderId
+
                 return (
-                  <div key={i} className="p-4 bg-[#0F172A] rounded-xl border border-[#1E293B] hover:border-gray-700 transition-colors flex gap-4 cursor-pointer">
-                    <div className="w-10 h-10 rounded-full bg-blue-500/20 text-blue-400 font-bold flex items-center justify-center shrink-0">
+                  <div
+                    key={i}
+                    onClick={() => handleReply(clientId)}
+                    className="glass-tile p-3.5 rounded-tile flex gap-3.5 cursor-pointer hover:bg-white/80 transition-all"
+                  >
+                    <div className="w-9 h-9 rounded-full bg-ink-950 text-white font-bold text-xs flex items-center justify-center shrink-0">
                       {clientName.charAt(0)}
                     </div>
-                    <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <h3 className="text-white font-bold">{clientName}</h3>
-                        <span className="text-xs font-semibold text-gray-500">{time}</span>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between mb-0.5">
+                        <h4 className="text-sm font-bold text-ink-950 truncate">{clientName}</h4>
+                        <span className="text-[11px] text-ink-500 font-medium shrink-0 ml-2">{time}</span>
                       </div>
-                      <p className="text-sm text-gray-400 line-clamp-2">{msg.text}</p>
+                      <p className="text-xs text-ink-500 line-clamp-1">{msg.text}</p>
                     </div>
                   </div>
                 )
@@ -185,88 +208,55 @@ export default function TrainerDashboardPage() {
         </div>
       </div>
 
-
-      {/* Unread Messages Modal (Transparent Design) */}
-      {showUnreadModal && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 sm:p-0">
-          <div 
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity" 
-            onClick={() => setShowUnreadModal(false)}
-          />
-          <div className="relative w-full max-w-lg bg-[#0a0a0b]/80 backdrop-blur-xl border border-gray-800 rounded-3xl overflow-hidden shadow-[0_0_50px_rgba(249,115,22,0.15)] flex flex-col max-h-[85vh] animate-in slide-in-from-bottom-8 sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-300">
-            
-            {/* Header */}
-            <div className="flex items-center justify-between p-5 border-b border-gray-800/50">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-[#F97316]/20 flex items-center justify-center">
-                  <MessageSquare size={20} className="text-[#F97316]" />
-                </div>
-                <div>
-                  <h2 className="text-lg font-bold text-white">Unread Messages</h2>
-                  <p className="text-xs text-gray-400">{unreadList.length} total unread</p>
-                </div>
-              </div>
-              <button 
-                onClick={() => setShowUnreadModal(false)}
-                className="w-8 h-8 rounded-full bg-gray-800/50 flex items-center justify-center text-gray-400 hover:text-white hover:bg-gray-700 transition-colors"
-              >
-                <X size={18} />
-              </button>
+      {/* Unread Messages Modal */}
+      <Modal
+        isOpen={showUnreadModal}
+        onClose={() => setShowUnreadModal(false)}
+        title="Unread Messages Queue"
+      >
+        <div className="space-y-3 max-h-96 overflow-y-auto">
+          {loadingUnread ? (
+            <div className="py-8 text-center text-xs text-ink-500">
+              Loading unread messages...
             </div>
-
-            {/* Message List */}
-            <div className="flex-1 overflow-y-auto p-5 space-y-3 scrollbar-thin scrollbar-thumb-gray-800 scrollbar-track-transparent">
-              {loadingUnread ? (
-                <div className="flex justify-center py-10">
-                  <div className="w-8 h-8 border-2 border-[#F97316] border-t-transparent rounded-full animate-spin" />
-                </div>
-              ) : unreadList.length === 0 ? (
-                <div className="text-center py-10 text-gray-500">
-                  <CheckCircle2 size={40} className="mx-auto mb-3 opacity-20" />
-                  <p>You caught up! No unread messages.</p>
-                </div>
-              ) : (
-                unreadList.map((msg, i) => {
-                  const sender = msg.senderId
-                  const time = new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                  return (
-                    <div key={msg._id} className="group p-4 bg-gray-900/40 hover:bg-gray-800/50 border border-gray-800 hover:border-gray-700 transition-all rounded-2xl flex flex-col gap-3">
-                      <div className="flex items-start justify-between">
-                        <div className="flex items-center gap-3">
-                          {sender?.avatar ? (
-                            <img src={sender.avatar} alt={sender.name} className="w-10 h-10 rounded-full object-cover" />
-                          ) : (
-                            <div className="w-10 h-10 rounded-full bg-blue-500/20 text-blue-400 font-bold flex items-center justify-center">
-                              {sender?.name?.charAt(0) || 'U'}
-                            </div>
-                          )}
-                          <div>
-                            <h4 className="text-sm font-bold text-white">{sender?.name || 'Unknown User'}</h4>
-                            <span className="text-[11px] font-semibold text-gray-500">{time}</span>
-                          </div>
-                        </div>
+          ) : unreadList.length === 0 ? (
+            <div className="py-8 text-center text-xs text-ink-500">
+              No unread messages.
+            </div>
+          ) : (
+            unreadList.map((msg) => {
+              const sender = msg.senderId
+              const time = new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+              return (
+                <div
+                  key={msg._id}
+                  className="glass-tile p-3.5 rounded-tile flex flex-col gap-2"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-full bg-ink-950 text-white font-bold text-xs flex items-center justify-center">
+                        {sender?.name?.charAt(0) || 'U'}
                       </div>
-                      
-                      <p className="text-sm text-gray-300 pl-13 line-clamp-2">{msg.text}</p>
-                      
-                      <div className="flex justify-end mt-1">
-                        <button 
-                          onClick={() => handleReply(sender._id)}
-                          className="flex items-center gap-1.5 px-4 py-2 bg-[#F97316]/10 hover:bg-[#F97316]/20 text-[#F97316] text-xs font-bold rounded-full transition-colors"
-                        >
-                          <Reply size={14} /> Reply
-                        </button>
+                      <div>
+                        <h4 className="text-xs font-bold text-ink-950">{sender?.name || 'Unknown User'}</h4>
+                        <span className="text-[10px] text-ink-500">{time}</span>
                       </div>
                     </div>
-                  )
-                })
-              )}
-            </div>
 
-          </div>
+                    <button
+                      onClick={() => handleReply(sender._id)}
+                      className="btn-primary text-[11px] py-1 px-3"
+                    >
+                      <Reply size={12} className="mr-1" /> Reply
+                    </button>
+                  </div>
+                  <p className="text-xs text-ink-700 pl-10">{msg.text}</p>
+                </div>
+              )
+            })
+          )}
         </div>
-      )}
-
+      </Modal>
     </div>
   )
 }

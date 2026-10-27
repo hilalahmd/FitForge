@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react'
-import { DollarSign, TrendingUp, ArrowDownToLine, Info, Lock, Wallet, X } from 'lucide-react'
+import { DollarSign, TrendingUp, ArrowDownToLine, Info, Lock, Wallet, X, Download, Check, AlertCircle } from 'lucide-react'
 import API from '../../../shared/utils/api'
-
+import { PageHeader, LabelBox, MetaCorner, StatTile } from '../../../shared/components/EditorialPrimitives'
+import Modal from '../../../shared/components/Modal'
+import Table from '../../../shared/components/Table'
 
 export default function EarningsPage() {
   const [earningsData, setEarningsData] = useState({
@@ -17,6 +19,7 @@ export default function EarningsPage() {
     expiresAt: null
   })
   const [loading, setLoading] = useState(true)
+  const [toastNotice, setToastNotice] = useState(null)
 
   // Withdraw Modal State
   const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false)
@@ -30,13 +33,17 @@ export default function EarningsPage() {
   const [withdrawError, setWithdrawError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
+  const showToast = (msg, type = 'success') => {
+    setToastNotice({ msg, type })
+    setTimeout(() => setToastNotice(null), 4000)
+  }
+
   useEffect(() => {
     fetchEarnings()
   }, [])
 
   const fetchEarnings = async () => {
     try {
-      // Fetch earnings stats
       const res = await fetch(`${API}/trainers/earnings`, { credentials: 'include' })
       if (res.ok) {
         const data = await res.json()
@@ -48,11 +55,10 @@ export default function EarningsPage() {
         }
       }
 
-      // Fetch transaction history
       const txRes = await fetch(`${API}/payment/trainer-transactions`, { credentials: 'include' })
       if (txRes.ok) {
         const txData = await txRes.json()
-        setTransactions(txData)
+        setTransactions(Array.isArray(txData) ? txData : [])
       }
     } catch (err) {
       console.error("Failed to load earnings", err)
@@ -62,7 +68,7 @@ export default function EarningsPage() {
   }
 
   const handleExportCSV = () => {
-    const headers = ['Month', 'Sessions', 'Gross Earnings ($)', 'Net Earnings ($)']
+    const headers = ['Month', 'Sessions', 'Gross Earnings (₹)', 'Net Earnings (₹)']
     const rows = earningsData.history.map(m => [m.month, m.sessions, m.gross, m.net])
     
     const csvRows = [headers.join(','), ...rows.map(e => e.join(','))]
@@ -89,7 +95,6 @@ export default function EarningsPage() {
 
   const handlePaySubscription = async () => {
     try {
-      // 1. Create Razorpay order on backend
       const orderRes = await fetch(`${API}/payment/trainer-subscription/create-order`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -97,67 +102,47 @@ export default function EarningsPage() {
       })
       const orderData = await orderRes.json()
 
-      if (!orderRes.ok) {
-        throw new Error(orderData.message || 'Failed to create order')
-      }
+      if (!orderRes.ok) throw new Error(orderData.message || 'Failed to create subscription order')
 
-      // 2. Load Razorpay script
-      const isScriptLoaded = await loadRazorpayScript()
-      if (!isScriptLoaded) {
-        throw new Error('Razorpay SDK failed to load. Are you online?')
-      }
+      const isLoaded = await loadRazorpayScript()
+      if (!isLoaded) throw new Error('Razorpay SDK failed to load')
 
-      // 3. Get Razorpay Key from backend
       const keyRes = await fetch(`${API}/payment/key`, { credentials: 'include' })
       const { key } = await keyRes.json()
 
-      // 4. Initialize Razorpay Checkout
       const options = {
-        key: key,
+        key,
         amount: orderData.amount,
         currency: orderData.currency,
-        name: 'FitForge',
+        name: 'FitForge Partner',
         description: 'Trainer Platform Subscription',
         order_id: orderData.orderId,
         handler: async function (response) {
           try {
-            // 5. Verify payment on backend
             const verifyRes = await fetch(`${API}/payment/trainer-subscription/verify`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               credentials: 'include',
-              body: JSON.stringify({
-                razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_order_id: response.razorpay_order_id,
-                razorpay_signature: response.razorpay_signature
-              })
+              body: JSON.stringify(response)
             })
-            
             const verifyData = await verifyRes.json()
             if (verifyRes.ok) {
-              alert(`Payment successful! Your platform subscription is activated.`)
-              window.location.reload()
+              showToast('Platform subscription activated!')
+              fetchEarnings()
             } else {
-              alert(verifyData.message || 'Payment verification failed.')
+              showToast(verifyData.message || 'Payment verification failed', 'error')
             }
           } catch (err) {
-            alert('Error verifying payment.')
+            showToast('Verification failed.', 'error')
           }
         },
-        theme: {
-          color: '#F97316' // FitForge Orange for Trainers
-        }
+        theme: { color: '#0B0B0C' }
       }
 
       const paymentObject = new window.Razorpay(options)
-      paymentObject.on('payment.failed', function (response) {
-        alert(`Payment Failed: ${response.error.description}`)
-      })
       paymentObject.open()
-
     } catch (error) {
-      console.error('Payment error:', error)
-      alert(error.message || 'Network error. Please try again.')
+      showToast(error.message || 'Payment initiation error.', 'error')
     }
   }
 
@@ -166,24 +151,20 @@ export default function EarningsPage() {
     setWithdrawError('')
     const amount = Number(withdrawAmount)
 
-    if (amount < 1000) {
-      return setWithdrawError("Minimum withdrawal amount is ₹1,000")
-    }
-    if (amount > earningsData.thisMonth) {
-      return setWithdrawError("Insufficient balance")
-    }
+    if (amount < 1000) return setWithdrawError("Minimum withdrawal amount is ₹1,000")
+    if (amount > earningsData.thisMonth) return setWithdrawError("Insufficient balance")
     if (!bankDetails.accountName || !bankDetails.accountNumber || !bankDetails.ifscCode || !bankDetails.bankName) {
       return setWithdrawError("Please fill all bank details")
     }
 
     const cleanAccNo = bankDetails.accountNumber.trim()
     if (!/^\d{9,18}$/.test(cleanAccNo)) {
-      return setWithdrawError("Invalid Account Number (must be between 9 and 18 numeric digits)")
+      return setWithdrawError("Invalid Account Number (must be between 9 and 18 digits)")
     }
 
     const cleanIfsc = bankDetails.ifscCode.trim().toUpperCase()
     if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(cleanIfsc)) {
-      return setWithdrawError("Invalid IFSC Code (must be 11 characters, e.g. CNRB0001234, SBIN0001234)")
+      return setWithdrawError("Invalid IFSC Code (must be 11 characters, e.g. CNRB0001234)")
     }
 
     setIsSubmitting(true)
@@ -196,9 +177,9 @@ export default function EarningsPage() {
       })
       const data = await res.json()
       if (data.success) {
-        alert("Withdrawal request submitted successfully!")
+        showToast("Withdrawal request submitted successfully!")
         setIsWithdrawModalOpen(false)
-        fetchEarnings() // Refresh balance
+        fetchEarnings()
       } else {
         setWithdrawError(data.message || "Failed to submit request")
       }
@@ -211,305 +192,240 @@ export default function EarningsPage() {
 
   if (!loading && (!subscription.isActive || subscription.status !== 'approved')) {
     return (
-      <div className="space-y-8 max-w-5xl mx-auto flex flex-col items-center justify-center min-h-[60vh] text-center">
-        <div className="w-20 h-20 bg-[#F97316]/10 rounded-full flex items-center justify-center mb-4">
-          <Lock size={40} className="text-[#F97316]" />
+      <div className="space-y-6 max-w-xl mx-auto py-20 text-center">
+        <div className="w-16 h-16 bg-ink-950 text-white rounded-full flex items-center justify-center mx-auto mb-4">
+          <Lock size={28} />
         </div>
-        <h1 className="text-[32px] font-bold text-white tracking-tight">Account Locked</h1>
-        <p className="text-[16px] text-gray-400 max-w-md">
+        <h1 className="text-2xl font-bold text-ink-950 font-display">Account Under Review</h1>
+        <p className="text-xs text-ink-500 leading-relaxed">
           {subscription.status !== 'approved' 
-            ? "Your account is currently under review. You cannot access earnings until an admin approves your profile."
-            : "Your 1-month free trial or previous subscription has expired. Please pay the platform fee of Rs 399 to continue accepting clients and withdrawing earnings."}
+            ? "Your coach profile is currently undergoing review. Access to payouts and billing will open once approved by operations."
+            : "Platform subscription required to accept clients and process payouts. Please settle platform fee."}
         </p>
         
         {subscription.status === 'approved' && (
           <button 
             onClick={handlePaySubscription}
-            className="mt-6 bg-[#F97316] hover:bg-[#EA580C] text-white px-8 py-3 rounded-xl font-bold transition-all shadow-lg hover:shadow-[#F97316]/20"
+            className="btn-primary text-xs py-2.5 px-6 mx-auto"
           >
-            Pay Rs 399 Now
+            Pay ₹399 Platform Fee
           </button>
         )}
       </div>
     )
   }
 
+  const txColumns = [
+    {
+      header: 'Date',
+      key: 'createdAt',
+      render: (tx) => (
+        <span className="text-xs font-semibold text-ink-950">
+          {new Date(tx.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}
+        </span>
+      )
+    },
+    {
+      header: 'Type',
+      key: 'type',
+      render: (tx) => (
+        <span className="text-xs font-bold uppercase text-ink-700">
+          {tx.type || 'Subscription'}
+        </span>
+      )
+    },
+    {
+      header: 'Amount',
+      key: 'amount',
+      render: (tx) => (
+        <span className="text-xs font-bold text-ink-950 tabular-nums">
+          ₹{tx.amount?.toLocaleString()}
+        </span>
+      )
+    },
+    {
+      header: 'Status',
+      key: 'status',
+      render: (tx) => (
+        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-50 text-[#067647] border border-success/20">
+          {tx.status || 'Completed'}
+        </span>
+      )
+    }
+  ]
+
   return (
-    <div className="space-y-8 max-w-5xl mx-auto relative">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-[32px] font-bold text-white tracking-tight">Earnings</h1>
-          <p className="text-[14px] text-gray-400 mt-1">Track your revenue and upcoming payouts.</p>
-        </div>
-        <div className="flex items-center gap-4 self-start sm:self-auto">
-          <button 
-            onClick={() => setIsWithdrawModalOpen(true)}
-            className="bg-[#F97316] hover:bg-[#EA580C] text-white px-5 py-2 rounded-xl text-sm font-bold flex items-center gap-2 transition-colors shadow-lg hover:shadow-[#F97316]/20"
-          >
-            <Wallet size={16} /> Withdraw
-          </button>
-          <div className="bg-[#22C55E]/10 border border-[#22C55E]/30 rounded-xl px-4 py-2 text-xs font-bold text-[#22C55E] flex items-center gap-1.5">
-            <Info size={14} /> Live Mode
-          </div>
-        </div>
-      </div>
-
-      {/* Summary cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-        {[
-          { label: 'Current Balance',    value: loading ? '...' : `₹${earningsData.thisMonth.toLocaleString()}`,  sub: 'Available to withdraw' },
-          { label: 'Total Earned',  value: loading ? '...' : `₹${earningsData.totalEarned.toLocaleString()}`,  sub: 'Life-time' },
-          { label: 'Pending Payout', value: loading ? '...' : `₹${earningsData.pendingPayout.toLocaleString()}`, sub: 'Next: Payout Request' },
-        ].map(s => (
-          <div key={s.label} className="bg-[#111827] border border-[#1E293B] rounded-2xl p-6 shadow-sm hover:border-[#F97316] transition-colors relative group">
-            <p className="text-[12px] font-bold text-gray-400 uppercase tracking-wider">{s.label}</p>
-            <p className="text-[32px] font-bold text-white mt-2">{s.value}</p>
-            <p className="text-[14px] text-gray-400 mt-1 font-medium">{s.sub}</p>
-          </div>
-        ))}
-      </div>
-
-      {/* WITHDRAW MODAL */}
-      {isWithdrawModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="bg-[#111827] border border-[#1E293B] rounded-2xl max-w-md w-full shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
-            <div className="p-6 border-b border-[#1E293B] flex justify-between items-center">
-              <h2 className="text-xl font-bold text-white flex items-center gap-2">
-                <Wallet className="text-[#F97316]" size={20} /> Request Payout
-              </h2>
-              <button onClick={() => setIsWithdrawModalOpen(false)} className="text-gray-400 hover:text-white transition-colors">
-                <X size={20} />
-              </button>
-            </div>
-            
-            <form onSubmit={handleWithdrawSubmit} className="p-6 space-y-4">
-              <div className="bg-[#0F172A] p-4 rounded-xl border border-[#1E293B] mb-6">
-                <p className="text-sm text-gray-400">Available Balance</p>
-                <p className="text-2xl font-bold text-white">₹{earningsData.thisMonth.toLocaleString()}</p>
-              </div>
-
-              {withdrawError && (
-                <div className="bg-red-500/10 border border-red-500/50 text-red-500 p-3 rounded-lg text-sm font-medium">
-                  {withdrawError}
-                </div>
-              )}
-
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-gray-400 uppercase">Withdrawal Amount (₹)</label>
-                <input 
-                  type="number" 
-                  min="1000"
-                  max={earningsData.thisMonth}
-                  value={withdrawAmount}
-                  onChange={(e) => setWithdrawAmount(e.target.value)}
-                  placeholder="Min ₹1000"
-                  className="w-full bg-[#0F172A] border border-[#1E293B] rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#F97316] transition-colors"
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-gray-400 uppercase">Bank Name</label>
-                  <input 
-                    type="text" 
-                    value={bankDetails.bankName}
-                    onChange={(e) => setBankDetails({...bankDetails, bankName: e.target.value})}
-                    placeholder="e.g. Canara Bank"
-                    className="w-full bg-[#0F172A] border border-[#1E293B] rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#F97316] transition-colors"
-                    required
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-gray-400 uppercase">IFSC Code</label>
-                  <input 
-                    type="text" 
-                    maxLength={11}
-                    value={bankDetails.ifscCode}
-                    onChange={(e) => setBankDetails({...bankDetails, ifscCode: e.target.value.toUpperCase()})}
-                    placeholder="e.g. CNRB0001234"
-                    className="w-full bg-[#0F172A] border border-[#1E293B] rounded-xl px-4 py-3 text-white uppercase font-mono tracking-wider focus:outline-none focus:border-[#F97316] transition-colors"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-gray-400 uppercase">Account Number</label>
-                <input 
-                  type="text" 
-                  maxLength={18}
-                  value={bankDetails.accountNumber}
-                  onChange={(e) => setBankDetails({...bankDetails, accountNumber: e.target.value.replace(/\D/g, '')})}
-                  placeholder="e.g. 989599839012"
-                  className="w-full bg-[#0F172A] border border-[#1E293B] rounded-xl px-4 py-3 text-white font-mono tracking-wider focus:outline-none focus:border-[#F97316] transition-colors"
-                  required
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-gray-400 uppercase">Account Holder Name</label>
-                <input 
-                  type="text" 
-                  value={bankDetails.accountName}
-                  onChange={(e) => setBankDetails({...bankDetails, accountName: e.target.value})}
-                  placeholder="e.g. Hilal Ahammed"
-                  className="w-full bg-[#0F172A] border border-[#1E293B] rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#F97316] transition-colors"
-                  required
-                />
-              </div>
-
-              <button 
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full bg-[#F97316] hover:bg-[#EA580C] disabled:bg-gray-700 text-white font-bold py-3 px-4 rounded-xl transition-colors mt-4"
-              >
-                {isSubmitting ? 'Processing...' : 'Submit Request'}
-              </button>
-            </form>
-          </div>
+    <div className="space-y-6 max-w-5xl mx-auto pb-20 pt-2">
+      {toastNotice && (
+        <div className={`p-4 rounded-tile flex items-center gap-3 text-xs font-semibold ${
+          toastNotice.type === 'error' ? 'bg-red-50 text-[#B42318] border border-danger/20' : 'bg-emerald-50 text-[#067647] border border-success/20'
+        }`}>
+          {toastNotice.type === 'error' ? <AlertCircle size={15} /> : <Check size={15} />}
+          <span>{toastNotice.msg}</span>
         </div>
       )}
 
-      {/* Dynamic CSS Bar Chart */}
-      <div className="bg-[#111827] border border-[#1E293B] rounded-2xl p-6 shadow-sm">
-        <h2 className="text-[20px] font-bold text-white mb-6">Earnings Overview</h2>
-        
-        {earningsData.history && earningsData.history.length > 0 ? (
-          <div className="flex items-end gap-4 h-56 pt-4 border-b border-[#1E293B]/50 pb-2 overflow-x-auto">
-            {earningsData.history.slice().reverse().map((data) => {
-              // Find max gross to scale bars
-              const maxGross = Math.max(...earningsData.history.map(d => d.gross), 1000);
-              const grossHeight = (data.gross / maxGross) * 100;
-              const netHeight = (data.net / maxGross) * 100;
-              
-              return (
-                <div key={data.month} className="flex flex-col items-center gap-2 flex-shrink-0 w-16 group relative">
-                  {/* Tooltip on hover */}
-                  <div className="absolute -top-12 opacity-0 group-hover:opacity-100 transition-opacity bg-black border border-[#1E293B] text-white text-[10px] py-1 px-2 rounded whitespace-nowrap z-10 pointer-events-none">
-                    Gross: ₹{data.gross.toLocaleString()}<br/>
-                    Net: ₹{data.net.toLocaleString()}
-                  </div>
-                  
-                  {/* Bars Container */}
-                  <div className="h-40 w-full flex items-end justify-center relative">
-                    {/* Gross Bar (Background/Dim) */}
-                    <div 
-                      className="absolute bottom-0 w-8 bg-[#1E293B] rounded-t-sm transition-all duration-700"
-                      style={{ height: `${grossHeight}%` }}
-                    ></div>
-                    {/* Net Bar (Foreground/Bright) */}
-                    <div 
-                      className="absolute bottom-0 w-8 bg-[#F97316] rounded-t-sm transition-all duration-1000"
-                      style={{ height: `${netHeight}%` }}
-                    ></div>
-                  </div>
-                  <span className="text-[10px] font-bold text-gray-500 uppercase">{data.month.split(' ')[0]}</span>
-                </div>
-              )
-            })}
-          </div>
-        ) : (
-          <div className="flex flex-col items-center justify-center h-56">
-            <div className="w-16 h-16 rounded-full bg-[#0F172A] border border-[#1E293B] flex items-center justify-center mb-4">
-              <TrendingUp size={28} className="text-[#F97316]" />
-            </div>
-            <p className="text-[16px] font-bold text-white">Monthly earnings chart</p>
-            <p className="text-[14px] text-gray-400 mt-1 font-medium">History will populate as you get clients</p>
-          </div>
-        )}
-        <div className="flex justify-center gap-6 mt-6">
+      <PageHeader
+        eyebrow="FINANCIAL LEDGER"
+        title="Trainer Earnings"
+        callout="Payout distributions, revenue history & bank disbursements"
+        action={
           <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded bg-[#1E293B]"></div>
-            <span className="text-xs text-gray-400 font-medium">Gross Revenue</span>
+            <button
+              onClick={handleExportCSV}
+              className="btn-secondary text-xs py-2 px-3 flex items-center gap-1.5"
+            >
+              <Download size={13} /> Export CSV
+            </button>
+            <button
+              onClick={() => setIsWithdrawModalOpen(true)}
+              className="btn-primary text-xs py-2 px-4 flex items-center gap-1.5"
+            >
+              <Wallet size={13} /> Withdraw Funds
+            </button>
           </div>
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded bg-[#F97316]"></div>
-            <span className="text-xs text-gray-400 font-medium">Net Earnings</span>
-          </div>
-        </div>
+        }
+      />
+
+      {/* Stat Tiles */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <StatTile
+          label="AVAILABLE BALANCE"
+          value={loading ? '...' : `₹${earningsData.thisMonth.toLocaleString()}`}
+          sublabel="Ready for payout transfer"
+        />
+        <StatTile
+          label="CUMULATIVE REVENUE"
+          value={loading ? '...' : `₹${earningsData.totalEarned.toLocaleString()}`}
+          sublabel="All-time gross receipts"
+        />
+        <StatTile
+          label="PENDING DISBURSEMENTS"
+          value={loading ? '...' : `₹${earningsData.pendingPayout.toLocaleString()}`}
+          sublabel="Processing with partner bank"
+        />
       </div>
 
-      {/* Table */}
-      <div className="bg-[#111827] border border-[#1E293B] rounded-2xl shadow-sm overflow-hidden">
-        <div className="p-6 border-b border-[#1E293B] flex items-center justify-between">
-          <h2 className="text-[20px] font-bold text-white">Monthly Breakdown</h2>
-          <button 
-            onClick={handleExportCSV}
-            className="flex items-center gap-2 px-4 py-2 border border-[#1E293B] text-gray-300 hover:bg-[#0F172A] hover:text-white rounded-lg text-[14px] font-bold transition-colors cursor-pointer"
-          >
-            <ArrowDownToLine size={16} /> Export CSV
-          </button>
-        </div>
-        <div className="overflow-x-auto">
-          <div className="min-w-[500px]">
-            <div className="grid grid-cols-4 px-6 py-4 bg-[#0F172A] border-b border-[#1E293B] text-[12px] font-bold text-gray-500 uppercase tracking-wider">
-              <span>Month</span><span>Sessions</span><span>Gross</span><span>Net (90%)</span>
-            </div>
-            {earningsData.history.length === 0 ? (
-               <div className="px-6 py-8 text-center text-gray-500">No earnings history yet.</div>
-            ) : (
-               earningsData.history.map(m => (
-                 <div key={m.month} className="grid grid-cols-4 px-6 py-4 border-b border-[#1E293B] last:border-0 text-[14px] hover:bg-[#0F172A] transition-colors items-center">
-                   <span className="font-bold text-white">{m.month}</span>
-                   <span className="text-gray-400 font-medium">{m.sessions}</span>
-                   <span className="text-gray-400 font-medium">₹{m.gross.toLocaleString()}</span>
-                   <span className="font-bold text-green-400">₹{m.net.toLocaleString()}</span>
-                 </div>
-               ))
-            )}
-          </div>
-        </div>
+      {/* Transaction History Table */}
+      <div className="space-y-3">
+        <h2 className="text-sm font-bold text-ink-950 uppercase tracking-wider">
+          Transaction History
+        </h2>
+        <Table
+          columns={txColumns}
+          data={transactions}
+          loading={loading}
+          emptyTitle="No recent transactions"
+          emptyMessage="Your ledger has no past client subscriptions or disbursements recorded."
+        />
       </div>
 
-      {/* Recent Transactions Table */}
-      <div className="bg-[#111827] border border-[#1E293B] rounded-2xl shadow-sm overflow-hidden">
-        <div className="p-6 border-b border-[#1E293B] flex items-center justify-between">
-          <h2 className="text-[20px] font-bold text-white">Recent Client Payments</h2>
-          <div className="flex items-center gap-2 text-xs font-medium text-gray-400 bg-[#1E293B]/50 px-3 py-1.5 rounded-full">
-            <Info size={14} className="text-blue-400" />
-            A 10% platform fee is deducted from all client payments
-          </div>
-        </div>
-        <div className="overflow-x-auto">
-          <div className="min-w-[700px]">
-            <div className="grid grid-cols-5 px-6 py-4 bg-[#0F172A] border-b border-[#1E293B] text-[12px] font-bold text-gray-500 uppercase tracking-wider">
-              <span>Client</span>
-              <span>Plan</span>
-              <span>Gross (Paid)</span>
-              <span>Fee (10%)</span>
-              <span>Net Earning</span>
+      {/* Withdraw Modal */}
+      <Modal
+        isOpen={isWithdrawModalOpen}
+        onClose={() => setIsWithdrawModalOpen(false)}
+        title="Disburse Payout"
+      >
+        <form onSubmit={handleWithdrawSubmit} className="space-y-4">
+          <div className="glass-tile p-4 rounded-tile flex items-center justify-between">
+            <div>
+              <span className="eyebrow text-ink-500">DISBURSABLE BALANCE</span>
+              <p className="text-xl font-extrabold text-ink-950 font-display tabular-nums">
+                ₹{earningsData.thisMonth.toLocaleString()}
+              </p>
             </div>
-            {transactions.length === 0 ? (
-              <div className="px-6 py-8 text-center text-gray-500">No client payments yet.</div>
-            ) : (
-              transactions.map(tx => (
-                <div key={tx._id} className="grid grid-cols-5 px-6 py-4 border-b border-[#1E293B] last:border-0 text-[14px] hover:bg-[#0F172A] transition-colors items-center">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-[#1E293B] overflow-hidden">
-                      {tx.user?.avatar ? (
-                        <img src={tx.user.avatar} alt={tx.user.name} className="w-full h-full object-cover" />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-white font-bold text-xs bg-blue-600">
-                          {tx.user?.name?.charAt(0) || '?'}
-                        </div>
-                      )}
-                    </div>
-                    <div>
-                      <p className="font-bold text-white">{tx.user?.name || 'Unknown User'}</p>
-                      <p className="text-[12px] text-gray-500">{new Date(tx.createdAt).toLocaleDateString('en-IN', { month: 'short', day: 'numeric', year: 'numeric' })}</p>
-                    </div>
-                  </div>
-                  <span className="text-gray-300 font-medium capitalize">{tx.planTier.replace('_', ' ')}</span>
-                  <span className="text-gray-300 font-medium">₹{(tx.amount).toLocaleString()}</span>
-                  <span className="text-red-400 font-medium">-₹{(tx.amount * 0.1).toLocaleString()}</span>
-                  <span className="font-bold text-green-400">₹{(tx.amount * 0.9).toLocaleString()}</span>
-                </div>
-              ))
-            )}
+            <span className="text-[10px] uppercase font-bold text-ink-500">Min. ₹1,000</span>
           </div>
-        </div>
-      </div>
+
+          {withdrawError && (
+            <div className="p-3 bg-red-50 text-[#B42318] border border-danger/20 rounded-tile text-xs font-semibold">
+              {withdrawError}
+            </div>
+          )}
+
+          <div>
+            <label className="eyebrow block mb-1 text-ink-700">Withdrawal Amount (₹)</label>
+            <input
+              type="number"
+              min="1000"
+              max={earningsData.thisMonth}
+              value={withdrawAmount}
+              onChange={(e) => setWithdrawAmount(e.target.value)}
+              placeholder="e.g. 5000"
+              className="w-full h-11 px-3 rounded-control text-xs font-semibold bg-white border border-black/15 text-ink-950 focus:outline-none"
+              required
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="eyebrow block mb-1 text-ink-700">Bank Name</label>
+              <input
+                type="text"
+                placeholder="e.g. HDFC Bank"
+                value={bankDetails.bankName}
+                onChange={(e) => setBankDetails({...bankDetails, bankName: e.target.value})}
+                className="w-full h-11 px-3 rounded-control text-xs font-medium bg-white border border-black/15 text-ink-950 focus:outline-none"
+                required
+              />
+            </div>
+            <div>
+              <label className="eyebrow block mb-1 text-ink-700">IFSC Code</label>
+              <input
+                type="text"
+                maxLength={11}
+                placeholder="e.g. HDFC0001234"
+                value={bankDetails.ifscCode}
+                onChange={(e) => setBankDetails({...bankDetails, ifscCode: e.target.value.toUpperCase()})}
+                className="w-full h-11 px-3 rounded-control text-xs font-bold uppercase bg-white border border-black/15 text-ink-950 focus:outline-none"
+                required
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="eyebrow block mb-1 text-ink-700">Account Number</label>
+            <input
+              type="text"
+              maxLength={18}
+              placeholder="e.g. 50100234567890"
+              value={bankDetails.accountNumber}
+              onChange={(e) => setBankDetails({...bankDetails, accountNumber: e.target.value.replace(/\D/g, '')})}
+              className="w-full h-11 px-3 rounded-control text-xs font-bold tabular-nums bg-white border border-black/15 text-ink-950 focus:outline-none"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="eyebrow block mb-1 text-ink-700">Account Beneficiary Name</label>
+            <input
+              type="text"
+              placeholder="Full name as printed in bank record"
+              value={bankDetails.accountName}
+              onChange={(e) => setBankDetails({...bankDetails, accountName: e.target.value})}
+              className="w-full h-11 px-3 rounded-control text-xs font-medium bg-white border border-black/15 text-ink-950 focus:outline-none"
+              required
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-line">
+            <button
+              type="button"
+              onClick={() => setIsWithdrawModalOpen(false)}
+              className="btn-secondary text-xs py-2 px-3.5"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="btn-primary text-xs py-2 px-4"
+            >
+              {isSubmitting ? 'Submitting...' : 'Confirm Transfer'}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   )
 }

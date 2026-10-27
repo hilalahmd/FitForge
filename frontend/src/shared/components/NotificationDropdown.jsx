@@ -35,6 +35,21 @@ export default function NotificationDropdown({ theme }) {
     }
   }
 
+  useEffect(() => {
+    fetchNotifications()
+
+    const handleClickOutside = (event) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setIsOpen(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [])
+
   const handleOpen = () => {
     setIsOpen(!isOpen)
     if (!isOpen && unreadCount > 0) {

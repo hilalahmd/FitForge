@@ -95,42 +95,45 @@ export default function Navbar() {
       } ${
         scrolled
           ? 'bg-white/80 backdrop-blur-xl border-b border-black/10 shadow-[0_4px_20px_rgba(11,11,12,0.04)]'
-          : isHome
-          ? 'bg-transparent border-transparent'
-          : 'bg-white/40 backdrop-blur-md border-b border-black/5'
+          : 'bg-transparent border-transparent'
       }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className={`flex items-center justify-between transition-all duration-300 ${scrolled ? 'h-16' : 'h-20'}`}>
           {/* Brand Logo */}
-          <Link
-            to="/"
-            className="text-2xl font-black tracking-[-0.05em] font-['Syne'] text-[#0B0B0C] select-none hover:opacity-85 transition-opacity"
-          >
-            FITFORGE
-          </Link>
+          <div className="relative">
+            <Link
+              to="/"
+              className="text-2xl font-black tracking-[-0.04em] font-['Syne'] text-[#0B0B0C] select-none hover:opacity-85 transition-opacity"
+            >
+              FITFORGE
+            </Link>
+          </div>
 
           {/* Center: Editorial Nav Links with '+' Separator */}
-          <nav className="hidden lg:flex items-center justify-center gap-6 absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2">
-            {navLinks.map(({ label, to }, index, arr) => (
-              <div key={to} className="flex items-center gap-6">
-                <NavLink
-                  to={to}
-                  end={to === '/dashboard' || to === '/'}
-                  className={({ isActive }) =>
-                    `text-[11px] font-bold uppercase tracking-[0.16em] font-['Inter_Tight'] transition-all duration-200 ${
-                      isActive ? 'text-[#0B0B0C] opacity-100 font-extrabold' : 'text-[#2A2D31] opacity-70 hover:opacity-100'
-                    }`
-                  }
-                >
-                  {label}
-                </NavLink>
-                {index < arr.length - 1 && (
-                  <span className="text-[10px] text-[#2A2D31]/30 select-none font-light">+</span>
-                )}
-              </div>
-            ))}
-          </nav>
+          <div className="hidden lg:flex items-center justify-center absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2">
+            {/* Single monochrome base layer — mix-blend-difference creates automatic contrast inversion over athlete */}
+            <nav className="flex items-center justify-center gap-6 mix-blend-difference">
+              {navLinks.map(({ label, to }, index, arr) => (
+                <div key={to} className="flex items-center gap-6">
+                  <NavLink
+                    to={to}
+                    end={to === '/dashboard' || to === '/'}
+                    className={({ isActive }) =>
+                      `text-[10px] tracking-[0.2em] font-['Inter_Tight'] uppercase transition-all duration-200 font-bold ${
+                        isActive ? 'text-white' : 'text-white/70 hover:text-white'
+                      }`
+                    }
+                  >
+                    {label}
+                  </NavLink>
+                  {index < arr.length - 1 && (
+                    <span className="text-[10px] select-none font-light text-white/30">+</span>
+                  )}
+                </div>
+              ))}
+            </nav>
+          </div>
 
           {/* Right: Actions / Auth / Profile */}
           <div className="hidden md:flex items-center justify-end gap-5 flex-1">
@@ -148,7 +151,7 @@ export default function Navbar() {
                         : '/trainer/dashboard'
                     navigate(dashboardUrl)
                   }}
-                  className="text-[11px] font-bold uppercase tracking-[0.16em] font-['Inter_Tight'] text-[#0B0B0C] hover:opacity-75 transition-opacity cursor-pointer"
+                  className="text-[11px] font-bold uppercase tracking-[0.16em] font-['Inter_Tight'] text-[#111111] hover:opacity-75 transition-opacity cursor-pointer"
                 >
                   Dashboard
                 </button>
@@ -158,13 +161,17 @@ export default function Navbar() {
                   <button
                     onClick={() => setProfileOpen(!profileOpen)}
                     aria-label="User profile menu"
-                    className="flex items-center justify-center w-9 h-9 rounded-full bg-black/5 hover:bg-black/10 border border-black/10 transition-colors cursor-pointer text-[#0B0B0C]"
+                    className={`flex items-center justify-center w-9 h-9 rounded-full transition-colors cursor-pointer ${
+                      !scrolled
+                        ? 'bg-white/20 hover:bg-white/30 border border-white/40 text-white'
+                        : 'bg-black/5 hover:bg-black/10 border border-black/10 text-[#0B0B0C]'
+                    }`}
                   >
                     <User size={16} />
                   </button>
 
                   {profileOpen && (
-                    <div className="absolute top-[125%] right-0 w-60 rounded-[20px] glass-l3 border border-white/80 shadow-[0_16px_40px_rgba(11,11,12,0.12)] p-2 z-dropdown animate-in fade-in duration-200">
+                    <div className="absolute top-[125%] right-0 w-60 rounded-[20px] glass-l3 border border-white/80 shadow-[0_16px_40px_rgba(11,11,12,0.12)] p-2 z-dropdown animate-in fade-in duration-200 [mix-blend-mode:normal] text-[#0B0B0C]">
                       <div className="px-4 py-3 border-b border-black/10 mb-1">
                         <p className="font-bold text-sm text-[#0B0B0C] font-['Inter_Tight'] truncate">
                           {user?.name || 'User'}
@@ -208,7 +215,7 @@ export default function Navbar() {
               <div className="flex items-center gap-4">
                 <Link
                   to="/auth/login"
-                  className="text-[11px] font-bold uppercase tracking-[0.16em] font-['Inter_Tight'] text-[#2A2D31] hover:text-[#0B0B0C] transition-colors"
+                  className="text-[11px] font-bold uppercase tracking-[0.16em] font-['Inter_Tight'] text-[#111111] hover:opacity-75 transition-colors"
                 >
                   Log In
                 </Link>

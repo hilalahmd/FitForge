@@ -25,7 +25,7 @@ export const calculateDynamicTargets = (user) => {
   const userGender = (gender || 'male').toLowerCase()
 
   // 1. Calculate BMR (Mifflin-St Jeor)
-  let bmr = 0
+  let bmr
   if (userGender === 'female') {
     bmr = (10 * weight) + (6.25 * height) - (5 * userAge) - 161
   } else {

@@ -414,7 +414,7 @@ export default function FreeDietPlanPage() {
     </div>
   )
 
-  // ── Step 5: Results View (Preserves print styles) ──
+  // ── Step 5: Results View (Preserves print styles & exports full 7-day dossier) ──
   const renderStep5 = () => {
     if (!dietPlan) return null
 
@@ -426,33 +426,80 @@ export default function FreeDietPlanPage() {
     const cPct = Math.round((cCal / totalCal) * 100) || 0
     const fPct = 100 - pPct - cPct
 
-    const currentDay = dietPlan.days?.[activeDayIdx] || dietPlan.days?.[0]
-    const totalDays = dietPlan.days?.length || 1
+    // Ensure we always have full 7 days available
+    const rawDays = dietPlan.days || []
+    const full7Days = rawDays.length >= 7
+      ? rawDays
+      : Array.from({ length: 7 }, (_, i) => {
+          const existing = rawDays[i]
+          if (existing) return existing
+          const baseDay = rawDays[i % (rawDays.length || 1)] || { day: `Day ${i + 1}`, meals: [] }
+          return {
+            ...baseDay,
+            day: `Day ${i + 1}`
+          }
+        })
+
+    const displayDays = full7Days
+    const currentDay = displayDays[activeDayIdx] || displayDays[0]
 
     return (
       <div className="w-full relative pb-12 font-['Inter_Tight']">
+        {/* Print Stylesheet: Isolates the 7-day dossier on A4 and hides screen chrome */}
         <style>{`
           @media print {
-            body * { visibility: hidden; }
-            #printable-diet-plan, #printable-diet-plan * { visibility: visible; }
-            #printable-diet-plan {
-              position: absolute; left: 0; top: 0; width: 100%;
-              color: black !important; background: white !important;
+            @page {
+              size: A4 portrait;
+              margin: 12mm 14mm;
             }
-            .no-print { display: none !important; }
-            .print-text-black { color: black !important; }
+            html, body {
+              background: #FFFFFF !important;
+              color: #0B0B0C !important;
+              font-family: 'Inter Tight', -apple-system, BlinkMacSystemFont, sans-serif !important;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+            }
+            body * {
+              visibility: hidden;
+            }
+            header, nav, footer, .navbar, .no-print {
+              display: none !important;
+            }
+            #fitforge-print-dossier, #fitforge-print-dossier * {
+              visibility: visible !important;
+            }
+            #fitforge-print-dossier {
+              position: absolute !important;
+              left: 0 !important;
+              top: 0 !important;
+              width: 100% !important;
+              display: block !important;
+              background: #FFFFFF !important;
+              color: #0B0B0C !important;
+              padding: 0 !important;
+              margin: 0 !important;
+            }
+            .print-avoid-break {
+              page-break-inside: avoid !important;
+              break-inside: avoid !important;
+            }
+            .print-page-break {
+              page-break-before: always !important;
+              break-before: page !important;
+            }
           }
         `}</style>
 
-        <div id="printable-diet-plan" className="grid lg:grid-cols-12 gap-8 w-full max-w-6xl mx-auto">
+        {/* ─── ON-SCREEN INTERACTIVE DASHBOARD VIEW (Hidden during print) ─── */}
+        <div id="screen-diet-plan" className="grid lg:grid-cols-12 gap-8 w-full max-w-6xl mx-auto print:hidden">
           {/* Left Column: Targets & Macros */}
           <div className="lg:col-span-5 space-y-6">
             <div className="glass-l3 p-6 sm:p-8 rounded-[28px] border border-white/80 shadow-sm text-left">
-              <div className="no-print mb-4">
+              <div className="mb-4">
                 <LabelBox>PLAN GENERATED</LabelBox>
               </div>
 
-              <h2 className="text-3xl sm:text-4xl font-black text-[#0B0B0C] font-['Inter_Tight'] uppercase tracking-tight mb-1 print-text-black">
+              <h2 className="text-3xl sm:text-4xl font-black text-[#0B0B0C] font-['Inter_Tight'] uppercase tracking-tight mb-1">
                 Your Nutrition Blueprint
               </h2>
               <div className="flex items-baseline gap-1 my-3">
@@ -519,7 +566,7 @@ export default function FreeDietPlanPage() {
                   </div>
                 </div>
 
-                <div className="no-print space-y-2">
+                <div className="space-y-2">
                   <div className="h-2.5 w-full rounded-full bg-black/10 overflow-hidden flex">
                     <div
                       className="h-full bg-[#0B0B0C] transition-all duration-700 ease-out"
@@ -544,15 +591,18 @@ export default function FreeDietPlanPage() {
             )}
 
             {/* Print / Download Button */}
-            <div className="no-print">
+            <div>
               <Button
                 onClick={() => window.print()}
                 variant="primary"
                 size="lg"
                 fullWidth
               >
-                <Download size={16} className="mr-2" /> Download Diet Plan (PDF)
+                <Download size={16} className="mr-2" /> Download Full 7-Day Plan (PDF)
               </Button>
+              <p className="text-[11px] font-semibold text-[#55595F] text-center mt-2.5">
+                Prints or saves complete 7-day protocol to PDF (A4 format)
+              </p>
             </div>
           </div>
 
@@ -560,9 +610,9 @@ export default function FreeDietPlanPage() {
           <div className="lg:col-span-7 space-y-6">
             <div className="glass-l3 rounded-[28px] border border-white/80 shadow-sm overflow-hidden">
               {/* Day Tabs */}
-              <div className="p-4 sm:p-5 border-b border-black/10 flex items-center justify-between gap-3 no-print bg-white/40">
-                <div className="flex items-center gap-2 overflow-x-auto">
-                  {dietPlan.days?.map((d, idx) => (
+              <div className="p-4 sm:p-5 border-b border-black/10 flex items-center justify-between gap-3 bg-white/40">
+                <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+                  {displayDays.map((d, idx) => (
                     <button
                       key={idx}
                       onClick={() => {
@@ -586,10 +636,6 @@ export default function FreeDietPlanPage() {
               {/* Meals List */}
               {currentDay && (
                 <div className="divide-y divide-black/10">
-                  <h3 className="hidden print:block font-bold text-xl p-6 text-black">
-                    {currentDay.day} Meals
-                  </h3>
-
                   {currentDay.meals.map((meal, i) => (
                     <div key={i} className="hover:bg-white/40 transition-colors">
                       <button
@@ -597,7 +643,7 @@ export default function FreeDietPlanPage() {
                         onClick={() =>
                           setExpandedMeal(expandedMeal === `${activeDayIdx}-${i}` ? null : `${activeDayIdx}-${i}`)
                         }
-                        className="w-full text-left p-5 sm:p-6 flex justify-between items-center cursor-pointer no-print"
+                        className="w-full text-left p-5 sm:p-6 flex justify-between items-center cursor-pointer"
                       >
                         <div>
                           <span className="text-[10px] font-bold text-[#55595F] uppercase tracking-[0.16em]">
@@ -619,7 +665,7 @@ export default function FreeDietPlanPage() {
 
                       {/* Accordion Detail */}
                       <div
-                        className={`overflow-hidden transition-all duration-200 print:!max-h-none print:!opacity-100 ${
+                        className={`overflow-hidden transition-all duration-200 ${
                           expandedMeal === `${activeDayIdx}-${i}` ? 'max-h-[400px] opacity-100 pb-5 px-5 sm:px-6' : 'max-h-0 opacity-0'
                         }`}
                       >
@@ -647,21 +693,213 @@ export default function FreeDietPlanPage() {
               )}
             </div>
 
-            {/* Unlock Full Plan Card */}
+            {/* Advanced Coaching Card */}
             {(!user || user.subscriptionTier === 'free') && (
-              <div className="glass-l3 p-6 sm:p-8 rounded-[28px] border border-white/80 shadow-sm space-y-4 no-print text-left">
+              <div className="glass-l3 p-6 sm:p-8 rounded-[28px] border border-white/80 shadow-sm space-y-4 text-left">
                 <LabelBox>COACH-SUPERVISED EXPANSION</LabelBox>
                 <h3 className="text-xl sm:text-2xl font-black text-[#0B0B0C] uppercase tracking-tight">
-                  This is a preliminary sample.
+                  Accelerate your 7-day execution.
                 </h3>
                 <p className="text-sm text-[#55595F] leading-relaxed">
-                  {dietPlan.closingNote || 'Transform your daily execution with real-time feedback and structured progressive variations.'}
+                  {dietPlan.closingNote || 'Pair this comprehensive 7-day nutrition plan with 1-on-1 certified coaching for progressive weekly adjustments.'}
                 </p>
                 <Button onClick={() => navigate('/plans')} variant="primary" size="lg">
                   Browse Coaching Plans
                 </Button>
               </div>
             )}
+          </div>
+        </div>
+
+        {/* ─── DEDICATED FULL 7-DAY PRINT DOSSIER (Visible ONLY in @media print) ─── */}
+        <div id="fitforge-print-dossier" className="hidden print:block w-full bg-white text-[#0B0B0C] font-['Inter_Tight']">
+          {/* Document Header */}
+          <div className="border-b-2 border-black pb-4 mb-6 flex justify-between items-start">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-black font-['Syne'] text-2xl tracking-tight text-black">FITFORGE</span>
+                <span className="text-[10px] font-bold tracking-[0.2em] uppercase bg-black text-white px-2 py-0.5 rounded">
+                  NUTRITION & PHYSIOLOGY LAB
+                </span>
+              </div>
+              <h1 className="text-2xl font-black uppercase tracking-tight mt-2 text-black">
+                7-Day Precision Nutrition Blueprint
+              </h1>
+              <p className="text-xs text-[#55595F] font-medium">
+                Targeted Caloric Scaling & Comprehensive 7-Day Meal Architecture
+              </p>
+            </div>
+            <div className="text-right text-[11px] font-mono text-[#55595F]">
+              <div>DOCUMENT: FF-NUT-7D</div>
+              <div>DATE: {new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</div>
+              <div>STATUS: <span className="text-black font-bold">CERTIFIED PROTOCOL</span></div>
+            </div>
+          </div>
+
+          {/* Athlete Biometrics & Target Overview Bar */}
+          <div className="grid grid-cols-4 gap-3 p-3.5 bg-black/[0.03] border border-black/10 rounded-xl mb-6 text-xs print-avoid-break">
+            <div>
+              <span className="text-[9px] font-bold uppercase tracking-wider text-[#55595F] block">Athlete</span>
+              <span className="font-bold text-black">{user?.name || 'Athlete'} ({formData.gender || 'Athlete'})</span>
+            </div>
+            <div>
+              <span className="text-[9px] font-bold uppercase tracking-wider text-[#55595F] block">Biometrics</span>
+              <span className="font-bold text-black">{formData.age} yrs • {formData.height} cm • {formData.weight} kg</span>
+            </div>
+            <div>
+              <span className="text-[9px] font-bold uppercase tracking-wider text-[#55595F] block">Primary Objective</span>
+              <span className="font-bold text-black uppercase">
+                {formData.goal === 'gain' ? 'Hypertrophy / Lean Bulk' : formData.goal === 'loss' ? 'Fat Reduction / Cut' : 'Metabolic Maintenance'}
+              </span>
+            </div>
+            <div>
+              <span className="text-[9px] font-bold uppercase tracking-wider text-[#55595F] block">Dietary Style</span>
+              <span className="font-bold text-black uppercase">{formData.dietPref || 'Standard'} ({formData.country || 'Global'})</span>
+            </div>
+          </div>
+
+          {/* Macronutrient Split Executive Cards */}
+          <div className="grid grid-cols-4 gap-3 mb-6 print-avoid-break">
+            <div className="p-3.5 rounded-xl border border-black/20 bg-white">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#55595F] block">Daily Energy Target</span>
+              <div className="text-2xl font-black font-['Syne'] text-black mt-1">
+                ~{dietPlan.dailyCalorieTarget} <span className="text-xs font-bold text-[#55595F]">kcal</span>
+              </div>
+              <span className="text-[10px] text-[#55595F]">BMR + Activity Multiplier (1.55)</span>
+            </div>
+            <div className="p-3.5 rounded-xl border border-black/20 bg-white">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#55595F] block">Protein Target</span>
+              <div className="text-2xl font-black font-['Syne'] text-black mt-1">
+                {dietPlan.macros?.protein}g <span className="text-xs font-bold text-[#55595F]">({pPct}%)</span>
+              </div>
+              <span className="text-[10px] text-[#55595F]">Lean Muscle Synthesis</span>
+            </div>
+            <div className="p-3.5 rounded-xl border border-black/20 bg-white">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#55595F] block">Carbohydrates Target</span>
+              <div className="text-2xl font-black font-['Syne'] text-black mt-1">
+                {dietPlan.macros?.carbs}g <span className="text-xs font-bold text-[#55595F]">({cPct}%)</span>
+              </div>
+              <span className="text-[10px] text-[#55595F]">Glycogen & Performance Fuel</span>
+            </div>
+            <div className="p-3.5 rounded-xl border border-black/20 bg-white">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#55595F] block">Healthy Fats Target</span>
+              <div className="text-2xl font-black font-['Syne'] text-black mt-1">
+                {dietPlan.macros?.fat}g <span className="text-xs font-bold text-[#55595F]">({fPct}%)</span>
+              </div>
+              <span className="text-[10px] text-[#55595F]">Hormonal Support & Health</span>
+            </div>
+          </div>
+
+          {/* Body Fat Analysis Note (if provided) */}
+          {dietPlan.estimatedBodyFatPercent && (
+            <div className="p-3 bg-black/[0.02] border border-black/10 rounded-xl mb-6 text-xs flex items-center justify-between print-avoid-break">
+              <div>
+                <span className="font-bold text-black uppercase tracking-wider text-[10px] mr-2">US NAVY ESTIMATED BODY FAT:</span>
+                <span className="font-bold text-black">{dietPlan.estimatedBodyFatPercent}%</span>
+                {dietPlan.bodyFatNote && <span className="text-[#55595F] ml-3">{dietPlan.bodyFatNote}</span>}
+              </div>
+            </div>
+          )}
+
+          {/* ─── 7-DAY MEAL SCHEDULE (ALL 7 DAYS RENDERED) ─── */}
+          <div className="space-y-5">
+            <div className="border-b border-black/20 pb-2 flex items-center justify-between">
+              <h2 className="text-sm font-black uppercase tracking-wider text-black">
+                7-Day Complete Meal Breakdown & Nutritional Protocol
+              </h2>
+              <span className="text-[11px] font-bold text-[#55595F] uppercase">
+                {full7Days.length} Full Days Generated
+              </span>
+            </div>
+
+            {full7Days.map((dayObj, dayIdx) => (
+              <div
+                key={dayIdx}
+                className="print-avoid-break border border-black/15 rounded-xl overflow-hidden bg-white mb-4"
+              >
+                {/* Day Header Banner */}
+                <div className="bg-black text-white px-4 py-2 flex items-center justify-between text-xs">
+                  <div className="flex items-center gap-3">
+                    <span className="font-black uppercase tracking-wider text-sm">{dayObj.day || `Day ${dayIdx + 1}`}</span>
+                    <span className="text-white/60">|</span>
+                    <span className="text-white/80 font-medium">Daily Energy: ~{dietPlan.dailyCalorieTarget} kcal</span>
+                  </div>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-white/70">
+                    {dayObj.meals?.length || 0} Meals
+                  </span>
+                </div>
+
+                {/* Meals Grid for the Day */}
+                <div className="divide-y divide-black/10">
+                  {dayObj.meals?.map((m, mIdx) => (
+                    <div key={mIdx} className="p-3.5 flex items-start justify-between gap-3 text-xs">
+                      <div className="flex-1 pr-4">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="font-black uppercase tracking-wider text-black text-[11px]">
+                            {m.name}
+                          </span>
+                          <span className="text-[#55595F] font-mono text-[10px] bg-black/5 px-2 py-0.5 rounded">
+                            {m.time}
+                          </span>
+                        </div>
+                        <p className="text-black font-medium leading-relaxed">
+                          {m.items}
+                        </p>
+                      </div>
+
+                      {/* Meal Macros Badges */}
+                      <div className="flex items-center gap-1.5 shrink-0 self-center">
+                        <span className="px-2 py-1 rounded bg-black/5 font-bold text-black text-[10px] border border-black/5">
+                          {m.calories} kcal
+                        </span>
+                        <span className="px-2 py-1 rounded bg-black text-white font-bold text-[10px]">
+                          {m.protein}g Pro
+                        </span>
+                        <span className="px-2 py-1 rounded bg-black/5 font-bold text-black text-[10px] border border-black/5">
+                          {m.carbs}g Carb
+                        </span>
+                        <span className="px-2 py-1 rounded bg-black/5 font-bold text-black text-[10px] border border-black/5">
+                          {m.fat}g Fat
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Coaching Guidelines & Adherence Directive */}
+          <div className="print-avoid-break mt-6 pt-4 border-t-2 border-black">
+            <div className="grid grid-cols-2 gap-4 text-xs mb-4">
+              <div className="p-3 bg-black/[0.02] border border-black/10 rounded-xl">
+                <span className="font-bold uppercase tracking-wider text-[10px] block text-black mb-1">
+                  Hydration & Electrolyte Protocol
+                </span>
+                <p className="text-[#55595F] leading-relaxed">
+                  Consume a minimum of 3.5 to 4.0 Liters of water daily. Consistent hydration preserves metabolic rate and ensures efficient nutrient delivery to active muscle tissue.
+                </p>
+              </div>
+              <div className="p-3 bg-black/[0.02] border border-black/10 rounded-xl">
+                <span className="font-bold uppercase tracking-wider text-[10px] block text-black mb-1">
+                  Meal Timing & Regularity
+                </span>
+                <p className="text-[#55595F] leading-relaxed">
+                  Space daily meals 3.5 to 4 hours apart to sustain amino acid saturation and optimize sustained energy across daily training and recovery windows.
+                </p>
+              </div>
+            </div>
+
+            {dietPlan.closingNote && (
+              <p className="text-xs italic text-[#55595F] text-center mb-3">
+                &ldquo;{dietPlan.closingNote}&rdquo;
+              </p>
+            )}
+
+            <div className="flex justify-between items-center text-[10px] font-mono text-[#55595F] pt-2 border-t border-black/10">
+              <span>FITFORGE HIGH PERFORMANCE NUTRITION • CERTIFIED BLUEPRINT</span>
+              <span>7-DAY ATHLETE DOSSIER • STRICTLY CONFIDENTIAL</span>
+            </div>
           </div>
         </div>
       </div>

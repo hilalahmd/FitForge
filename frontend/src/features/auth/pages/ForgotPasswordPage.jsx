@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Mail, ArrowLeft, Send, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, AlertCircle } from 'lucide-react'
 import API from '../../../shared/utils/api'
+import Button from '../../../shared/components/Button'
+import { Input } from '../../../shared/components/Input'
+import { LabelBox } from '../../../shared/components/EditorialPrimitives'
 
 export default function ForgotPasswordPage() {
   const [email, setEmail]     = useState('')
@@ -9,7 +12,8 @@ export default function ForgotPasswordPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError]     = useState('')
 
-  const handleSend = async () => {
+  const handleSend = async (e) => {
+    e?.preventDefault()
     if (!email.trim()) {
       setError('Please enter your email address.')
       return
@@ -17,7 +21,7 @@ export default function ForgotPasswordPage() {
     setLoading(true)
     setError('')
     try {
-      const res  = await fetch(`${API}/auth/forgot-password`, {
+      const res = await fetch(`${API}/auth/forgot-password`, {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify({ email }),
@@ -35,129 +39,106 @@ export default function ForgotPasswordPage() {
     }
   }
 
-  /* ── Success state ───────────────────────────────────────────────── */
   if (sent) {
     return (
       <div className="text-center space-y-6 py-2">
-        {/* Icon */}
-        <div className="w-16 h-16 rounded-2xl bg-blue-600/20 border border-blue-500/40 flex items-center justify-center mx-auto shadow-[0_0_30px_rgba(37,99,235,0.25)]">
-          <CheckCircle2 size={28} className="text-blue-400" />
+        <div className="w-16 h-16 rounded-full bg-ink-950 text-white flex items-center justify-center mx-auto shadow-md">
+          <CheckCircle2 size={28} />
         </div>
 
-        {/* Copy */}
         <div>
-          <h2 className="text-xl font-bold text-white font-['Syne'] tracking-tight">
-            Check your email
+          <span className="text-[10px] font-mono uppercase tracking-widest text-ink-500 block mb-1">
+            DISPATCH CONFIRMED
+          </span>
+          <h2 className="text-2xl font-black font-syne text-ink-950 uppercase tracking-tight">
+            Check Your Email
           </h2>
-          <p className="text-sm text-gray-400 mt-3 leading-relaxed">
-            We sent a password reset link to{' '}
-            <span className="font-bold text-white">{email}</span>.
+          <p className="text-xs text-ink-500 mt-2 leading-relaxed font-medium">
+            A password recovery protocol has been dispatched to{' '}
+            <span className="font-bold text-ink-950">{email}</span>.
             <br />
-            The link expires in <span className="text-blue-400 font-semibold">15 minutes</span>.
+            The token remains active for <span className="font-semibold text-ink-950">15 minutes</span>.
           </p>
         </div>
 
-        {/* Resend — actually re-fires the API call */}
-        <button
-          onClick={async () => {
-            setSent(false)
-            setLoading(true)
-            setError('')
-            try {
-              const res  = await fetch(`${API}/auth/forgot-password`, {
-                method:  'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body:    JSON.stringify({ email }),
-              })
-              const data = await res.json()
-              if (data.message === 'Password reset link sent to your email') {
-                setSent(true)
-              } else {
-                setError(data.message || 'Something went wrong.')
-              }
-            } catch {
-              setError('Network error. Please try again.')
-            } finally {
-              setLoading(false)
-            }
-          }}
-          className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border border-white/10 bg-white/5 text-sm font-semibold text-gray-300 hover:bg-white/10 hover:text-white transition-all"
+        <Button
+          variant="secondary"
+          fullWidth
+          onClick={handleSend}
+          loading={loading}
         >
-          <Send size={15} />
-          Resend email
-        </button>
+          Resend Recovery Token
+        </Button>
 
-        <Link
-          to="/auth/login"
-          className="flex items-center justify-center gap-1.5 text-sm text-gray-500 hover:text-white transition-colors"
-        >
-          <ArrowLeft size={14} /> Back to login
-        </Link>
+        <div className="pt-2">
+          <Link
+            to="/auth/login"
+            className="inline-flex items-center gap-1.5 text-xs text-ink-500 hover:text-ink-950 font-semibold transition-colors"
+          >
+            <ArrowLeft size={13} /> Back to Sign In
+          </Link>
+        </div>
       </div>
     )
   }
 
-  /* ── Form state ──────────────────────────────────────────────────── */
   return (
     <div className="space-y-6">
-      {/* Heading */}
       <div>
-        <h1 className="text-xl font-bold text-white font-['Syne'] tracking-tight">
-          Forgot password?
+        <div className="flex justify-between items-center mb-2">
+          <span className="text-[10px] font-mono uppercase tracking-widest text-ink-500">
+            CREDENTIAL RECOVERY
+          </span>
+          <LabelBox text="PASSWORD RESET" />
+        </div>
+        <h1 className="text-2xl font-black font-syne uppercase text-ink-950 tracking-tight">
+          Forgot Password?
         </h1>
-        <p className="text-sm text-gray-400 mt-1 leading-relaxed">
-          Enter your email and we'll send you a reset link.
+        <p className="text-xs text-ink-500 mt-1 leading-relaxed">
+          Enter your registered email address to receive a secure password reset link.
         </p>
       </div>
 
-      {/* Email field */}
-      <div>
-        <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2 ml-0.5">
-          Email address
-        </label>
-        <div className="relative flex rounded-xl overflow-hidden border border-white/10 bg-white/5 focus-within:border-blue-500/50 transition-colors">
-          <div className="pl-4 flex items-center text-gray-500 shrink-0">
-            <Mail size={16} />
+      <form onSubmit={handleSend} className="space-y-4">
+        <Input
+          label="Registered Email Address"
+          type="email"
+          placeholder="athlete@domain.com"
+          value={email}
+          onChange={e => { setEmail(e.target.value); setError('') }}
+          autoComplete="email"
+          autoFocus
+          required
+        />
+
+        {error && (
+          <div className="flex items-center gap-2 text-status-danger text-xs font-semibold bg-status-danger/10 border border-status-danger/30 rounded-xl px-4 py-3">
+            <AlertCircle size={15} className="shrink-0" />
+            <span>{error}</span>
           </div>
-          <input
-            type="email"
-            placeholder="you@example.com"
-            value={email}
-            onChange={e => { setEmail(e.target.value); setError('') }}
-            onKeyDown={e => e.key === 'Enter' && handleSend()}
-            className="flex-1 px-3 py-3.5 text-sm bg-transparent text-white placeholder-gray-600 focus:outline-none font-medium"
-            autoComplete="email"
-            autoFocus
-          />
+        )}
+
+        <div className="pt-1">
+          <Button
+            type="submit"
+            variant="primary"
+            fullWidth
+            loading={loading}
+            disabled={loading}
+          >
+            <span>Send Reset Link</span>
+          </Button>
         </div>
+      </form>
+
+      <div className="text-center pt-2">
+        <Link
+          to="/auth/login"
+          className="inline-flex items-center gap-1.5 text-xs text-ink-500 hover:text-ink-950 font-semibold transition-colors"
+        >
+          <ArrowLeft size={13} /> Back to Sign In
+        </Link>
       </div>
-
-      {/* Inline error */}
-      {error && (
-        <div className="flex items-center gap-2 text-red-400 text-sm bg-red-500/10 border border-red-500/20 rounded-xl px-4 py-3">
-          <AlertCircle size={16} className="shrink-0" />
-          <span>{error}</span>
-        </div>
-      )}
-
-      {/* Submit */}
-      <button
-        onClick={handleSend}
-        disabled={loading}
-        className="w-full flex items-center justify-center gap-2 py-3.5 bg-[#2563EB] hover:bg-blue-500 active:scale-[0.98] text-white font-bold rounded-xl text-sm transition-all disabled:opacity-60 disabled:cursor-not-allowed shadow-[0_0_20px_rgba(37,99,235,0.35)] hover:shadow-[0_0_30px_rgba(37,99,235,0.55)]"
-      >
-        {loading
-          ? <><Loader2 size={16} className="animate-spin" /> Sending...</>
-          : <><Send size={15} /> Send Reset Link</>
-        }
-      </button>
-
-      <Link
-        to="/auth/login"
-        className="flex items-center justify-center gap-1.5 text-sm text-gray-500 hover:text-white transition-colors"
-      >
-        <ArrowLeft size={14} /> Back to login
-      </Link>
     </div>
   )
 }

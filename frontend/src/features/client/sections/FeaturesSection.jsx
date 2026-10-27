@@ -9,7 +9,7 @@ const FEATURES = [
   { icon: Clock,         title: 'Flexible Scheduling',          desc: 'Book sessions that fit your life. Morning, evening, weekends — your call.' },
 ]
 
-const COLORS = ['#2563EB', '#00E5FF', '#10B981', '#F59E0B', '#EF4444', '#7C3AED']
+const COLORS = ['#0B0B0C', '#2A2D31', '#55595F', '#9EA3A9', '#BDBEC1', '#D2D3D5']
 
 export default function FeaturesSection() {
   return (

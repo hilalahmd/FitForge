@@ -83,6 +83,11 @@ export const SocketProvider = ({ children }) => {
     // ChatWindowPage handles its own receive_message to add message to UI.
     // Here we ONLY handle the browser notification part.
     newSocket.on('receive_message', (data) => {
+      // Don't pop up browser notifications if the user is already viewing this chat in focus
+      if (document.hasFocus() && data.senderId && window.location.pathname.includes(data.senderId)) {
+        return
+      }
+
       const senderName = data.senderName || 'New Message'
       const messageText = data.text || 'Sent you a message'
 

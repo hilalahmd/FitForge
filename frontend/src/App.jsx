@@ -86,19 +86,28 @@ const ManagerApprovalsPage = lazy(() => import('./features/manager/pages/Manager
 const ManagerReportsPage = lazy(() => import('./features/manager/pages/ManagerReportsPage'))
 const TrainerMonitorPage = lazy(() => import('./features/manager/pages/TrainerMonitorPage'))
 
+import Button from './shared/components/Button'
+import { HeroComposition, LabelBox } from './shared/components/EditorialPrimitives'
+
 // ── 404 ──────────────────────────────────────────────────────────────────────
 function NotFoundPage() {
   return (
-    <div className="min-h-screen bg-white flex flex-col items-center justify-center">
-      <h1 className="text-9xl font-black text-black tracking-tighter">404</h1>
-      <p className="mt-4 text-xl font-semibold text-gray-700">Page not found</p>
-      <p className="mt-2 text-gray-500">The page you're looking for doesn't exist.</p>
-      <a
-        href="/"
-        className="mt-8 px-6 py-3 bg-black text-white text-sm font-semibold hover:bg-gray-900 transition-colors"
+    <div className="min-h-screen bg-canvas-gradient text-ink-950 font-editorial flex flex-col items-center justify-center p-6 relative">
+      <HeroComposition
+        headline="404"
+        headlineSize="display-xl"
+        metaLeft="ERROR 404"
+        metaRight="OUT OF BOUNDS"
+        labels={["ENDPOINT NOT FOUND", "COORDINATES INVALID"]}
+        caption="The requested route does not exist in the FitForge platform architecture."
+        imageSrc="/images/hero/hero-runner.png"
       >
-        Go Home
-      </a>
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mt-6">
+          <Button variant="primary" onClick={() => window.location.href = '/'}>
+            Return to Headquarters
+          </Button>
+        </div>
+      </HeroComposition>
     </div>
   )
 }

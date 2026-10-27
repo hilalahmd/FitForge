@@ -2,10 +2,10 @@ import { useNavigate } from 'react-router-dom'
 import { Star, Globe } from 'lucide-react'
 
 const TRAINERS = [
-  { name: 'Arjun Menon',  spec: 'Weight Loss',     lang: 'Malayalam · English', rating: 4.9, clients: 120, price: '₹999',   gradient: 'from-[#2563EB] to-[#06B6D4]' },
-  { name: 'Priya Nair',   spec: 'Yoga & Nutrition', lang: 'Malayalam · Tamil',   rating: 4.8, clients: 98,  price: '₹1,499', gradient: 'from-[#7C3AED] to-[#EC4899]' },
-  { name: 'Rahul Sharma', spec: 'Muscle Building',  lang: 'Hindi · English',     rating: 4.9, clients: 145, price: '₹999',   gradient: 'from-[#F59E0B] to-[#EF4444]' },
-  { name: 'Divya Thomas', spec: 'HIIT & Cardio',    lang: 'Malayalam · English', rating: 5.0, clients: 87,  price: '₹2,499', gradient: 'from-[#10B981] to-[#2563EB]' },
+  { name: 'Arjun Menon',  spec: 'Weight Loss',     lang: 'Malayalam · English', rating: 4.9, clients: 120, price: '₹999',   gradient: 'from-[#0B0B0C] to-[#06B6D4]' },
+  { name: 'Priya Nair',   spec: 'Yoga & Nutrition', lang: 'Malayalam · Tamil',   rating: 4.8, clients: 98,  price: '₹1,499', gradient: 'from-black/80 to-black/40' },
+  { name: 'Rahul Sharma', spec: 'Muscle Building',  lang: 'Hindi · English',     rating: 4.9, clients: 145, price: '₹999',   gradient: 'from-[#0B0B0C] to-[#EF4444]' },
+  { name: 'Divya Thomas', spec: 'HIIT & Cardio',    lang: 'Malayalam · English', rating: 5.0, clients: 87,  price: '₹2,499', gradient: 'from-[#10B981] to-[#0B0B0C]' },
 ]
 
 export default function TrainersSection() {
@@ -18,8 +18,8 @@ export default function TrainersSection() {
         {/* Header */}
         <div className="flex justify-between items-end mb-8">
           <div>
-            <div className="inline-flex items-center gap-2 bg-[#F59E0B]/10 border border-[#F59E0B]/30 text-[#F59E0B] text-xs font-bold px-4 py-2 rounded-full tracking-[0.15em] uppercase mb-4">
-              <Star size={13} className="fill-[#F59E0B]" /> Certified Trainers
+            <div className="inline-flex items-center gap-2 bg-[#0B0B0C]/10 border border-[#0B0B0C]/30 text-[#0B0B0C] text-xs font-bold px-4 py-2 rounded-full tracking-[0.15em] uppercase mb-4">
+              <Star size={13} className="fill-[#0B0B0C]" /> Certified Trainers
             </div>
             <h2 className="text-[clamp(2rem,4.5vw,4rem)] font-black text-white font-['Syne'] tracking-tight leading-none">
               Meet Our Trainers
@@ -28,7 +28,7 @@ export default function TrainersSection() {
           </div>
           <button
             onClick={() => navigate('/trainers')}
-            className="hidden md:block text-sm font-bold text-[#2563EB] hover:text-white transition-colors"
+            className="hidden md:block text-sm font-bold text-[#0B0B0C] hover:text-white transition-colors"
           >
             View all trainers →
           </button>
@@ -54,14 +54,14 @@ export default function TrainersSection() {
 
                 {/* Rating */}
                 <div className="flex items-center justify-center gap-1.5 text-xs mt-1.5 mb-3 text-[#A0AABF]">
-                  <Star size={11} className="fill-[#F59E0B] text-[#F59E0B]" />
+                  <Star size={11} className="fill-[#0B0B0C] text-[#0B0B0C]" />
                   <span className="font-bold text-white">{t.rating}</span>
                   <span className="text-gray-600">· {t.clients} clients</span>
                 </div>
 
                 {/* Tags */}
                 <div className="flex flex-wrap justify-center gap-1.5 mb-4">
-                  <span className="px-2.5 py-0.5 bg-[#2563EB]/20 text-[#2563EB] text-xs font-bold rounded-full">
+                  <span className="px-2.5 py-0.5 bg-[#0B0B0C]/20 text-[#0B0B0C] text-xs font-bold rounded-full">
                     {t.spec}
                   </span>
                   <span className="px-2.5 py-0.5 bg-white/10 text-gray-300 text-xs font-bold rounded-full flex items-center gap-1">
@@ -75,7 +75,7 @@ export default function TrainersSection() {
                   <span className="text-xs text-gray-400 font-normal ml-1">/mo</span>
                 </div>
 
-                <button className="w-full py-2.5 rounded-full bg-white/10 text-white text-sm font-bold hover:bg-[#2563EB] transition-colors">
+                <button className="w-full py-2.5 rounded-full bg-white/10 text-white text-sm font-bold hover:bg-[#0B0B0C] transition-colors">
                   View Profile
                 </button>
               </div>

@@ -12,6 +12,7 @@ import BeforeAfterSlider from '../components/BeforeAfterSlider'
 import PricingSection from '../sections/PricingSection'
 import API from '../../../shared/utils/api'
 import Button from '../../../shared/components/Button'
+import AdaptiveText from '../../../shared/components/AdaptiveText'
 import {
   EditorialHeadline,
   LabelBox,
@@ -20,7 +21,16 @@ import {
 } from '../../../shared/components/EditorialPrimitives'
 
 // --- Slide Presentation Wrapper ---
-const Slide = ({ isActive, children }) => {
+const Slide = ({ isActive, children, isHero = false }) => {
+  if (isHero) {
+    if (!isActive) return null
+    return (
+      <div className="absolute inset-0 flex flex-col items-center justify-center w-full h-full z-20 overflow-hidden pointer-events-auto">
+        {children}
+      </div>
+    )
+  }
+
   return (
     <AnimatePresence>
       {isActive && (
@@ -29,7 +39,6 @@ const Slide = ({ isActive, children }) => {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-          style={{ willChange: 'opacity' }}
           className="absolute inset-0 flex flex-col items-center justify-center w-full h-full z-20 overflow-hidden pointer-events-auto"
         >
           {children}
@@ -49,21 +58,6 @@ export default function LandingPage() {
   const totalSlides = 6
   const isAnimating = useRef(false)
   const touchStartY = useRef(0)
-
-  // Video playback & accessibility control
-  const videoRef = useRef(null)
-  const [isPlaying, setIsPlaying] = useState(true)
-
-  const toggleVideoPlayback = () => {
-    if (!videoRef.current) return
-    if (isPlaying) {
-      videoRef.current.pause()
-      setIsPlaying(false)
-    } else {
-      videoRef.current.play()
-      setIsPlaying(true)
-    }
-  }
 
   useEffect(() => {
     const fetchTopTrainers = async () => {
@@ -111,10 +105,6 @@ export default function LandingPage() {
   }, [currentSlide])
 
   useEffect(() => {
-    if (videoRef.current) {
-      videoRef.current.play().catch((err) => console.log('Video autoplay blocked:', err))
-    }
-
     const handleWheel = (e) => {
       if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
       if (Math.abs(e.deltaY) < 12) return
@@ -161,62 +151,90 @@ export default function LandingPage() {
   }, [goToNext, goToPrev])
 
   return (
-    <div className="fixed inset-0 h-[100dvh] w-full overflow-hidden bg-canvas text-[#0B0B0C] font-['Inter_Tight'] selection:bg-[#0B0B0C] selection:text-white z-50">
-      {/* ── Global Background Video with Studio Scrim & Film Grain ── */}
-      <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden bg-[#BDBEC1]">
-        <video
-          ref={videoRef}
-          autoPlay
-          loop
-          muted
-          playsInline
-          poster="/images/hero/hero-full-bleed-athlete.jpg"
-          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ${
-            currentSlide === 2 || currentSlide === 3 ? 'opacity-20 filter grayscale contrast-125' : 'opacity-70 filter grayscale contrast-110'
-          }`}
-        >
-          <source src="/videos/hero-bg.mp4" type="video/mp4" />
-        </video>
+    <div className="fixed inset-0 h-[100dvh] w-full overflow-hidden text-[#0B0B0C] font-['Inter_Tight'] selection:bg-[#0B0B0C] selection:text-white" style={{ zIndex: 40 }}>
+      {/* ── 1. BOTTOM LAYER (z-0): Background Atmosphere Gradient ── */}
+      <div 
+        className="fixed inset-0 pointer-events-none overflow-hidden select-none z-0" 
+        aria-hidden="true"
+        style={{ background: 'linear-gradient(180deg, #A9ABAE 0%, #BDBEC1 50%, #D2D3D5 100%)' }}
+      />
 
-        {/* Studio Mid-Grey Gradient Scrim for WCAG Contrast */}
-        <div className="absolute inset-0 bg-gradient-to-b from-[#A9ABAE]/60 via-[#BDBEC1]/40 to-[#D2D3D5]/80 pointer-events-none" />
-
-        {/* Film Grain Texture */}
-        <div
-          className="absolute inset-0 z-10 opacity-[0.025] pointer-events-none mix-blend-overlay"
-          style={{
-            backgroundImage:
-              'url("data:image/svg+xml,%3Csvg viewBox=\'0 0 256 256\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cfilter id=\'noise\'%3E%3CfeTurbulence type=\'fractalNoise\' baseFrequency=\'0.85\' numOctaves=\'3\' stitchTiles=\'stitch\'/%3E%3C/filter%3E%3Crect width=\'100%25\' height=\'100%25\' filter=\'url(%23noise)\'/%3E%3C/svg%3E")'
-          }}
-        />
-      </div>
-
-      {/* ── Slides Viewport ── */}
-      <div className="relative z-10 w-full h-full">
-        {/* SLIDE 0: Hero Editorial Composition */}
-        <Slide isActive={currentSlide === 0}>
+      {/* ── 2. BASE TEXT LAYER (z-10): Positioned Behind the Athlete — Editorial Monochrome ── */}
+      {currentSlide === 0 && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center w-full h-full pointer-events-auto z-10">
           <div className="flex flex-col items-center justify-center w-full max-w-5xl mx-auto px-6 text-center select-none">
-            <MetaCorner label="FITFORGE EDITORIAL" current={1} total={6} className="mb-6 max-w-md mx-auto" />
+            <div className="mb-6 max-w-md mx-auto flex items-center justify-between w-full font-['Inter_Tight'] text-[10px] font-bold tracking-[0.25em] uppercase text-[#0B0B0C]">
+              <span>FITFORGE EDITORIAL</span>
+              <span>01 / 06</span>
+            </div>
 
-            <EditorialHeadline size="xl" className="text-[#0B0B0C] mb-4">
+            <h1 className="font-black font-['Syne'] uppercase select-none text-[clamp(2.4rem,5.5vw,5.5rem)] leading-[0.95] tracking-[-0.03em] mb-6 text-[#0B0B0C]">
               CONNECT. TRAIN.
               <br />
               TRANSFORM.
-            </EditorialHeadline>
+            </h1>
 
             <div className="mt-2 flex flex-col items-center gap-1.5">
-              <LabelBox className="text-xs sm:text-sm py-1.5 px-4 tracking-[0.2em]">
+              <span className="inline-block bg-white text-[#0B0B0C] rounded-[3px] px-4 py-1.5 my-0.5 font-['Inter_Tight'] text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.25em] shadow-[0_2px_8px_rgba(11,11,12,0.06)] select-none">
                 India's #1 Live Coaching Platform
-              </LabelBox>
-              <p className="text-xs text-[#55595F] uppercase tracking-[0.16em] mt-3 font-semibold">
+              </span>
+              <p className="text-[10px] sm:text-xs font-['Inter_Tight'] uppercase tracking-[0.2em] mt-3 font-bold text-[#55595F]">
                 Scroll or swipe to explore the system
               </p>
             </div>
           </div>
-        </Slide>
+        </div>
+      )}
 
-        {/* SLIDE 1: Transformation Preview Teaser */}
-        <Slide isActive={currentSlide === 1}>
+      {/* ── 3. ATHLETE CUTOUT LAYER (z-20): Character Cutout in Foreground (Between Base Text & Orange Overlay) ── */}
+      <div 
+        className="fixed inset-0 pointer-events-none overflow-hidden select-none z-20" 
+        aria-hidden="true"
+      >
+        <img 
+          src="/images/hero/hero-athlete-cutout.png" 
+          alt="" 
+          className="w-full h-full object-cover scale-105 origin-center pointer-events-none"
+          style={{ objectPosition: '60% center' }}
+        />
+      </div>
+
+      {/* ── 4. HEADLINE CONTRAST BOOST (z-30): mix-blend-difference creates automatic white where athlete overlaps ── */}
+      {currentSlide === 0 && (
+        <div 
+          className="hidden md:flex absolute inset-0 flex-col items-center justify-center w-full h-full pointer-events-none z-30 select-none mix-blend-difference text-white"
+          aria-hidden="true"
+        >
+          <div className="flex flex-col items-center justify-center w-full max-w-5xl mx-auto px-6 text-center">
+            <div className="mb-6 max-w-md mx-auto flex items-center justify-between w-full font-['Inter_Tight'] text-[10px] font-bold tracking-[0.25em] uppercase">
+              <span>FITFORGE EDITORIAL</span>
+              <span>01 / 06</span>
+            </div>
+
+            <h1 className="font-black font-['Syne'] uppercase select-none text-[clamp(2.4rem,5.5vw,5.5rem)] leading-[0.95] tracking-[-0.03em] mb-6">
+              CONNECT. TRAIN.
+              <br />
+              TRANSFORM.
+            </h1>
+
+            <div className="mt-2 flex flex-col items-center gap-1.5">
+              {/* Invisible spacer so layout matches base layer without recoloring the white chip */}
+              <span className="invisible inline-block px-4 py-1.5 my-0.5 font-['Inter_Tight'] text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.25em]">
+                India's #1 Live Coaching Platform
+              </span>
+              <p className="text-[10px] sm:text-xs font-['Inter_Tight'] uppercase tracking-[0.2em] mt-3 font-bold">
+                Scroll or swipe to explore the system
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Other Slides Viewport (Slides 1 to 5) ── */}
+      {currentSlide > 0 && (
+        <div className="relative w-full h-full z-20">
+          {/* SLIDE 1: Transformation Preview Teaser */}
+          <Slide isActive={currentSlide === 1}>
           <div className="w-full h-full flex flex-col justify-center items-center px-4 sm:px-6 lg:px-8">
             <div className="max-w-6xl w-full mx-auto grid lg:grid-cols-12 gap-8 lg:gap-16 items-center">
               {/* Left: Interactive Client Transformation Slider */}
@@ -414,6 +432,7 @@ export default function LandingPage() {
           </div>
         </Slide>
       </div>
+      )}
 
       {/* ── Slide Indicators (Right Edge) ── */}
       <div
@@ -445,16 +464,6 @@ export default function LandingPage() {
           </div>
         ))}
       </div>
-
-      {/* ── Video Pause / Play Accessible Control (Bottom-Left) ── */}
-      <button
-        onClick={toggleVideoPlayback}
-        aria-label={isPlaying ? 'Pause background video' : 'Play background video'}
-        className="absolute bottom-4 left-4 z-50 flex items-center gap-2 px-3 py-1.5 rounded-full glass-l2 border border-white/80 text-[10px] font-bold uppercase tracking-wider text-[#0B0B0C] hover:bg-white transition-colors cursor-pointer shadow-xs select-none"
-      >
-        {isPlaying ? <Pause size={12} /> : <Play size={12} />}
-        <span>{isPlaying ? 'Pause Video' : 'Play Video'}</span>
-      </button>
     </div>
   )
 }

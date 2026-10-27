@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { ArrowLeft, Video, Info, Phone, PhoneOff, PhoneCall, MessageCircle, Lock, Paperclip, Send, CheckCheck, Check } from 'lucide-react'
+import { ArrowLeft, Video, Info, Phone, PhoneOff, PhoneCall, MessageCircle, Lock, Paperclip, Send, CheckCheck, Check, X } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../../../shared/context/AuthContext'
@@ -206,6 +206,16 @@ export default function ChatWindowPage() {
               title="Details"
             >
               <Info size={18} />
+            </button>
+
+            {/* Close Button — Returns to Dashboard */}
+            <button
+              onClick={() => navigate(role === 'trainer' || role === 'wellness_coach' ? '/trainer/dashboard' : '/dashboard')}
+              aria-label="Close Chat"
+              className="w-8 h-8 rounded-full bg-black/5 hover:bg-black/10 text-neutral-800 hover:text-black flex items-center justify-center transition-all cursor-pointer border border-black/10 group ml-1"
+              title="Close and return to Dashboard"
+            >
+              <X size={16} className="group-hover:rotate-90 transition-transform duration-200" />
             </button>
           </div>
         </div>

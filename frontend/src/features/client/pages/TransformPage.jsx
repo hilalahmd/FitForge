@@ -321,7 +321,7 @@ function DietResult({ form, onRestart }) {
 // ─── Transformation Stories ──────────────────────────────────────────────────
 const STORIES = [
   { name: 'Rahul K.',   city: 'Bengaluru', lost: '18 kg', time: '4 months', trainer: 'Arjun Menon',   rating: 5, quote: 'The live video sessions felt like having a personal trainer at home. My trainer caught every wrong rep in real time.' },
-  { name: 'Sneha P.',   city: 'Kochi',     lost: '12 kg', time: '3 months', trainer: 'Priya Nair',    rating: 5, quote: 'The AI food analyser changed how I eat. I photograph every meal and it tells me exactly what I'm putting in my body.' },
+  { name: 'Sneha P.',   city: 'Kochi',     lost: '12 kg', time: '3 months', trainer: 'Priya Nair',    rating: 5, quote: "The AI food analyser changed how I eat. I photograph every meal and it tells me exactly what I'm putting in my body." },
   { name: 'Vikram S.',  city: 'Mumbai',    lost: '9 kg',  time: '2 months', trainer: 'Rahul Sharma',  rating: 5, quote: 'I gained 6 kg of muscle while losing fat. The macro-optimised diet plan made all the difference.' },
   { name: 'Divya T.',   city: 'Chennai',   lost: '15 kg', time: '5 months', trainer: 'Divya Thomas',  rating: 5, quote: 'Language matching is genius — my trainer explains workouts in Malayalam. Zero communication barrier.' },
 ]

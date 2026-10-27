@@ -198,7 +198,7 @@ export default function VideoCallModal({ callData, onClose }) {
   }
 
   // ─── Connection Status Badge ─────────────────────────────────────────────
-  const StatusBadge = () => {
+  const renderStatusBadge = () => {
     if (connStatus === 'connected') return (
       <div className="flex items-center gap-1.5 bg-[#067647]/20 border border-[#067647]/40 px-3 py-1.5 rounded-full font-['Inter_Tight']">
         <Wifi size={13} className="text-[#067647]" />
@@ -228,7 +228,7 @@ export default function VideoCallModal({ callData, onClose }) {
 
       {/* ── Top Bar ────────────────────────────────────────────────────── */}
       <div className="absolute top-0 w-full px-6 py-4 flex justify-between items-center z-20 bg-gradient-to-b from-black/80 to-transparent">
-        <StatusBadge />
+        {renderStatusBadge()}
         <div className="text-white/60 text-xs font-bold uppercase tracking-[0.16em]">FITFORGE LIVE</div>
       </div>
 

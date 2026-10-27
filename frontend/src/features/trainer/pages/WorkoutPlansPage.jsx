@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react'
-import { Plus, Dumbbell, MoreHorizontal, Loader } from 'lucide-react'
+import { Plus, Dumbbell, MoreHorizontal, Loader, Calendar, User, ChevronRight } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import Card from '../../../shared/components/Card'
 import Modal from '../../../shared/components/Modal'
 import { apiClient as api } from '../../../shared/utils/api'
+import { PageHeader, LabelBox, MetaCorner } from '../../../shared/components/EditorialPrimitives'
+import EmptyState from '../../../shared/components/EmptyState'
 
 export default function WorkoutPlansPage() {
   const navigate = useNavigate()
@@ -11,8 +13,6 @@ export default function WorkoutPlansPage() {
   const [clients, setClients] = useState([])
   const [loading, setLoading] = useState(true)
   const [modalOpen, setModalOpen] = useState(false)
-  const [activeAction, setActiveAction] = useState('')
-  
   const [form, setForm] = useState({ title: '', clientId: '', type: 'Workout', startDate: new Date().toISOString().split('T')[0] })
   const [submitting, setSubmitting] = useState(false)
 
@@ -25,7 +25,7 @@ export default function WorkoutPlansPage() {
     try {
       const res = await api.get('/trainers/clients')
       if (res.data.success) {
-        setClients(res.data.clients)
+        setClients(res.data.clients || [])
       }
     } catch (error) {
       console.error('Failed to fetch clients', error)
@@ -36,7 +36,7 @@ export default function WorkoutPlansPage() {
     try {
       const res = await api.get('/workouts/my-assigned-plans')
       if (res.data.success) {
-        setPlans(res.data.plans)
+        setPlans(res.data.plans || [])
       }
     } catch (error) {
       console.error('Failed to fetch plans', error)
@@ -45,8 +45,7 @@ export default function WorkoutPlansPage() {
     }
   }
 
-  const handleTrigger = (actionName) => {
-    setActiveAction(actionName)
+  const handleTrigger = () => {
     setForm({ title: '', clientId: clients[0]?._id || '', type: 'Workout', startDate: new Date().toISOString().split('T')[0] })
     setModalOpen(true)
   }
@@ -75,130 +74,132 @@ export default function WorkoutPlansPage() {
     }
   }
 
-  if (loading) {
-    return <div className="flex justify-center items-center h-96"><Loader className="animate-spin text-blue-500" size={32} /></div>
-  }
-
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-[28px] sm:text-[32px] font-bold text-white tracking-tight">Assigned Workouts</h1>
-          <p className="text-[14px] text-gray-400 mt-1">Manage plans you have assigned to clients.</p>
-        </div>
-        <button 
-          onClick={() => handleTrigger('Create New Workout Plan')}
-          className="flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-[#2563EB] to-blue-500 hover:to-blue-400 text-white text-[14px] font-semibold rounded-lg transition-all shadow-sm cursor-pointer self-start sm:self-auto min-h-[44px]"
-        >
-          <Plus size={18} /> New Plan
-        </button>
-      </div>
+    <div className="space-y-6 max-w-5xl mx-auto pb-20 pt-2">
+      <PageHeader
+        eyebrow="PROGRAMMING & REGIMENS"
+        title="Workout Plans"
+        callout="Custom training splits & progressive overload routines"
+        action={
+          <button 
+            onClick={handleTrigger}
+            className="btn-primary text-xs py-2.5 px-4 flex items-center gap-1.5"
+          >
+            <Plus size={15} /> New Workout Plan
+          </button>
+        }
+      />
 
-      {plans.length === 0 ? (
-        <div className="text-center py-20 text-gray-400">
-          <Dumbbell size={48} className="mx-auto mb-4 opacity-50" />
-          <p>You haven't assigned any workout plans yet.</p>
+      {loading ? (
+        <div className="flex justify-center items-center py-24 text-xs text-ink-500 font-semibold">
+          Loading assigned plans...
         </div>
+      ) : plans.length === 0 ? (
+        <EmptyState
+          icon={Dumbbell}
+          title="No workout plans created"
+          description="Build tailored hypertrophy or strength splits and assign them directly to your clients."
+          actionLabel="Create Plan"
+          onAction={handleTrigger}
+        />
       ) : (
-        <div className="grid sm:grid-cols-2 gap-6">
-          {plans.map(p => (
-            <Card key={p._id} className="hover:border-[#2563EB] group transition-colors">
-              <div className="flex items-start justify-between mb-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-[#0F172A] rounded-lg flex items-center justify-center border border-[#1E293B]">
-                    <Dumbbell size={18} className="text-[#2563EB]" />
-                  </div>
-                  <h2 className="text-[16px] font-semibold text-white group-hover:text-[#2563EB] transition-colors">{p.title}</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {plans.map((plan) => (
+            <div
+              key={plan._id}
+              onClick={() => navigate(`/trainer/plans/build/${plan._id}`)}
+              className="glass-l2 rounded-panel p-6 flex flex-col justify-between transition-all hover:bg-white/80 cursor-pointer group space-y-4"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="w-10 h-10 rounded-full bg-ink-950 text-white flex items-center justify-center shrink-0">
+                  <Dumbbell size={18} />
                 </div>
-                <button 
-                  onClick={() => handleTrigger(`Manage Options for "${p.title}"`)}
-                  className="text-gray-500 hover:text-white transition-colors cursor-pointer"
-                >
-                  <MoreHorizontal size={18} />
-                </button>
+                <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-black/5 text-ink-700">
+                  {plan.type || 'Workout'}
+                </span>
               </div>
-              <div className="flex gap-4 text-[12px] font-semibold text-gray-400 mb-6 uppercase tracking-wider">
-                <span>{p.clientId?.name || 'Unknown Client'}</span>
-                <span>{p.type}</span>
+
+              <div>
+                <h3 className="text-base font-bold text-ink-950 group-hover:text-black">
+                  {plan.title || 'Untitled Workout Plan'}
+                </h3>
+                <p className="text-xs text-ink-500 mt-0.5">
+                  Assigned to: {plan.clientId?.name || 'Assigned Client'}
+                </p>
               </div>
-              <div className="flex gap-3">
-                <button 
-                  onClick={() => handleTrigger(`Edit Workout Plan "${p.title}"`)}
-                  className="flex-1 py-2.5 border border-[#1E293B] bg-[#0F172A] text-[14px] font-semibold text-gray-300 hover:border-[#2563EB] hover:text-[#2563EB] rounded-lg transition-colors cursor-pointer"
-                >
-                  View Details
-                </button>
+
+              <div className="pt-3 border-t border-line flex items-center justify-between text-xs text-ink-500">
+                <span className="flex items-center gap-1">
+                  <Calendar size={12} />
+                  {plan.startDate ? new Date(plan.startDate).toLocaleDateString([], { month: 'short', day: 'numeric' }) : 'Recent'}
+                </span>
+                <span className="font-bold text-ink-950 group-hover:translate-x-0.5 transition-transform flex items-center gap-1">
+                  Edit Regimen <ChevronRight size={13} />
+                </span>
               </div>
-            </Card>
+            </div>
           ))}
         </div>
       )}
 
       {/* Create Plan Modal */}
-      <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title="Create New Workout Plan">
-        <form onSubmit={handleCreatePlan} className="space-y-4 pt-4">
+      <Modal
+        isOpen={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title="Create New Workout Plan"
+      >
+        <form onSubmit={handleCreatePlan} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-300 mb-1">Plan Title</label>
-            <input 
+            <label className="eyebrow block mb-1 text-ink-700">Plan Title</label>
+            <input
+              type="text"
               required
-              type="text" 
+              placeholder="e.g. 12-Week Hypertrophy Split"
               value={form.title}
-              onChange={e => setForm({...form, title: e.target.value})}
-              placeholder="e.g. 4-Week Shred Program"
-              className="w-full px-4 py-2 bg-[#0F172A] border border-[#1E293B] rounded-lg text-white focus:border-[#2563EB] focus:outline-none"
+              onChange={(e) => setForm({ ...form, title: e.target.value })}
+              className="w-full h-11 px-3 rounded-control text-xs font-semibold bg-white border border-black/15 text-ink-950 focus:outline-none focus:ring-2 focus:ring-ink-950/20"
             />
           </div>
+
           <div>
-            <label className="block text-sm font-medium text-gray-300 mb-1">Assign to Client</label>
-            <select 
-              required
+            <label className="eyebrow block mb-1 text-ink-700">Assign To Client</label>
+            <select
               value={form.clientId}
-              onChange={e => setForm({...form, clientId: e.target.value})}
-              className="w-full px-4 py-2 bg-[#0F172A] border border-[#1E293B] rounded-lg text-white focus:border-[#2563EB] focus:outline-none"
+              onChange={(e) => setForm({ ...form, clientId: e.target.value })}
+              className="w-full h-11 px-3 rounded-control text-xs font-semibold bg-white border border-black/15 text-ink-950 focus:outline-none focus:ring-2 focus:ring-ink-950/20"
             >
-              <option value="" disabled>Select a client...</option>
-              {clients.map(c => (
-                <option key={c._id} value={c._id}>{c.name}</option>
+              {clients.map((c) => (
+                <option key={c._id} value={c._id}>
+                  {c.name} ({c.email})
+                </option>
               ))}
             </select>
           </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-1">Plan Type</label>
-              <select 
-                value={form.type}
-                onChange={e => setForm({...form, type: e.target.value})}
-                className="w-full px-4 py-2 bg-[#0F172A] border border-[#1E293B] rounded-lg text-white focus:border-[#2563EB] focus:outline-none"
-              >
-                <option value="Workout">Workout Only</option>
-                <option value="Hybrid">Hybrid (Workout + Diet)</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-1">Start Date</label>
-              <input 
-                required
-                type="date" 
-                value={form.startDate}
-                onChange={e => setForm({...form, startDate: e.target.value})}
-                className="w-full px-4 py-2 bg-[#0F172A] border border-[#1E293B] rounded-lg text-white focus:border-[#2563EB] focus:outline-none"
-              />
-            </div>
+
+          <div>
+            <label className="eyebrow block mb-1 text-ink-700">Start Date</label>
+            <input
+              type="date"
+              value={form.startDate}
+              onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+              className="w-full h-11 px-3 rounded-control text-xs font-semibold bg-white border border-black/15 text-ink-950 focus:outline-none focus:ring-2 focus:ring-ink-950/20"
+            />
           </div>
-          <div className="pt-4 flex justify-end gap-3">
+
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-line">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="px-4 py-2 text-sm font-semibold text-gray-400 hover:text-white transition-colors"
+              className="btn-secondary text-xs py-2 px-3.5"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-6 py-2 bg-[#2563EB] hover:bg-blue-600 disabled:opacity-50 text-white rounded-lg text-sm font-bold transition-all shadow-sm"
+              className="btn-primary text-xs py-2 px-4"
             >
-              {submitting ? 'Creating...' : 'Create & Build'}
+              {submitting ? 'Creating...' : 'Continue to Builder'}
             </button>
           </div>
         </form>

@@ -78,7 +78,7 @@ export default function InteractiveLandingPage() {
   const trackOpacity = mapRange(p, 0.6, 0.85, 1, 0) // Disappears in phase 4
 
   return (
-    <div className="bg-[#07080C] min-h-screen text-white overflow-hidden selection:bg-[#FF4D00] selection:text-white" style={{ fontFamily: "'Syne', sans-serif" }}>
+    <div className="bg-[#07080C] min-h-screen text-white overflow-hidden selection:bg-[#FFFFFF] selection:text-white" style={{ fontFamily: "'Syne', sans-serif" }}>
       
       {/* Scroll Container (400vh as requested) */}
       <div ref={containerRef} className="h-[400vh] w-full relative">
@@ -142,11 +142,11 @@ export default function InteractiveLandingPage() {
 
               {/* Orange Energy Bleed (Overlay) */}
               <div 
-                className="absolute inset-0 bg-[#FF4D00] mix-blend-color z-30"
+                className="absolute inset-0 bg-[#FFFFFF] mix-blend-color z-30"
                 style={{ opacity: orangeBleed * 0.8 }}
               ></div>
               <div 
-                className="absolute inset-0 shadow-[0_0_100px_50px_#FF4D00] z-0 rounded-full"
+                className="absolute inset-0 shadow-[0_0_100px_50px_#FFFFFF] z-0 rounded-full"
                 style={{ opacity: orangeBleed * 0.5, mixBlendMode: 'screen' }}
               ></div>
             </div>
@@ -181,21 +181,21 @@ export default function InteractiveLandingPage() {
                   className="bg-[#111318] border border-gray-800 px-6 py-4 rounded-full flex items-center gap-3 shadow-2xl"
                   style={{ transform: `translateY(${mapRange(p, 0.2, 0.3, 100, 0)}px)` }}
                 >
-                  <Video className="text-[#FF4D00]" size={20} />
+                  <Video className="text-[#FFFFFF]" size={20} />
                   <span className="font-bold text-white tracking-wide">Live 1-on-1 Video Training</span>
                 </div>
                 <div 
                   className="bg-[#111318] border border-gray-800 px-6 py-4 rounded-full flex items-center gap-3 shadow-2xl"
                   style={{ transform: `translateY(${mapRange(p, 0.2, 0.3, 120, 0)}px)` }}
                 >
-                  <Camera className="text-[#00E5FF]" size={20} />
+                  <Camera className="text-[#E4E6E8]" size={20} />
                   <span className="font-bold text-white tracking-wide">AI Food Photo Analysis</span>
                 </div>
                 <div 
                   className="bg-[#111318] border border-gray-800 px-6 py-4 rounded-full flex items-center gap-3 shadow-2xl"
                   style={{ transform: `translateY(${mapRange(p, 0.2, 0.3, 140, 0)}px)` }}
                 >
-                  <Globe className="text-[#FF4D00]" size={20} />
+                  <Globe className="text-[#FFFFFF]" size={20} />
                   <span className="font-bold text-white tracking-wide">Language Matched Coaches</span>
                 </div>
               </div>
@@ -212,15 +212,15 @@ export default function InteractiveLandingPage() {
                 className="text-left"
                 style={{ transform: `translateX(${mapRange(p, 0.4, 0.45, -100, 0)}px)` }}
               >
-                <div className="text-[6vw] font-black leading-none text-white drop-shadow-[0_0_30px_#FF4D00]">500+</div>
-                <div className="text-xl md:text-2xl font-bold tracking-widest text-[#FF4D00] uppercase mt-2">Certified Trainers</div>
+                <div className="text-[6vw] font-black leading-none text-white drop-shadow-[0_0_30px_#FFFFFF]">500+</div>
+                <div className="text-xl md:text-2xl font-bold tracking-widest text-[#FFFFFF] uppercase mt-2">Certified Trainers</div>
               </div>
               <div 
                 className="text-right"
                 style={{ transform: `translateX(${mapRange(p, 0.4, 0.45, 100, 0)}px)` }}
               >
-                <div className="text-[6vw] font-black leading-none text-white drop-shadow-[0_0_30px_#00E5FF]">10,000+</div>
-                <div className="text-xl md:text-2xl font-bold tracking-widest text-[#00E5FF] uppercase mt-2">Active Clients</div>
+                <div className="text-[6vw] font-black leading-none text-white drop-shadow-[0_0_30px_#E4E6E8]">10,000+</div>
+                <div className="text-xl md:text-2xl font-bold tracking-widest text-[#E4E6E8] uppercase mt-2">Active Clients</div>
               </div>
             </div>
 
@@ -249,7 +249,7 @@ export default function InteractiveLandingPage() {
               <div className="absolute right-[15vw] top-1/2 -translate-y-1/2">
                 <button 
                   onClick={() => navigate('/auth/register')}
-                  className="pointer-events-auto px-10 py-5 bg-[#FF4D00] text-black text-xl font-black rounded-full hover:bg-white transition-all shadow-[0_0_40px_rgba(255,77,0,0.35)] hover:shadow-[0_0_60px_#ffffff] hover:scale-105"
+                  className="pointer-events-auto px-10 py-5 bg-[#FFFFFF] text-black text-xl font-black rounded-full hover:bg-white transition-all shadow-none hover:shadow-[0_0_60px_#ffffff] hover:scale-105"
                 >
                   START TRAINING FREE &rarr;
                 </button>

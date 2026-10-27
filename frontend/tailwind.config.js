@@ -39,6 +39,8 @@ export default {
         sans: ['"Inter Tight"', 'Inter', 'system-ui', 'sans-serif'],
         editorial: ['"Inter Tight"', 'sans-serif'],
         syne: ['Syne', 'sans-serif'],
+        unbounded: ['"Unbounded"', 'sans-serif'],
+        syncopate: ['"Syncopate"', 'sans-serif'],
       },
       borderRadius: {
         label: 'var(--radius-label)',

@@ -1,8 +1,11 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Search, Plus, MoreVertical, Edit, Trash2, Loader2, AlertCircle, X, Eye, EyeOff } from 'lucide-react'
 import Modal from '../../../shared/components/Modal'
-import Toast from '../../../shared/components/Toast'
 import API from '../../../shared/utils/api'
+import { PageHeader, LabelBox, StatusPill } from '../../../shared/components/EditorialPrimitives'
+import Button from '../../../shared/components/Button'
+import { Input, Select } from '../../../shared/components/Input'
+import Table from '../../../shared/components/Table'
 
 export default function ManagerManagementPage() {
   const [managers, setManagers] = useState([])
@@ -13,7 +16,6 @@ export default function ManagerManagementPage() {
   const [modalOpen, setModalOpen] = useState(false)
   const [editingManager, setEditingManager] = useState(null)
   
-  // Form State
   const [formName, setFormName] = useState('')
   const [formEmail, setFormEmail] = useState('')
   const [formPassword, setFormPassword] = useState('')
@@ -56,7 +58,7 @@ export default function ManagerManagementPage() {
     setEditingManager(manager)
     setFormName(manager.name)
     setFormEmail(manager.email)
-    setFormPassword('') // Not editing password here
+    setFormPassword('')
     setFormStatus(manager.status || 'active')
     setModalOpen(true)
   }
@@ -67,25 +69,23 @@ export default function ManagerManagementPage() {
     
     try {
       if (editingManager) {
-        // Update
         const res = await fetch(`${API}/managers/${editingManager._id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
           body: JSON.stringify({
+            name: formName,
             status: formStatus
           })
         })
         const data = await res.json()
         if (res.ok) {
-          setToastMsg('Manager updated successfully')
-          fetchManagers()
           setModalOpen(false)
+          fetchManagers()
         } else {
-          setToastMsg(data.message || 'Failed to update manager')
+          setToastMsg(data.message || 'Update failed')
         }
       } else {
-        // Create
         const res = await fetch(`${API}/managers`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -93,222 +93,211 @@ export default function ManagerManagementPage() {
           body: JSON.stringify({
             name: formName,
             email: formEmail,
-            password: formPassword
+            password: formPassword,
+            status: formStatus
           })
         })
         const data = await res.json()
         if (res.ok) {
-          setToastMsg('Manager created successfully')
-          fetchManagers()
           setModalOpen(false)
+          fetchManagers()
         } else {
-          setToastMsg(data.message || 'Failed to create manager')
+          setToastMsg(data.message || 'Creation failed')
         }
       }
-    } catch (error) {
-      setToastMsg('Network error occurred')
+    } catch (err) {
+      setToastMsg('Network error executing manager update')
     } finally {
       setSubmitting(false)
     }
   }
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this manager?')) return
-    
     try {
       const res = await fetch(`${API}/managers/${id}`, {
         method: 'DELETE',
         credentials: 'include'
       })
-      const data = await res.json()
       if (res.ok) {
-        setToastMsg('Manager deleted successfully')
         fetchManagers()
       } else {
-        setToastMsg(data.message || 'Failed to delete manager')
+        const data = await res.json()
+        setToastMsg(data.message || 'Delete failed')
       }
-    } catch (error) {
-      setToastMsg('Network error occurred')
+    } catch (err) {
+      setToastMsg('Network error deleting manager')
     }
   }
 
   const filteredManagers = managers.filter(m => {
-    return m.name?.toLowerCase().includes(searchTerm.toLowerCase()) || 
-           m.email?.toLowerCase().includes(searchTerm.toLowerCase())
+    const query = searchTerm.toLowerCase()
+    return (m.name?.toLowerCase().includes(query) || m.email?.toLowerCase().includes(query))
   })
 
+  const columns = [
+    {
+      header: 'Manager Identity',
+      render: (m) => (
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-black/5 border border-black/10 flex items-center justify-center font-bold text-sm text-[#0B0B0C] shrink-0">
+            {m.name?.charAt(0) || 'M'}
+          </div>
+          <div>
+            <p className="font-bold text-sm text-[#0B0B0C]">{m.name}</p>
+            <p className="text-xs text-[#55595F]">{m.email}</p>
+          </div>
+        </div>
+      )
+    },
+    {
+      header: 'Status',
+      render: (m) => {
+        const variant = m.status === 'active' ? 'success' : 'danger'
+        return <StatusPill label={(m.status || 'ACTIVE').toUpperCase()} variant={variant} />
+      }
+    },
+    {
+      header: 'Registered',
+      render: (m) => (
+        <span className="text-xs text-[#55595F]">
+          {m.createdAt ? new Date(m.createdAt).toLocaleDateString() : '—'}
+        </span>
+      )
+    },
+    {
+      header: 'Actions',
+      render: (m) => (
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => openEditModal(m)}
+            className="text-xs py-1.5 px-3"
+          >
+            Edit
+          </Button>
+          <Button
+            size="sm"
+            variant="danger"
+            onClick={() => handleDelete(m._id)}
+            className="text-xs py-1.5 px-3"
+          >
+            Delete
+          </Button>
+        </div>
+      )
+    }
+  ]
+
   return (
-    <div className="max-w-7xl mx-auto space-y-8">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-black tracking-tight">Manager Management</h1>
-          <p className="text-gray-500 mt-1 font-medium">Add, remove, and manage admin access roles.</p>
-        </div>
-        <button 
+    <div className="max-w-7xl mx-auto space-y-8 font-['Inter_Tight'] text-[#0B0B0C] pb-12">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
+        <PageHeader
+          eyebrow="OPERATIONAL STAFF"
+          title="Manager Roster"
+          subtitle="Provision and manage supervisory desk staff across platform divisions."
+        />
+        <Button
+          variant="primary"
           onClick={openAddModal}
-          className="flex items-center gap-2 px-6 py-3 bg-black text-white text-sm font-bold rounded-xl hover:bg-gray-800 transition-colors shadow-sm cursor-pointer"
+          className="flex items-center gap-2 shrink-0"
         >
-          <Plus size={16} /> Add Manager
-        </button>
+          <Plus size={16} /> New Manager
+        </Button>
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-4 bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
-        <div className="flex-1 relative">
-          <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input 
-            type="text" 
-            placeholder="Search managers..." 
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-11 pr-4 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-black focus:ring-1 focus:ring-black transition-colors" 
-          />
+      {toastMsg && (
+        <div className="p-4 rounded-2xl glass-l2 border border-black/10 text-xs font-bold text-[#B42318] flex items-center justify-between">
+          <span>{toastMsg}</span>
+          <button onClick={() => setToastMsg(null)} className="cursor-pointer">✕</button>
         </div>
+      )}
+
+      {/* Filter Row */}
+      <div className="w-full sm:max-w-md">
+        <Input
+          type="text"
+          placeholder="Search by manager name or email..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="h-11"
+        />
       </div>
 
-      <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden min-h-[400px]">
-        {loading ? (
-          <div className="flex flex-col items-center justify-center h-64 text-gray-400 gap-3">
-            <Loader2 size={24} className="animate-spin" />
-            <p className="text-sm font-medium">Loading managers...</p>
-          </div>
-        ) : filteredManagers.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-64 text-gray-500 gap-2">
-            <AlertCircle size={32} className="text-gray-300" />
-            <p className="font-bold">No managers found.</p>
-            <p className="text-sm">Try adjusting your filters or add a new manager.</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-gray-200 bg-gray-50">
-                  {['Name', 'Added On', 'Status', 'Actions'].map(h => (
-                    <th key={h} className="text-left px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {filteredManagers.map((m) => (
-                  <tr key={m._id} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center text-sm font-bold text-black border border-gray-200 shrink-0 uppercase">
-                          {m.name ? m.name.charAt(0) : 'M'}
-                        </div>
-                        <div>
-                          <p className="font-bold text-black capitalize">{m.name}</p>
-                          <p className="text-xs text-gray-500 font-medium">{m.email}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 text-gray-500 font-medium">
-                      {new Date(m.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className={`px-2.5 py-1 text-xs font-bold rounded-full ${m.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'} uppercase tracking-wider`}>
-                        {m.status || 'active'}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex gap-2">
-                        <button onClick={() => openEditModal(m)} className="p-2 text-gray-400 hover:text-black hover:bg-gray-100 rounded-lg transition-colors cursor-pointer" title="Edit Manager">
-                          <Edit size={16} />
-                        </button>
-                        <button onClick={() => handleDelete(m._id)} className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer" title="Delete Manager">
-                          <Trash2 size={16} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      {/* Table */}
+      <Table
+        columns={columns}
+        data={filteredManagers}
+        loading={loading}
+        emptyTitle="No managers appointed"
+        emptyMessage="Click 'New Manager' above to provision your first supervisory account."
+      />
 
-      <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={editingManager ? "Edit Manager" : "Add New Manager"}>
+      {/* Provision / Edit Modal */}
+      <Modal
+        isOpen={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editingManager ? 'Update Manager Credentials' : 'Provision New Desk Manager'}
+      >
         <form onSubmit={handleSubmit} className="space-y-4">
+          <Input
+            label="Full Name"
+            type="text"
+            required
+            value={formName}
+            onChange={(e) => setFormName(e.target.value)}
+            placeholder="e.g. Maya Krishnan"
+          />
+
           {!editingManager && (
             <>
-              <div>
-                <label className="block text-sm font-bold text-gray-700 mb-1">Name</label>
-                <input 
-                  type="text" 
-                  required 
-                  value={formName}
-                  onChange={(e) => setFormName(e.target.value)}
-                  className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:border-black focus:ring-1 focus:ring-black"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-gray-700 mb-1">Email</label>
-                <input 
-                  type="email" 
-                  required 
-                  value={formEmail}
-                  onChange={(e) => setFormEmail(e.target.value)}
-                  className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:border-black focus:ring-1 focus:ring-black"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-gray-700 mb-1">Password</label>
-                <div className="relative">
-                  <input 
-                    type={showPassword ? "text" : "password"} 
-                    required 
-                    value={formPassword}
-                    onChange={(e) => setFormPassword(e.target.value)}
-                    placeholder="Set initial password"
-                    className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:border-black focus:ring-1 focus:ring-black pr-10"
-                  />
-                  <button 
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-black transition-colors"
-                  >
-                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                  </button>
-                </div>
-              </div>
+              <Input
+                label="Email Address"
+                type="email"
+                required
+                value={formEmail}
+                onChange={(e) => setFormEmail(e.target.value)}
+                placeholder="manager@fitforge.app"
+              />
+
+              <Input
+                label="Temporary Password"
+                type={showPassword ? 'text' : 'password'}
+                required
+                value={formPassword}
+                onChange={(e) => setFormPassword(e.target.value)}
+                placeholder="••••••••••••"
+              />
             </>
           )}
 
-          {editingManager && (
-            <div>
-              <label className="block text-sm font-bold text-gray-700 mb-1">Status</label>
-              <select 
-                value={formStatus}
-                onChange={(e) => setFormStatus(e.target.value)}
-                className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:border-black focus:ring-1 focus:ring-black appearance-none bg-white cursor-pointer"
-              >
-                <option value="active">Active</option>
-                <option value="suspended">Suspended</option>
-              </select>
-            </div>
-          )}
+          <Select
+            label="Account Status"
+            value={formStatus}
+            onChange={(e) => setFormStatus(e.target.value)}
+          >
+            <option value="active">Active Privileges</option>
+            <option value="inactive">Inactive</option>
+          </Select>
 
-          <div className="pt-4 border-t border-gray-100 flex justify-end gap-3">
-            <button 
-              type="button" 
+          <div className="flex justify-end gap-3 pt-3">
+            <Button
+              type="button"
+              variant="secondary"
               onClick={() => setModalOpen(false)}
-              className="px-5 py-2.5 border border-gray-200 text-gray-600 font-bold rounded-lg hover:bg-gray-50 transition-colors cursor-pointer"
             >
               Cancel
-            </button>
-            <button 
-              type="submit" 
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
               disabled={submitting}
-              className="px-5 py-2.5 bg-black text-white font-bold rounded-lg hover:bg-gray-800 transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-2"
             >
-              {submitting && <Loader2 size={16} className="animate-spin" />}
-              {editingManager ? 'Save Changes' : 'Create Manager'}
-            </button>
+              {submitting ? 'Saving...' : editingManager ? 'Save Changes' : 'Create Manager'}
+            </Button>
           </div>
         </form>
       </Modal>
-
-      {toastMsg && <Toast message={toastMsg} onClose={() => setToastMsg(null)} />}
     </div>
   )
 }

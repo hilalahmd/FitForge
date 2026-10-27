@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react'
-import { Camera, Plus, X } from 'lucide-react'
+import { Camera, Plus, X, Upload, Check } from 'lucide-react'
 import API from '../../../shared/utils/api'
 import { useAuth } from '../../../shared/context/AuthContext'
+import { PageHeader, LabelBox, MetaCorner } from '../../../shared/components/EditorialPrimitives'
 
 export default function TrainerProfileEditPage() {
   const { user } = useAuth()
@@ -30,7 +31,7 @@ export default function TrainerProfileEditPage() {
           credentials: 'include'
         })
         if (!res.ok) {
-          if (res.status === 404) return // It's a new trainer without a profile yet
+          if (res.status === 404) return
           throw new Error('Failed to load profile')
         }
         const data = await res.json()
@@ -81,6 +82,7 @@ export default function TrainerProfileEditPage() {
       })
       if (!res.ok) throw new Error('Failed to save profile')
       setMessage('Profile saved successfully')
+      setTimeout(() => setMessage(''), 3000)
     } catch (err) {
       setMessage(err.message)
     } finally {
@@ -90,8 +92,8 @@ export default function TrainerProfileEditPage() {
 
   if (loading) {
     return (
-      <div className="max-w-3xl mx-auto py-20 text-center text-gray-400">
-        Loading profile...
+      <div className="max-w-3xl mx-auto py-24 text-center text-xs text-ink-500 font-semibold">
+        Loading coach profile...
       </div>
     )
   }
@@ -99,16 +101,26 @@ export default function TrainerProfileEditPage() {
   const displayImage = previewUrl || profilePhotoUrl || user?.avatar || null
 
   return (
-    <div className="space-y-6 max-w-3xl mx-auto">
-      <div>
-        <h1 className="text-[32px] font-bold text-white tracking-tight">Edit Profile</h1>
-        <p className="text-[14px] text-gray-400 mt-1">Manage your public trainer profile and specialties.</p>
-      </div>
+    <div className="space-y-6 max-w-3xl mx-auto pb-20 pt-2">
+      <PageHeader
+        eyebrow="PUBLIC ROSTER LISTING"
+        title="Trainer Profile"
+        callout="Configure bio, specialty tags, pricing tiers & profile photography"
+        action={<MetaCorner section="PUBLIC CARD" counter="PREVIEW" />}
+      />
 
-      <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-8 shadow-sm">
-        <div className="flex items-center gap-6 mb-8">
+      {message && (
+        <div className="flex items-center gap-2 p-3 rounded-tile bg-white/80 border border-black/10 text-xs font-semibold text-ink-950">
+          <Check size={14} />
+          <span>{message}</span>
+        </div>
+      )}
+
+      <div className="glass-l2 rounded-panel p-6 sm:p-8 space-y-6">
+        {/* Photo Upload */}
+        <div className="flex items-center gap-5 border-b border-line pb-6">
           <div className="relative">
-            <div className="w-24 h-24 bg-[#1E293B] text-gray-400 flex items-center justify-center text-[32px] font-bold rounded-full border border-white/10 uppercase overflow-hidden">
+            <div className="w-20 h-20 bg-ink-950 text-white flex items-center justify-center text-2xl font-bold font-display rounded-full border border-black/10 overflow-hidden shrink-0">
               {displayImage ? (
                 <img src={displayImage} alt="Profile" className="w-full h-full object-cover" />
               ) : (
@@ -117,9 +129,11 @@ export default function TrainerProfileEditPage() {
             </div>
             <button 
               onClick={() => fileInputRef.current?.click()}
-              className="absolute bottom-0 right-0 w-8 h-8 bg-[#2563EB] text-white rounded-full flex items-center justify-center hover:bg-blue-600 transition-colors shadow-lg border border-[#0F172A]"
+              className="absolute -bottom-1 -right-1 w-7 h-7 bg-ink-950 text-white rounded-full flex items-center justify-center hover:bg-black transition-colors shadow-md border border-white"
+              title="Upload New Photo"
+              aria-label="Upload New Photo"
             >
-              <Camera size={14} />
+              <Camera size={13} />
             </button>
             <input 
               type="file" 
@@ -130,77 +144,79 @@ export default function TrainerProfileEditPage() {
             />
           </div>
           <div>
-            <p className="text-[20px] font-bold text-white">{user?.name || 'Trainer Name'}</p>
-            <p className="text-[14px] text-gray-400 mt-1">{user?.email || 'trainer@example.com'}</p>
-            <p className="text-[12px] text-gray-500 mt-2">JPG or PNG, max 2MB (Click camera to update photo)</p>
+            <h3 className="text-base font-bold text-ink-950">{user?.name || 'Trainer Name'}</h3>
+            <p className="text-xs text-ink-500">{user?.email || 'trainer@example.com'}</p>
+            <p className="text-[11px] text-ink-300 mt-1">Click camera badge to update portrait (under 5MB)</p>
           </div>
         </div>
 
-        <div className="space-y-6">
+        <div className="space-y-5">
           <div>
-            <label className="block text-[14px] font-semibold text-gray-300 mb-2">Bio</label>
+            <label className="eyebrow block mb-1 text-ink-700">Biography & Coaching Philosophy</label>
             <textarea
               rows={4}
               value={bio}
               onChange={e => setBio(e.target.value)}
-              className="w-full px-4 py-3 border border-white/10 rounded-lg text-[14px] focus:outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB] bg-white/5 text-white placeholder-gray-500 transition-colors resize-none"
+              placeholder="Outline your athletic credentials, training style, and coaching methodology..."
+              className="w-full p-3 rounded-control text-xs font-medium bg-white border border-black/15 text-ink-950 focus:outline-none focus:ring-2 focus:ring-ink-950/20 resize-none"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <div>
-              <label className="block text-[14px] font-semibold text-gray-300 mb-2">Wellness Plan Price (₹/mo)</label>
+              <label className="eyebrow block mb-1 text-ink-700">Wellness Plan Price (₹/mo)</label>
               <input
                 type="number"
                 value={wellnessPrice}
                 onChange={e => setWellnessPrice(e.target.value)}
-                className="w-full px-4 py-3 border border-white/10 rounded-lg text-[14px] focus:outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB] bg-white/5 text-white transition-colors"
+                className="w-full h-11 px-3 rounded-control text-xs font-semibold bg-white border border-black/15 text-ink-950 focus:outline-none focus:ring-2 focus:ring-ink-950/20"
               />
             </div>
             <div>
-              <label className="block text-[14px] font-semibold text-gray-300 mb-2">Personal Training Price (₹/mo)</label>
+              <label className="eyebrow block mb-1 text-ink-700">Personal Training Price (₹/mo)</label>
               <input
                 type="number"
                 value={personalPrice}
                 onChange={e => setPersonalPrice(e.target.value)}
-                className="w-full px-4 py-3 border border-white/10 rounded-lg text-[14px] focus:outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB] bg-white/5 text-white transition-colors"
+                className="w-full h-11 px-3 rounded-control text-xs font-semibold bg-white border border-black/15 text-ink-950 focus:outline-none focus:ring-2 focus:ring-ink-950/20"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-[14px] font-semibold text-gray-300 mb-3">Specialties</label>
+            <label className="eyebrow block mb-2 text-ink-700">Specialties</label>
             <div className="flex flex-wrap gap-2 mb-3">
               {tags.map(t => (
-                <span key={t} className="flex items-center gap-2 px-3 py-1.5 bg-[#1E293B] border border-white/10 text-white rounded-lg text-[12px] font-semibold">
+                <span key={t} className="inline-flex items-center gap-1.5 px-3 py-1 bg-black/5 text-ink-950 rounded-full text-xs font-semibold">
                   {t}
-                  <button onClick={() => setTags(prev => prev.filter(x => x !== t))} className="text-gray-400 hover:text-white"><X size={12} /></button>
+                  <button onClick={() => setTags(prev => prev.filter(x => x !== t))} className="text-ink-400 hover:text-ink-950"><X size={12} /></button>
                 </span>
               ))}
             </div>
-            <div className="flex gap-3">
+            <div className="flex gap-2">
               <input
                 value={newTag}
                 onChange={e => setNewTag(e.target.value)}
-                placeholder="Add specialty..."
-                className="flex-1 px-4 py-3 border border-white/10 rounded-lg text-[14px] focus:outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB] bg-white/5 text-white placeholder-gray-500 transition-colors"
+                placeholder="Add specialty (e.g. Strength Training, Calisthenics)..."
+                className="flex-1 h-10 px-3 rounded-control text-xs font-medium bg-white border border-black/15 text-ink-950 focus:outline-none"
               />
               <button
+                type="button"
                 onClick={() => { if (newTag.trim()) { setTags(prev => [...prev, newTag.trim()]); setNewTag('') } }}
-                className="px-4 py-3 border border-white/10 text-gray-400 hover:bg-white/10 hover:text-white rounded-lg text-[14px] font-semibold transition-colors flex items-center justify-center"
+                className="btn-secondary text-xs px-4"
               >
-                <Plus size={18} />
+                <Plus size={14} className="mr-1 inline" /> Add
               </button>
             </div>
           </div>
 
           <div>
-            <label className="block text-[14px] font-semibold text-gray-300 mb-3">Languages Spoken</label>
+            <label className="eyebrow block mb-2 text-ink-700">Languages Spoken</label>
             <div className="flex flex-wrap gap-2 mb-3">
               {languages.map(l => (
-                <span key={l} className="flex items-center gap-2 px-3 py-1.5 bg-[#1E293B] border border-white/10 text-white rounded-lg text-[12px] font-semibold">
+                <span key={l} className="inline-flex items-center gap-1.5 px-3 py-1 bg-black/5 text-ink-950 rounded-full text-xs font-semibold">
                   {l}
-                  <button onClick={() => setLanguages(prev => prev.filter(x => x !== l))} className="text-gray-400 hover:text-white"><X size={12} /></button>
+                  <button onClick={() => setLanguages(prev => prev.filter(x => x !== l))} className="text-ink-400 hover:text-ink-950"><X size={12} /></button>
                 </span>
               ))}
             </div>
@@ -211,23 +227,22 @@ export default function TrainerProfileEditPage() {
                 }
                 e.target.value = ''
               }}
-              className="w-full px-4 py-3 border border-white/10 rounded-lg text-[14px] focus:outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB] bg-white/5 text-white appearance-none"
+              className="w-full h-11 px-3 rounded-control text-xs font-semibold bg-white border border-black/15 text-ink-950 focus:outline-none focus:ring-2 focus:ring-ink-950/20"
             >
-              <option value="">Add a language...</option>
+              <option value="">Select language to add...</option>
               {['English', 'Malayalam', 'Hindi', 'Tamil', 'Kannada', 'Telugu'].map(l => (
-                <option key={l} value={l} className="bg-[#1E293B]">{l}</option>
+                <option key={l} value={l}>{l}</option>
               ))}
             </select>
           </div>
 
-          <div className="pt-6 border-t border-white/10 flex justify-between items-center">
-            {message && <p className="text-sm text-gray-400">{message}</p>}
+          <div className="pt-4 border-t border-line flex justify-end">
             <button
               onClick={saveProfile}
               disabled={saving}
-              className="px-6 py-3 bg-[#2563EB] hover:bg-blue-600 text-white rounded-lg text-[14px] font-bold transition-all shadow-sm disabled:opacity-50 ml-auto"
+              className="btn-primary text-xs py-2 px-5"
             >
-              {saving ? 'Saving...' : 'Save Profile'}
+              {saving ? 'Saving...' : 'Save Profile Changes'}
             </button>
           </div>
         </div>

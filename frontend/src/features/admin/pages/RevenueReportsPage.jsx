@@ -1,6 +1,10 @@
 import { useState, useEffect } from 'react'
 import { Download, TrendingUp, Loader } from 'lucide-react'
 import API from '../../../shared/utils/api'
+import { PageHeader, LabelBox, StatTile } from '../../../shared/components/EditorialPrimitives'
+import Card from '../../../shared/components/Card'
+import Button from '../../../shared/components/Button'
+import Table from '../../../shared/components/Table'
 
 export default function RevenueReportsPage() {
   const [stats, setStats] = useState({
@@ -12,17 +16,13 @@ export default function RevenueReportsPage() {
   const [reports, setReports] = useState([])
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    fetchRevenueData()
-  }, [])
-
   const fetchRevenueData = async () => {
     try {
       const res = await fetch(`${API}/admin/revenue`, { credentials: 'include' })
       const data = await res.json()
       if (data.success) {
-        setStats(data.stats)
-        setReports(data.reports)
+        setStats(data.stats || {})
+        setReports(data.reports || [])
       }
     } catch (error) {
       console.error('Failed to fetch revenue data', error)
@@ -31,13 +31,9 @@ export default function RevenueReportsPage() {
     }
   }
 
-  const formatCurrency = (amount) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      maximumFractionDigits: 0
-    }).format(amount)
-  }
+  useEffect(() => {
+    fetchRevenueData()
+  }, [])
 
   const handleExportCSV = () => {
     const headers = ['Month', 'Active Subs', 'Wellness Rev.', 'PT Rev.', 'Total Revenue', 'Commission', 'Net Profit']
@@ -55,89 +51,63 @@ export default function RevenueReportsPage() {
     document.body.removeChild(link)
   }
 
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center h-64">
-        <Loader className="animate-spin text-gray-500" size={32} />
-      </div>
-    )
-  }
+  const columns = [
+    { header: 'Reporting Cycle', render: (r) => <span className="font-bold text-[#0B0B0C]">{r.month}</span> },
+    { header: 'Active Subs', render: (r) => <span className="text-[#55595F]">{r.sub}</span> },
+    { header: 'Wellness Gross', render: (r) => <span>₹{(r.wRev || 0).toLocaleString()}</span> },
+    { header: 'PT Gross', render: (r) => <span>₹{(r.ptRev || 0).toLocaleString()}</span> },
+    { header: 'Total Gross', render: (r) => <span className="font-bold text-[#0B0B0C]">₹{(r.total || 0).toLocaleString()}</span> },
+    { header: 'Platform Fee (5%)', render: (r) => <span className="text-[#067647] font-bold">₹{(r.comm || 0).toLocaleString()}</span> },
+    { header: 'Net Retained', render: (r) => <span className="font-black text-[#0B0B0C] font-['Syne']">₹{(r.net || 0).toLocaleString()}</span> }
+  ]
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8">
-      
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-black tracking-tight">Revenue Reports</h1>
-          <p className="text-gray-500 mt-1 font-medium">Financial performance and platform metrics.</p>
-        </div>
-        <div className="flex gap-3 w-full sm:w-auto">
-          <select className="flex-1 sm:flex-none px-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm font-bold focus:outline-none focus:border-black focus:ring-1 focus:ring-black appearance-none">
-            <option>Last 3 Months</option>
-            <option>Last 6 Months</option>
-            <option>This Year</option>
-          </select>
-          <button onClick={handleExportCSV} className="flex-1 sm:flex-none flex items-center justify-center px-5 py-2.5 bg-white border border-gray-200 text-black text-sm font-bold rounded-xl hover:bg-gray-50 transition-colors shadow-sm">
-            <Download size={16} className="mr-2"/> Export CSV
-          </button>
-        </div>
+    <div className="max-w-7xl mx-auto space-y-8 font-['Inter_Tight'] text-[#0B0B0C] pb-12">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
+        <PageHeader
+          eyebrow="FINANCIAL STATEMENT"
+          title="Revenue & Growth"
+          subtitle="Consolidated telemetry across recurring subscriptions and personal coaching commissions."
+        />
+        <Button
+          variant="secondary"
+          onClick={handleExportCSV}
+          className="flex items-center gap-2 shrink-0"
+        >
+          <Download size={16} /> Export Statement (CSV)
+        </Button>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm">
-          <p className="text-xs text-gray-500 font-bold uppercase tracking-wider mb-2">Gross Revenue</p>
-          <p className="text-2xl font-bold text-black">{formatCurrency(stats.grossRevenue)}</p>
-        </div>
-        <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm">
-          <p className="text-xs text-gray-500 font-bold uppercase tracking-wider mb-2">Platform Commission</p>
-          <p className="text-2xl font-bold text-black">{formatCurrency(stats.platformCommission)}</p>
-        </div>
-        <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm">
-          <p className="text-xs text-gray-500 font-bold uppercase tracking-wider mb-2">Trainer Payouts</p>
-          <p className="text-2xl font-bold text-black">{formatCurrency(stats.trainerPayouts)}</p>
-        </div>
-        <div className="bg-black text-white rounded-2xl p-6 shadow-md border border-gray-800">
-          <p className="text-xs text-gray-400 font-bold uppercase tracking-wider mb-2">Net Revenue</p>
-          <p className="text-2xl font-bold text-white">{formatCurrency(stats.netRevenue)}</p>
-        </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+        <StatTile
+          label="Gross Platform Inflow"
+          value={`₹${(stats.grossRevenue || 0).toLocaleString()}`}
+          meta="ALL STREAMS"
+        />
+        <StatTile
+          label="Platform Commissions"
+          value={`₹${(stats.platformCommission || 0).toLocaleString()}`}
+          meta="5% TAKE RATE"
+        />
+        <StatTile
+          label="Coach Disbursements"
+          value={`₹${(stats.trainerPayouts || 0).toLocaleString()}`}
+          meta="95% DISTRIBUTED"
+        />
+        <StatTile
+          label="Net Retained Yield"
+          value={`₹${(stats.netRevenue || 0).toLocaleString()}`}
+          meta="NET EARNINGS"
+        />
       </div>
 
-      <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden mt-8">
-        <div className="p-6 border-b border-gray-100">
-          <h2 className="text-xl font-bold text-black">Monthly Breakdown</h2>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-gray-100 bg-gray-50">
-                {['Month', 'Active Subs', 'Wellness Rev.', 'PT Rev.', 'Total Revenue', 'Commission (5%)', 'Net Profit'].map(h => (
-                  <th key={h} className="text-left px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {reports.map((row, i) => (
-                <tr key={i} className="hover:bg-gray-50 transition-colors">
-                  <td className="px-6 py-4 font-bold text-black">{row.month}</td>
-                  <td className="px-6 py-4 text-gray-600 font-medium">{row.sub}</td>
-                  <td className="px-6 py-4 text-gray-600 font-medium">{formatCurrency(row.wRev)}</td>
-                  <td className="px-6 py-4 text-gray-600 font-medium">{formatCurrency(row.ptRev)}</td>
-                  <td className="px-6 py-4 font-bold text-gray-800">{formatCurrency(row.total)}</td>
-                  <td className="px-6 py-4 text-gray-600 font-medium">{formatCurrency(row.comm)}</td>
-                  <td className="px-6 py-4 font-bold text-green-600">{formatCurrency(row.net)}</td>
-                </tr>
-              ))}
-              {reports.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="px-6 py-8 text-center text-gray-400 font-medium">
-                    No revenue data available yet.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <Table
+        columns={columns}
+        data={reports}
+        loading={loading}
+        emptyTitle="No fiscal reports yet"
+        emptyMessage="Fiscal statements will populate automatically at the close of the current calendar cycle."
+      />
     </div>
   )
 }

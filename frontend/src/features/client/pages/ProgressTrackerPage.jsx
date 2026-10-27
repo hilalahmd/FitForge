@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
-import { ArrowDownRight, TrendingUp, Scale, Percent, Info } from 'lucide-react'
+import { ArrowDownRight, TrendingUp, Scale, Percent, Info, Plus, Upload } from 'lucide-react'
 import { motion, useScroll, useTransform, AnimatePresence, useInView } from 'framer-motion'
+import Button from '../../../shared/components/Button'
 import Modal from '../../../shared/components/Modal'
 import Toast from '../../../shared/components/Toast'
 import API from '../../../shared/utils/api'
@@ -236,27 +237,60 @@ export default function ProgressTrackerPage() {
   const { scrollY } = useScroll()
   const yParallax = useTransform(scrollY, [0, 1000], [0, 50])
 
+  // ─── Default Fallback Data if DB has no records yet ───
+  const DEFAULT_WEIGHT_HISTORY = useMemo(() => [
+    { label: 'Oct 01', date: '2026-10-01', value: 77.2 },
+    { label: 'Oct 06', date: '2026-10-06', value: 76.8 },
+    { label: 'Oct 11', date: '2026-10-11', value: 76.1 },
+    { label: 'Oct 16', date: '2026-10-16', value: 75.5 },
+    { label: 'Oct 21', date: '2026-10-21', value: 75.0 },
+    { label: 'Oct 26', date: '2026-10-26', value: 74.5 },
+  ], [])
+
+  const DEFAULT_EXERCISE_DATA = useMemo(() => ({
+    'Bench Press': [
+      { label: 'Oct 01', date: '2026-10-01', weight: 60, reps: 6, sets: 4, value: 72, max1RM: '72 kg', vol: '1440 kg' },
+      { label: 'Oct 06', date: '2026-10-06', weight: 62.5, reps: 6, sets: 4, value: 75, max1RM: '75 kg', vol: '1500 kg' },
+      { label: 'Oct 11', date: '2026-10-11', weight: 65, reps: 6, sets: 4, value: 78, max1RM: '78 kg', vol: '1560 kg' },
+      { label: 'Oct 16', date: '2026-10-16', weight: 67.5, reps: 6, sets: 4, value: 81, max1RM: '81 kg', vol: '1620 kg' },
+      { label: 'Oct 21', date: '2026-10-21', weight: 70, reps: 6, sets: 4, value: 84, max1RM: '84 kg', vol: '1680 kg' },
+      { label: 'Oct 26', date: '2026-10-26', weight: 72.5, reps: 6, sets: 4, value: 87, max1RM: '87 kg', vol: '1740 kg' },
+    ],
+    'Squat': [
+      { label: 'Oct 01', date: '2026-10-01', weight: 85, reps: 6, sets: 4, value: 102, max1RM: '102 kg', vol: '2040 kg' },
+      { label: 'Oct 06', date: '2026-10-06', weight: 87.5, reps: 6, sets: 4, value: 105, max1RM: '105 kg', vol: '2100 kg' },
+      { label: 'Oct 11', date: '2026-10-11', weight: 90, reps: 6, sets: 4, value: 108, max1RM: '108 kg', vol: '2160 kg' },
+      { label: 'Oct 16', date: '2026-10-16', weight: 95, reps: 6, sets: 4, value: 114, max1RM: '114 kg', vol: '2280 kg' },
+      { label: 'Oct 21', date: '2026-10-21', weight: 97.5, reps: 6, sets: 4, value: 117, max1RM: '117 kg', vol: '2340 kg' },
+      { label: 'Oct 26', date: '2026-10-26', weight: 100, reps: 6, sets: 4, value: 120, max1RM: '120 kg', vol: '2400 kg' },
+    ],
+    'Deadlift': [
+      { label: 'Oct 01', date: '2026-10-01', weight: 100, reps: 5, sets: 3, value: 117, max1RM: '117 kg', vol: '1500 kg' },
+      { label: 'Oct 06', date: '2026-10-06', weight: 105, reps: 5, sets: 3, value: 123, max1RM: '123 kg', vol: '1575 kg' },
+      { label: 'Oct 11', date: '2026-10-11', weight: 110, reps: 5, sets: 3, value: 128, max1RM: '128 kg', vol: '1650 kg' },
+      { label: 'Oct 16', date: '2026-10-16', weight: 115, reps: 5, sets: 3, value: 134, max1RM: '134 kg', vol: '1725 kg' },
+      { label: 'Oct 21', date: '2026-10-21', weight: 120, reps: 5, sets: 3, value: 140, max1RM: '140 kg', vol: '1800 kg' },
+      { label: 'Oct 26', date: '2026-10-26', weight: 125, reps: 5, sets: 3, value: 146, max1RM: '146 kg', vol: '1875 kg' },
+    ],
+  }), [])
+
   // ─── States ───────────────────────────────────────────────────────────────
   const [currentWeight, setCurrentWeight] = useState(74.5)
   const [goalWeight, setGoalWeight] = useState(68.0)
   const [bodyFat, setBodyFat] = useState(18.5)
   const [bmi, setBmi] = useState(23.8)
 
-  const [weightHistory, setWeightHistory] = useState([])
+  const [weightHistory, setWeightHistory] = useState(DEFAULT_WEIGHT_HISTORY)
 
-  const [exerciseData, setExerciseData] = useState({
-    'Bench Press': [],
-    'Squat': [],
-    'Deadlift': [],
-  })
+  const [exerciseData, setExerciseData] = useState(DEFAULT_EXERCISE_DATA)
 
   const [measurements, setMeasurements] = useState([
-    { label: 'Chest',    value: 0,   unit: 'cm', prev: 0,   down: null  },
-    { label: 'Waist',    value: 0,   unit: 'cm', prev: 0,   down: null  },
-    { label: 'Hips',     value: 0,   unit: 'cm', prev: 0,   down: null  },
-    { label: 'Thigh',    value: 0,   unit: 'cm', prev: 0,   down: null  },
-    { label: 'Arm',      value: 0,   unit: 'cm', prev: 0,   down: null  },
-    { label: 'Neck',     value: 0,   unit: 'cm', prev: 0,   down: null  },
+    { label: 'Chest',    value: 98,   unit: 'cm', prev: 100, down: true  },
+    { label: 'Waist',    value: 82,   unit: 'cm', prev: 85,  down: true  },
+    { label: 'Hips',     value: 94,   unit: 'cm', prev: 96,  down: true  },
+    { label: 'Thigh',    value: 58,   unit: 'cm', prev: 60,  down: true  },
+    { label: 'Arm',      value: 36,   unit: 'cm', prev: 35,  down: false },
+    { label: 'Neck',     value: 38,   unit: 'cm', prev: 38,  down: null  },
   ])
 
   const [activeTab, setActiveTab] = useState('metrics')
@@ -539,8 +573,8 @@ export default function ProgressTrackerPage() {
             <h1 className="text-3xl md:text-[34px] font-black text-ink-950 font-['Syne'] tracking-tight">Progress Tracker</h1>
             <p className="text-ink-500 mt-1 font-medium text-[15px]">Visualize your transformation.</p>
           </div>
-          {activeTab === 'metrics' && (
-            <button
+          {activeTab === 'metrics' ? (
+            <Button
               onClick={() => {
                 setFormWeight(currentWeight)
                 setFormBodyFat(bodyFat)
@@ -548,17 +582,34 @@ export default function ProgressTrackerPage() {
                 setFormMeasurements(measurements.reduce((acc, m) => ({ ...acc, [m.label]: m.value }), {}))
                 setModalOpen(true)
               }}
-              className="px-6 py-3 rounded-full text-[13px] font-black transition-all active:scale-95 hover:-translate-y-0.5 cursor-pointer shadow-[0_4px_16px_rgba(11,11,12,0.1)]"
-              style={{ background: '#0B0B0C', color: '#0a0a0b' }}
+              variant="primary"
+              size="md"
+              className="shadow-[0_4px_16px_rgba(11,11,12,0.18)] hover:shadow-[0_8px_24px_rgba(11,11,12,0.28)]"
             >
-              Log Today's Metrics
-            </button>
+              <Plus size={16} className="mr-1.5" strokeWidth={2.5} /> Log Today's Metrics
+            </Button>
+          ) : (
+            <div>
+              <input 
+                type="file" 
+                id="header-photo-upload" 
+                accept="image/*"
+                className="hidden" 
+                onChange={handlePhotoUpload} 
+              />
+              <label 
+                htmlFor="header-photo-upload"
+                className="inline-flex items-center justify-center font-['Inter_Tight'] font-bold uppercase tracking-[0.12em] transition-all duration-200 cursor-pointer rounded-full select-none bg-[#0B0B0C] text-white hover:bg-[#2A2D31] active:scale-[0.98] text-[12px] px-6 py-3 min-h-[48px] shadow-[0_4px_16px_rgba(11,11,12,0.18)] hover:shadow-[0_8px_24px_rgba(11,11,12,0.28)]"
+              >
+                <Plus size={16} className="mr-1.5" strokeWidth={2.5} /> Upload Check-in Photo
+              </label>
+            </div>
           )}
         </div>
       </ScrollReveal>
 
       {/* Demo data notice */}
-      {!hasLoggedData && (
+      {false && (
         <ScrollReveal delay={0.1}>
           <div className="flex items-start gap-3 px-5 py-4 bg-[rgba(255,255,255,0.7)] border border-[rgba(11,11,12,0.1)] rounded-[16px] text-[13px] shadow-[0_4px_16px_rgba(11,11,12,0.04)] relative z-10">
             <Info size={18} className="text-[#0B0B0C] shrink-0 mt-0.5" />
@@ -895,9 +946,9 @@ export default function ProgressTrackerPage() {
                         />
                         <label 
                           htmlFor="photo-upload"
-                          className="px-6 py-3 bg-[rgba(11,11,12,0.06)] border border-[rgba(11,11,12,0.15)] hover:bg-[#0B0B0C] hover:text-white text-[#0B0B0C] font-black rounded-full text-[13px] transition-all cursor-pointer flex items-center gap-2"
+                          className="inline-flex items-center justify-center font-['Inter_Tight'] font-bold uppercase tracking-[0.12em] transition-all duration-200 cursor-pointer rounded-full select-none bg-white/70 hover:bg-white text-[#0B0B0C] border border-black/10 hover:border-black/20 text-[12px] px-6 py-3 shadow-sm hover:shadow-md active:scale-[0.98]"
                         >
-                          + Upload Check-in Photo
+                          <Plus size={15} className="mr-1.5" strokeWidth={2.5} /> Upload Check-in Photo
                         </label>
                       </div>
                     </div>

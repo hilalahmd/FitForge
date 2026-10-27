@@ -5,27 +5,7 @@ export default function BeforeAfterSlider({
   afterImage = '/images/athlete-fit.png'
 }) {
   const [position, setPosition] = useState(50) // 0 to 100
-  const [isHovering, setIsHovering] = useState(false)
   const containerRef = useRef(null)
-
-  // Continuous smooth auto-swapping animation when cursor is NOT over the image
-  useEffect(() => {
-    if (isHovering) return
-
-    let animationFrameId
-    let startTime = null
-
-    const animate = (timestamp) => {
-      if (!startTime) startTime = timestamp
-      const elapsed = timestamp - startTime
-      const pos = 50 + 35 * Math.sin(elapsed * 0.0006)
-      setPosition(pos)
-      animationFrameId = requestAnimationFrame(animate)
-    }
-
-    animationFrameId = requestAnimationFrame(animate)
-    return () => cancelAnimationFrame(animationFrameId)
-  }, [isHovering])
 
   const handleMove = useCallback((clientX) => {
     if (!containerRef.current) return
@@ -36,32 +16,22 @@ export default function BeforeAfterSlider({
   }, [])
 
   const onMouseMove = useCallback((e) => {
-    setIsHovering(true)
     handleMove(e.clientX)
   }, [handleMove])
 
   const onTouchMove = useCallback((e) => {
-    setIsHovering(true)
     handleMove(e.touches[0].clientX)
   }, [handleMove])
-
-  const onMouseLeave = useCallback(() => {
-    setIsHovering(false)
-  }, [])
 
   return (
     <div
       ref={containerRef}
       className="relative w-full h-[460px] md:h-[520px] bg-black rounded-[24px] overflow-hidden group shadow-[0_20px_48px_rgba(11,11,12,0.18)] select-none cursor-ew-resize border border-white/20"
       onMouseMove={onMouseMove}
-      onMouseEnter={() => setIsHovering(true)}
-      onMouseLeave={onMouseLeave}
       onTouchMove={onTouchMove}
       onTouchStart={(e) => {
-        setIsHovering(true)
         handleMove(e.touches[0].clientX)
       }}
-      onTouchEnd={() => setIsHovering(false)}
     >
       {/* 1. AFTER LAYER (Fit Body - Base Layer) */}
       <div className="absolute inset-0 flex items-center justify-center bg-black overflow-hidden z-0">

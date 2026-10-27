@@ -112,23 +112,26 @@ export default function Navbar() {
 
           {/* Center: Editorial Nav Links with '+' Separator */}
           <div className="hidden lg:flex items-center justify-center absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2">
-            {/* Single monochrome base layer — mix-blend-difference creates automatic contrast inversion over athlete */}
-            <nav className="flex items-center justify-center gap-6 mix-blend-difference">
+            <nav className={`flex items-center justify-center gap-6 px-6 py-2 rounded-full transition-all duration-200 ${
+              scrolled
+                ? 'bg-black/5 text-[#0B0B0C]'
+                : 'bg-white/85 backdrop-blur-md border border-white/70 shadow-[0_2px_12px_rgba(11,11,12,0.06)] text-[#0B0B0C]'
+            }`}>
               {navLinks.map(({ label, to }, index, arr) => (
                 <div key={to} className="flex items-center gap-6">
                   <NavLink
                     to={to}
                     end={to === '/dashboard' || to === '/'}
                     className={({ isActive }) =>
-                      `text-[10px] tracking-[0.2em] font-['Inter_Tight'] uppercase transition-all duration-200 font-bold ${
-                        isActive ? 'text-white' : 'text-white/70 hover:text-white'
+                      `text-[10px] tracking-[0.2em] font-['Inter_Tight'] uppercase transition-colors font-bold ${
+                        isActive ? 'text-[#0B0B0C]' : 'text-[#55595F] hover:text-[#0B0B0C]'
                       }`
                     }
                   >
                     {label}
                   </NavLink>
                   {index < arr.length - 1 && (
-                    <span className="text-[10px] select-none font-light text-white/30">+</span>
+                    <span className="text-[10px] select-none font-bold text-black/20">+</span>
                   )}
                 </div>
               ))}

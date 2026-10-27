@@ -199,37 +199,6 @@ export default function LandingPage() {
         />
       </div>
 
-      {/* ── 4. HEADLINE CONTRAST BOOST (z-30): mix-blend-difference creates automatic white where athlete overlaps ── */}
-      {currentSlide === 0 && (
-        <div 
-          className="hidden md:flex absolute inset-0 flex-col items-center justify-center w-full h-full pointer-events-none z-30 select-none mix-blend-difference text-white"
-          aria-hidden="true"
-        >
-          <div className="flex flex-col items-center justify-center w-full max-w-5xl mx-auto px-6 text-center">
-            <div className="mb-6 max-w-md mx-auto flex items-center justify-between w-full font-['Inter_Tight'] text-[10px] font-bold tracking-[0.25em] uppercase">
-              <span>FITFORGE EDITORIAL</span>
-              <span>01 / 06</span>
-            </div>
-
-            <h1 className="font-black font-['Syne'] uppercase select-none text-[clamp(2.4rem,5.5vw,5.5rem)] leading-[0.95] tracking-[-0.03em] mb-6">
-              CONNECT. TRAIN.
-              <br />
-              TRANSFORM.
-            </h1>
-
-            <div className="mt-2 flex flex-col items-center gap-1.5">
-              {/* Invisible spacer so layout matches base layer without recoloring the white chip */}
-              <span className="invisible inline-block px-4 py-1.5 my-0.5 font-['Inter_Tight'] text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.25em]">
-                India's #1 Live Coaching Platform
-              </span>
-              <p className="text-[10px] sm:text-xs font-['Inter_Tight'] uppercase tracking-[0.2em] mt-3 font-bold">
-                Scroll or swipe to explore the system
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* ── Other Slides Viewport (Slides 1 to 5) ── */}
       {currentSlide > 0 && (
         <div className="relative w-full h-full z-20">

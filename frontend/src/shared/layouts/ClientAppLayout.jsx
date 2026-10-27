@@ -1,24 +1,31 @@
-import { Outlet, Link } from 'react-router-dom'
+import { Outlet, Link, useLocation } from 'react-router-dom'
 import { Bot } from 'lucide-react'
 import Navbar from '../components/Navbar'
 
 export default function ClientAppLayout() {
-  return (
-    <div className="flex flex-col min-h-[100dvh] h-[100dvh] overflow-hidden text-[#0B0B0C] font-['Inter_Tight'] selection:bg-[#0B0B0C] selection:text-white relative">
-      {/* ── Global Background Athlete Photography (Pure Exact Image across ALL client pages) ── */}
-      <div 
-        className="fixed inset-0 z-0 pointer-events-none overflow-hidden select-none" 
-        aria-hidden="true"
-      >
-        <img 
-          src="/images/hero/hero-athlete-cutout.png" 
-          alt="" 
-          className="w-full h-full object-cover scale-105 origin-center pointer-events-none"
-          style={{ objectPosition: '60% center' }}
-        />
-      </div>
+  const location = useLocation()
+  const isDashboardHero = location.pathname === '/dashboard'
 
-      {/* ── Exact Landing Page Difference-Blend Navbar Everywhere ── */}
+  return (
+    <div className="flex flex-col min-h-[100dvh] h-[100dvh] overflow-hidden text-[#0B0B0C] font-['Inter_Tight'] selection:bg-[#0B0B0C] selection:text-white relative bg-canvas">
+      {/* ── Athlete Hero Image — Only on /dashboard hero per Hard Rule 5 ── */}
+      {isDashboardHero && (
+        <div 
+          className="fixed inset-0 z-0 pointer-events-none overflow-hidden select-none" 
+          aria-hidden="true"
+        >
+          <img 
+            src="/images/hero/hero-athlete-cutout.png" 
+            alt="" 
+            loading="eager"
+            decoding="async"
+            className="w-full h-full object-cover scale-105 origin-center pointer-events-none"
+            style={{ objectPosition: '60% center' }}
+          />
+        </div>
+      )}
+
+      {/* ── Top Editorial Navigation ── */}
       <Navbar />
 
       {/* ── Main Dashboard & Client Pages Container (Plan, Coach, Nutrition, Food AI, Progress) ── */}

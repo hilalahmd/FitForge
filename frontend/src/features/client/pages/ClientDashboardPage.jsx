@@ -243,26 +243,24 @@ export default function ClientDashboardPage() {
           {/* ── LEFT COLUMN: Greeting, Progress & Workout ── */}
           <div className="w-full lg:col-span-7 flex flex-col space-y-6 relative z-panels">
             
-            {/* Greeting: Difference blend dynamic contrast (Turns white over athlete body/hands, dark over light background) */}
-            <div className="relative z-panels mix-blend-difference select-none">
+            {/* Greeting: High Contrast Editorial Typography */}
+            <div className="relative z-panels select-none">
               <div className="flex items-center gap-2 mb-2">
-                <MetaCorner leftText="ATHLETE OVERVIEW" rightText={todayFormatted.toUpperCase()} className="!text-white/80" />
+                <MetaCorner leftText="ATHLETE OVERVIEW" rightText={todayFormatted.toUpperCase()} />
               </div>
               <h1 
-                className="font-black font-syne leading-[0.95] text-white tracking-[-0.03em]"
+                className="font-black font-syne leading-[0.95] text-[#0B0B0C] tracking-[-0.03em]"
                 style={{ fontSize: 'clamp(2.5rem, 5.5vw, 4.5rem)' }}
               >
                 {greeting},
                 <br />
-                <span className="text-white underline decoration-white/40 decoration-4 underline-offset-4">
+                <span className="text-[#0B0B0C] underline decoration-black/20 decoration-4 underline-offset-4">
                   {firstName}!
                 </span>
               </h1>
               <div className="mt-4 flex items-center gap-2">
-                <div className="[mix-blend-mode:normal]">
-                  <LabelBox text="TODAY'S MISSION" className="bg-white text-[#0B0B0C]" />
-                </div>
-                <span className="text-xs font-semibold uppercase tracking-wider text-white/80">
+                <LabelBox text="TODAY'S MISSION" />
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#55595F]">
                   Execute with intent
                 </span>
               </div>

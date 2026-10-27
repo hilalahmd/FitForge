@@ -28,7 +28,7 @@ export default function Card({
       className={`
         ${variants[variant] || variants.l2}
         ${paddings[padding] || paddings.md}
-        transition-all duration-200
+        transition-colors duration-150
         ${className}
       `}
       {...props}

@@ -1,262 +1,142 @@
+import mongoose from 'mongoose'
+import bcrypt from 'bcryptjs'
 import Manager from './manager.model.js'
 import User from '../users/user.model.js'
 import Report from '../reports/report.model.js'
 import Trainer from '../trainers/trainer.model.js'
-import Session from '../video/session.model.js'
 import AuditLog from '../admin/audit.model.js'
-import bcrypt from 'bcryptjs'
+import AvailabilitySlot from '../schedule/availabilitySlot.model.js'
+import SlotBooking from '../schedule/slotBooking.model.js'
+import { audit } from '../../shared/utils/audit.logger.js'
+import { disconnectUser } from '../../socket/index.js'
+import { conflict, notFound } from '../../shared/http/errors.js'
+
+const T = mongoose.trusted
+const publicManager = (m) => ({ _id: m._id, name: m.name, email: m.email, role: 'manager', status: m.status, createdAt: m.createdAt, updatedAt: m.updatedAt })
+
+// ── Manager accounts (admin) ─────────────────────────────────────────────
 
 export const getAllManagers = async (req, res) => {
-  try {
-    const managers = await Manager.find({}).select('-password').sort({ createdAt: -1 }).lean()
-    res.json(managers)
-  } catch (error) {
-    res.status(500).json({ message: error.message })
-  }
+  const managers = await Manager.find({}).sort({ createdAt: -1 }).lean()
+  res.json({ success: true, data: managers.map(publicManager) })
 }
 
 export const createManager = async (req, res) => {
-  try {
-    const { name, email, password } = req.body
-
-    // Validate required fields
-    if (!name || !email || !password) {
-      return res.status(400).json({ message: 'name, email, and password are required.' })
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return res.status(400).json({ message: 'Invalid email format.' })
-    }
-    
-    const existing = await Manager.findOne({ email })
-    if (existing) return res.status(400).json({ message: 'Email already exists' })
-
-    const hashedPassword = await bcrypt.hash(password, 10)
-
-    const newManager = new Manager({
-      name: name.trim(),
-      email: email.trim().toLowerCase(),
-      password: hashedPassword,
-      role: 'manager',
-      status: 'active'
-    })
-
-    await newManager.save()
-    const { password: _, ...managerData } = newManager.toObject()
-    res.json({ message: 'Manager created successfully', manager: managerData })
-  } catch (error) {
-    res.status(500).json({ message: error.message })
-  }
+  const { name, email, password } = req.body
+  if (await Manager.exists({ email }) || await User.exists({ email })) throw conflict('An account with this email already exists')
+  const manager = await Manager.create({ name, email, password: await bcrypt.hash(password, 12), status: 'active' })
+  await audit(req, 'CREATE_MANAGER', { model: 'Manager', id: manager._id, label: email }, `Created manager ${name} <${email}>`)
+  res.status(201).json({ success: true, message: 'Manager created', manager: publicManager(manager) })
 }
 
-export const updateManagerStatus = async (req, res) => {
-  try {
-    const { id } = req.params
-    const { status } = req.body
-
-    const manager = await Manager.findById(id)
-    if (!manager) {
-      return res.status(404).json({ message: 'Manager not found' })
+/** PUT /api/managers/:id — { name?, status? } */
+export const updateManager = async (req, res) => {
+  const manager = await Manager.findById(req.params.id)
+  if (!manager) throw notFound('Manager not found')
+  const changes = []
+  if (req.body.name && req.body.name !== manager.name) { changes.push(`name "${manager.name}" -> "${req.body.name}"`); manager.name = req.body.name }
+  let action = 'UPDATE_MANAGER'
+  if (req.body.status && req.body.status !== manager.status) {
+    changes.push(`status ${manager.status} -> ${req.body.status}`)
+    manager.status = req.body.status
+    if (req.body.status === 'suspended') {
+      manager.tokenVersion = (manager.tokenVersion || 0) + 1
+      action = 'SUSPEND_MANAGER'
+    } else {
+      action = 'ACTIVATE_MANAGER'
     }
-
-    if (status) manager.status = status
-
-    await manager.save()
-    res.json({ message: 'Manager updated successfully', manager })
-  } catch (error) {
-    res.status(500).json({ message: error.message })
   }
+  if (!changes.length) return res.json({ success: true, message: 'Nothing to change', manager: publicManager(manager) })
+  await manager.save()
+  if (manager.status === 'suspended') disconnectUser(req.io, manager._id)
+  await audit(req, action, { model: 'Manager', id: manager._id, label: manager.email }, `Changed ${changes.join(', ')}${req.body.reason ? `. Reason: ${req.body.reason}` : ''}`)
+  res.json({ success: true, message: 'Manager updated', manager: publicManager(manager) })
 }
 
 export const deleteManager = async (req, res) => {
-  try {
-    const { id } = req.params
-    const manager = await Manager.findByIdAndDelete(id)
-    if (!manager) {
-      return res.status(404).json({ message: 'Manager not found' })
-    }
-
-    res.json({ message: 'Manager deleted successfully' })
-  } catch (error) {
-    res.status(500).json({ message: error.message })
-  }
+  const manager = await Manager.findByIdAndDelete(req.params.id)
+  if (!manager) throw notFound('Manager not found')
+  disconnectUser(req.io, manager._id)
+  await audit(req, 'DELETE_MANAGER', { model: 'Manager', id: manager._id, label: manager.email }, `Deleted manager ${manager.name} <${manager.email}>${req.body.reason ? `. Reason: ${req.body.reason}` : ''}`)
+  res.json({ success: true, message: 'Manager deleted' })
 }
+
+// ── Manager workspace (admin + manager) ──────────────────────────────────
 
 export const getManagerDashboardStats = async (req, res) => {
-  try {
-    const tenDaysAgo = new Date()
-    tenDaysAgo.setDate(tenDaysAgo.getDate() - 10)
-
-    const [
-      pendingReportsCount,
-      recentReports,
-      inactiveUsers,
-      pendingTrainersCount,
-      approvedTrainersCount,
-      rejectedTrainersCount
-    ] = await Promise.all([
-      Report.countDocuments({ status: 'pending' }),
-      Report.find({ status: 'pending' })
-        .populate('reporter', 'name email')
-        .populate({
-          path: 'reportedTrainer',
-          populate: { path: 'userId', select: 'name email' }
-        })
-        .sort({ createdAt: -1 })
-        .limit(5)
-        .lean(),
-      User.find({ 
-        role: 'user',
-        lastActive: { $lt: tenDaysAgo }
-      })
-        .select('name email lastActive status')
-        .sort({ lastActive: 1 })
-        .limit(20)
-        .lean(),
-      Trainer.countDocuments({ status: 'pending' }),
-      Trainer.countDocuments({ status: 'approved' }),
-      Trainer.countDocuments({ status: 'rejected' })
-    ])
-
-    res.json({
-      pendingReportsCount,
-      recentReports,
-      inactiveUsers,
-      trainerStats: {
-        pending: pendingTrainersCount,
-        approved: approvedTrainersCount,
-        rejected: rejectedTrainersCount
-      }
-    })
-  } catch (error) {
-    res.status(500).json({ message: error.message })
-  }
+  const tenDaysAgo = new Date(Date.now() - 10 * 86400000)
+  const [pendingReportsCount, recentReports, inactiveUsers, pending, approved, rejected, suspended] = await Promise.all([
+    Report.countDocuments({ status: 'pending' }),
+    Report.find({ status: 'pending' })
+      .populate('reporter', 'name avatar')
+      .populate({ path: 'reportedTrainer', select: 'userId role', populate: { path: 'userId', select: 'name avatar' } })
+      .sort({ createdAt: -1 }).limit(5).lean(),
+    User.find({ role: 'user', lastActive: T({ $lt: tenDaysAgo }) }).select('name email lastActive status').sort({ lastActive: 1 }).limit(20).lean(),
+    Trainer.countDocuments({ status: 'pending' }),
+    Trainer.countDocuments({ status: 'approved' }),
+    Trainer.countDocuments({ status: 'rejected' }),
+    Trainer.countDocuments({ status: 'suspended' })
+  ])
+  res.json({ success: true, pendingReportsCount, recentReports, inactiveUsers, trainerStats: { pending, approved, rejected, suspended } })
 }
 
+/** POST /api/managers/notify — { userId, title, body } in-app notice to a client or coach. */
 export const sendNotification = async (req, res) => {
-  try {
-    const { userId, title, body } = req.body
-    if (!userId || !title || !body) {
-      return res.status(400).json({ message: 'userId, title, and body are required' })
-    }
-
-    const user = await User.findById(userId)
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' })
-    }
-
-    // UI-01 FIX: Create a real in-app notification instead of a console.log mock.
-    const Notification = (await import('../notifications/notification.model.js')).default
-    const notification = await Notification.create({
-      user: userId,
-      title,
-      message: body,
-      type: 'system',
-      link: '/dashboard'
-    })
-
-    // Deliver via Socket.IO in real-time if the user is online
-    if (req.io) {
-      req.io.to(userId.toString()).emit('receive_notification', notification)
-    }
-
-    res.json({ success: true, message: 'Notification delivered successfully', notification })
-  } catch (error) {
-    res.status(500).json({ message: error.message })
-  }
+  const { userId, title, body } = req.body
+  const user = await User.findOne({ _id: userId, role: T({ $in: ['user', 'trainer', 'wellness_coach'] }) }).select('email').lean()
+  if (!user) throw notFound('User not found')
+  const { default: Notification } = await import('../notifications/notification.model.js')
+  const notification = await Notification.create({ user: userId, title, message: body, type: 'system', link: '' })
+  req.io.to(String(userId)).emit('receive_notification', notification)
+  await audit(req, 'NOTIFY_TRAINER', { model: 'User', id: userId, label: user.email }, `Sent notice "${title}"`)
+  res.json({ success: true, message: 'Notification sent', notification })
 }
 
-/**
- * getMonitoredTrainers — Fetches all approved trainers for the Manager Monitoring dashboard.
- * Includes basic stats for the table view.
- */
+/** GET /api/managers/trainers — approved coaches with client counts. */
 export const getMonitoredTrainers = async (req, res) => {
-  try {
-    const trainers = await Trainer.find({ status: 'approved' })
-      .populate('userId', 'name email avatar')
-      .lean()
-      
-    // Fetch active clients count for each trainer
-    const trainerIds = trainers.map(t => t._id)
-    const clientCounts = await User.aggregate([
-      { $match: { assignedTrainer: { $in: trainerIds }, role: 'user' } },
-      { $group: { _id: '$assignedTrainer', count: { $sum: 1 } } }
-    ])
-    
-    const countMap = {}
-    clientCounts.forEach(c => { 
-      if (c._id) {
-        countMap[String(c._id)] = c.count 
-      }
-    })
-    
-    const mappedTrainers = trainers.map(trainer => ({
-      ...trainer,
-      activeClientsCount: countMap[String(trainer._id)] || 0
-    }))
-    
-    res.json(mappedTrainers)
-  } catch (error) {
-    res.status(500).json({ message: error.message })
-  }
+  const trainers = await Trainer.find({ status: T({ $in: ['approved', 'suspended'] }) })
+    .select('userId role status specialties rating reviewCount experience profilePhoto createdAt approvedAt')
+    .populate('userId', 'name email avatar lastActive')
+    .lean()
+  const counts = await User.aggregate([
+    { $match: { assignedTrainer: { $in: trainers.map(t => t._id) }, role: 'user' } },
+    { $group: { _id: '$assignedTrainer', count: { $sum: 1 } } }
+  ])
+  const map = new Map(counts.map(c => [String(c._id), c.count]))
+  res.json({ success: true, data: trainers.map(t => ({ ...t, activeClientsCount: map.get(String(t._id)) || 0 })) })
 }
 
-/**
- * getTrainerMonitorDetails — Fetches deep analytics for a specific trainer, 
- * including their Audit Logs and Session Attendance records.
- */
+/** GET /api/managers/trainers/:id/monitor — activity summary for one coach. */
 export const getTrainerMonitorDetails = async (req, res) => {
-  try {
-    const { id } = req.params
-    const trainer = await Trainer.findById(id).populate('userId', 'name email avatar').lean()
-    
-    if (!trainer) {
-      return res.status(404).json({ message: 'Trainer not found' })
-    }
+  const trainer = await Trainer.findById(req.params.id)
+    .select('userId role status specialties rating reviewCount experience profilePhoto createdAt approvedAt reason')
+    .populate('userId', 'name email avatar lastActive createdAt')
+    .lean()
+  if (!trainer) throw notFound('Coach not found')
+  const coachUserId = trainer.userId?._id
 
-    // 1. Fetch Audit Logs involving this trainer's user ID (safe check for userId)
-    const targetUserId = trainer.userId ? trainer.userId._id : null;
-    const auditLogs = targetUserId 
-      ? await AuditLog.find({ targetUser: targetUserId })
-          .populate('adminId', 'name')
-          .sort({ createdAt: -1 })
-          .lean()
-      : [];
-      
-    // 2. Fetch Session Attendance Stats
-    const sessionStatsAgg = await Session.aggregate([
-      { $match: { trainerId: trainer._id } },
-      { $group: {
-          _id: '$status',
-          count: { $sum: 1 }
-      }}
-    ])
-    
-    const attendanceStats = {
-      completed: 0,
-      scheduled: 0,
-      cancelled: 0,
-      'no-show': 0,
-      total: 0
+  const [auditLogs, clients, reportsCount, slotStats, bookingStats] = await Promise.all([
+    AuditLog.find({ $or: [{ targetId: trainer._id }, { targetId: coachUserId }, { targetUser: coachUserId }] })
+      .select('action actorName actorRole details createdAt').sort({ createdAt: -1 }).limit(50).lean(),
+    User.countDocuments({ role: 'user', assignedTrainer: trainer._id }),
+    Report.countDocuments({ reportedTrainer: trainer._id }),
+    AvailabilitySlot.aggregate([{ $match: { trainerId: coachUserId } }, { $group: { _id: '$status', n: { $sum: 1 } } }]),
+    SlotBooking.aggregate([{ $match: { trainerId: coachUserId } }, { $group: { _id: '$status', n: { $sum: 1 } } }])
+  ])
+  const toObj = (rows) => Object.fromEntries(rows.map(r => [r._id, r.n]))
+  const bookings = toObj(bookingStats)
+  const answered = (bookings.accepted || 0) + (bookings.rejected || 0)
+
+  res.json({
+    success: true,
+    trainer,
+    auditLogs,
+    stats: {
+      activeClients: clients,
+      reports: reportsCount,
+      slots: toObj(slotStats),
+      bookings,
+      acceptanceRate: answered ? Math.round(((bookings.accepted || 0) / answered) * 100) : null
     }
-    
-    sessionStatsAgg.forEach(stat => {
-      attendanceStats[stat._id] = stat.count
-      attendanceStats.total += stat.count
-    })
-    
-    // Calculate attendance rate (completed vs total past sessions)
-    const pastSessions = attendanceStats.completed + attendanceStats['no-show'] + attendanceStats.cancelled
-    const attendanceRate = pastSessions > 0 
-      ? Math.round((attendanceStats.completed / pastSessions) * 100) 
-      : 100
-      
-    res.json({
-      trainer,
-      auditLogs,
-      attendanceStats,
-      attendanceRate
-    })
-  } catch (error) {
-    res.status(500).json({ message: error.message })
-  }
+  })
 }

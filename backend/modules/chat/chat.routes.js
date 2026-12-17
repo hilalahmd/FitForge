@@ -1,28 +1,26 @@
 import express from 'express'
-import { sendMessage, getConversations, getMessages, logCall, markChatAsRead } from './chat.controller.js'
+import { sendMessage, getConversations, getMessages, markChatAsRead } from './chat.controller.js'
 import { protect } from '../../middleware/authenticate.js'
+import { validate, z, objectId, text } from '../../middleware/validate.js'
+import { chatLimiter } from '../../middleware/rateLimits.js'
 
 const router = express.Router()
-
-// Chat APIs ellam login cheytha aalkarkku mathram
 router.use(protect)
 
-// 1. Oru puthiya message ayakkan
-// POST http://localhost:5000/api/chat/send
-router.post('/send', sendMessage)
+router.post('/send', chatLimiter, validate({
+  body: z.object({ receiverId: objectId, text: text(2000, 1) })
+}), sendMessage)
 
-// 1.1 Oru call log cheyyan
-// POST http://localhost:5000/api/chat/call-log
-router.post('/call-log', logCall)
-
-// 2. Nammude chat list (Inbox) kaanan
-// GET http://localhost:5000/api/chat/conversations
 router.get('/conversations', getConversations)
 
-// 3. Oralaayi ulla chat history kaanan (otherUserId kodukkanam)
-// GET http://localhost:5000/api/chat/history/:otherUserId
-router.get('/history/:otherUserId', getMessages)
+router.get('/history/:otherUserId', validate({
+  params: z.object({ otherUserId: objectId }),
+  query: z.object({
+    page: z.coerce.number().int().min(1).max(1000).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(30)
+  })
+}), getMessages)
 
-router.put('/mark-read/:senderId', markChatAsRead)
+router.put('/mark-read/:senderId', validate({ params: z.object({ senderId: objectId }) }), markChatAsRead)
 
 export default router

@@ -24,13 +24,17 @@ const reportSchema = new mongoose.Schema({
   },
   details: {
     type: String,
-    required: true
+    required: true,
+    maxlength: 2000
   },
   status: {
     type: String,
-    enum: ['pending', 'resolved'],
+    enum: ['pending', 'resolved', 'dismissed'],
     default: 'pending'
-  }
+  },
+  resolutionNote: { type: String, default: '', maxlength: 1000 },
+  resolvedAt: { type: Date },
+  resolvedByName: { type: String, default: '' }
 }, { timestamps: true })
 
 // Compound indexes for rapid lookup by admin review queue, trainer moderation, and reporter history

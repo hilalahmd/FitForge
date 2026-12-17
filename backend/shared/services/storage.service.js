@@ -1,105 +1,86 @@
 import fs from 'fs'
 import path from 'path'
+import crypto from 'crypto'
 import { fileURLToPath } from 'url'
 import { v2 as cloudinary } from 'cloudinary'
-import dotenv from 'dotenv'
-
-dotenv.config()
-
-// Cloudinary config
-cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET
-});
-
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = path.dirname(__filename)
-
-const UPLOAD_DIR = path.resolve(__dirname, '../../uploads')
-
-// Ensure upload directory exists
-if (!fs.existsSync(UPLOAD_DIR)) {
-  fs.mkdirSync(UPLOAD_DIR, { recursive: true })
-}
+import { AppError } from '../http/errors.js'
 
 /**
- * Uploads a file buffer or Multer file to Cloudinary
- * @param {Object} file - The file object from Multer (with buffer)
- * @param {String} folder - The folder name (e.g. 'certifications')
- * @returns {Promise<Object>} - Contains secure URL and publicId
+ * File storage.
+ * - Cloudinary when CLOUDINARY_* is configured.
+ * - Otherwise, outside production only, files go to backend/uploads and are
+ *   served at /uploads/<name> (local development and tests).
+ * Callers pass buffers that middleware/upload.js has already type-checked from
+ * their bytes; the stored name is random, never the client's file name.
+ */
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+export const UPLOAD_DIR = path.resolve(__dirname, '../../uploads')
+
+const cloudinaryReady = () => Boolean(process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET)
+let configured = false
+const ensureCloudinary = () => {
+  if (!configured) {
+    cloudinary.config({
+      cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+      api_key: process.env.CLOUDINARY_API_KEY,
+      api_secret: process.env.CLOUDINARY_API_SECRET,
+      secure: true
+    })
+    configured = true
+  }
+}
+
+const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' }
+
+/**
+ * @param {{ buffer: Buffer, detectedMime?: string, mimetype?: string }|Buffer} file
+ * @param {string} folder e.g. 'profiles', 'certifications', 'meals'
+ * @returns {Promise<{ url: string, public_id: string }>}
  */
 export const uploadFile = async (file, folder = 'misc') => {
-  try {
-    const fileBuffer = Buffer.isBuffer(file) ? file : file?.buffer;
-    if (!fileBuffer) {
-      throw new Error('Invalid file buffer provided for upload')
-    }
+  const buffer = Buffer.isBuffer(file) ? file : file?.buffer
+  const mime = file?.detectedMime || file?.mimetype || 'application/octet-stream'
+  if (!buffer?.length) throw new AppError(400, 'The file is empty')
 
-    return new Promise((resolve, reject) => {
-      const uploadStream = cloudinary.uploader.upload_stream(
-        { folder: folder, resource_type: 'auto' },
-        (error, result) => {
-          if (error) return reject(error);
-          
-          resolve({
-            url: result.secure_url,
-            public_id: result.public_id,
-            format: result.format,
-            bytes: result.bytes
-          });
-        }
-      );
-      
-      uploadStream.end(fileBuffer);
-    });
-  } catch (error) {
-    console.error('Cloudinary Upload Error:', error)
-    throw new Error('Failed to upload file to Cloudinary')
+  if (cloudinaryReady()) {
+    ensureCloudinary()
+    try {
+      return await new Promise((resolve, reject) => {
+        cloudinary.uploader.upload_stream(
+          { folder: `fitforge/${folder}`, resource_type: mime === 'application/pdf' ? 'raw' : 'image', format: EXT[mime] },
+          (error, result) => (error ? reject(error) : resolve({ url: result.secure_url, public_id: result.public_id }))
+        ).end(buffer)
+      })
+    } catch (err) {
+      console.error('[storage] Cloudinary upload failed:', err?.message)
+      throw new AppError(502, 'Upload failed. Please try again.')
+    }
   }
+
+  if (process.env.NODE_ENV === 'production') throw new AppError(503, 'File uploads are not available right now')
+  fs.mkdirSync(UPLOAD_DIR, { recursive: true })
+  const name = `${folder}-${crypto.randomBytes(12).toString('hex')}.${EXT[mime] || 'bin'}`
+  await fs.promises.writeFile(path.join(UPLOAD_DIR, name), buffer)
+  const base = (process.env.PUBLIC_API_URL || `http://localhost:${process.env.PORT || 5001}`).replace(/\/$/, '')
+  return { url: `${base}/uploads/${name}`, public_id: name }
 }
 
-/**
- * Deletes a file from Cloudinary (or local storage fallback)
- * @param {String} publicId - The public ID in Cloudinary or filename
- */
 export const deleteFile = async (publicId) => {
+  if (!publicId) return false
   try {
-    if (!publicId) return false;
-
-    // Attempt deletion from Cloudinary first
-    try {
-      const result = await cloudinary.uploader.destroy(publicId)
-      if (result.result === 'ok') return true
-    } catch (cErr) {
-      // Fallback to local check if not a Cloudinary publicId
+    if (cloudinaryReady()) {
+      ensureCloudinary()
+      const r = await cloudinary.uploader.destroy(publicId)
+      return r.result === 'ok'
     }
-
-    // Path traversal guard for local files
-    const safeFilename = path.basename(publicId)
-    const targetPath = path.resolve(UPLOAD_DIR, safeFilename)
-
-    if (targetPath.startsWith(UPLOAD_DIR) && fs.existsSync(targetPath)) {
-      fs.unlinkSync(targetPath)
+    const target = path.resolve(UPLOAD_DIR, path.basename(publicId))
+    if (target.startsWith(UPLOAD_DIR) && fs.existsSync(target)) {
+      await fs.promises.unlink(target)
       return true
     }
-    return false
-  } catch (error) {
-    console.error('Storage Delete Error:', error)
-    return false
+  } catch (err) {
+    console.error('[storage] delete failed:', err?.message)
   }
-}
-
-/**
- * Securely streams a file back if authorized with strict Path Traversal prevention
- */
-export const getSecureFileStream = (filename) => {
-  if (!filename) throw new Error('Filename required');
-  const safeFilename = path.basename(filename)
-  const targetPath = path.resolve(UPLOAD_DIR, safeFilename)
-
-  if (!targetPath.startsWith(UPLOAD_DIR) || !fs.existsSync(targetPath)) {
-    throw new Error('File not found or access denied')
-  }
-  return fs.createReadStream(targetPath)
+  return false
 }

@@ -4,7 +4,8 @@ const planSchema = new mongoose.Schema({
   trainerId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User', // Ithu trainer-nte ID aayirikkum
-    required: true
+    // A client's own self-directed plan (type 'custom') has no coach.
+    required: function () { return this.type !== 'custom' }
   },
   clientId: {
     type: mongoose.Schema.Types.ObjectId,
@@ -20,7 +21,7 @@ const planSchema = new mongoose.Schema({
   },
   type: {
     type: String,
-    enum: ['workout', 'diet', 'hybrid'], // Plan type
+    enum: ['workout', 'diet', 'hybrid', 'custom'], // custom = client's own self-directed plan
     default: 'workout'
   },
   nutritionTargets: {

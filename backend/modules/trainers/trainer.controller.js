@@ -1,585 +1,309 @@
+import mongoose from 'mongoose'
 import Trainer from './trainer.model.js'
 import User from '../users/user.model.js'
-import mongoose from 'mongoose'
-import { uploadFile } from '../../shared/services/storage.service.js'
-import { Conversation, Message } from '../chat/chat.model.js'
-import Session from '../video/session.model.js'
 import Payment from '../payment/payment.model.js'
-import escapeRegex from '../../utils/escapeRegex.js'
+import Payout from '../payouts/payout.model.js'
+import AvailabilitySlot from '../schedule/availabilitySlot.model.js'
+import SlotBooking from '../schedule/slotBooking.model.js'
+import { Conversation, Message } from '../chat/chat.model.js'
+import { uploadFile } from '../../shared/services/storage.service.js'
+import { escapeRegex } from '../../utils/escapeRegex.js'
+import { PLAN_MINIMUM_INR } from '../payment/payment.controller.js'
+import { effectiveTier } from '../../shared/security/plans.js'
+import { badRequest, conflict, forbidden, notFound } from '../../shared/http/errors.js'
 
+const T = mongoose.trusted
 
+// ── Public coach directory ───────────────────────────────────────────────
 
+/** The only shape of a coach that leaves the server for visitors and clients. */
+export const publicTrainer = (t, user = t.userId) => ({
+  _id: t._id,
+  userId: user?._id || user,
+  name: user?.name || t.name || 'Coach',
+  avatar: t.profilePhoto || user?.avatar || '',
+  profilePhoto: t.profilePhoto || user?.avatar || '',
+  role: t.role,
+  bio: t.bio || '',
+  specialties: t.specialties || [],
+  languagesSpoken: t.languagesSpoken || [],
+  experience: t.experience || 0,
+  pricing: {
+    wellnessMonthly: Math.max(t.pricing?.wellnessMonthly || 0, PLAN_MINIMUM_INR.wellness),
+    personalTrainingMonthly: t.role === 'trainer' ? Math.max(t.pricing?.personalTrainingMonthly || 0, PLAN_MINIMUM_INR.personal_training) : null
+  },
+  plans: t.role === 'trainer' ? ['wellness', 'personal_training'] : ['wellness'],
+  rating: t.reviewCount ? Math.round((t.rating || 0) * 10) / 10 : null,
+  reviewCount: t.reviewCount || 0,
+  memberSince: t.approvedAt || t.createdAt
+})
+
+/** GET /api/trainers?type&tag&search&language&rating&priceSort&page&limit */
 export const getTrainers = async (req, res) => {
-  try {
-    const { type, tag, search, language, rating, priceSort } = req.query
+  const { type, tag, search, language, rating, priceSort, page, limit } = req.query
+  const match = { status: 'approved' }
+  if (type === 'wellness') match.role = 'wellness_coach'
+  if (type === 'trainer') match.role = 'trainer'
+  if (tag) match.specialties = tag
+  if (language) match.languagesSpoken = language
+  if (rating) match.rating = { $gte: rating }
 
-    const pipeline = []
-
-    // 1. Base Match: Only approved trainers
-    pipeline.push({ $match: { status: 'approved' } })
-
-    // 2. Role Filter
-    if (type === 'wellness') {
-      pipeline.push({ $match: { role: 'wellness_coach' } })
-    } else if (type === 'trainer') {
-      // In the DB, personal trainers are saved as 'trainer'
-      pipeline.push({ $match: { role: 'trainer' } })
-    }
-
-    // 3. Tag Filter — SEC-03: sanitize to prevent ReDoS
-    if (tag && tag !== 'All') {
-      const cleanTag = escapeRegex(tag.trim())
-      pipeline.push({
-        $match: {
-          $or: [
-            { specialties: tag },
-            { role: { $regex: cleanTag, $options: 'i' } }
-          ]
-        }
-      })
-    }
-
-    // 4. Language Filter
-    if (language && language !== 'Any language') {
-      pipeline.push({ $match: { languagesSpoken: language } })
-    }
-
-    // 5. Rating Filter
-    if (rating && rating !== 'Any rating') {
-      const minRating = parseFloat(rating)
-      if (!isNaN(minRating)) {
-        pipeline.push({ $match: { rating: { $gte: minRating } } })
-      }
-    }
-
-    // 6. Join User Collection for Search (Name, Avatar)
-    pipeline.push({
-      $lookup: {
-        from: 'users',
-        localField: 'userId',
-        foreignField: '_id',
-        as: 'userObj'
-      }
-    })
-    
-    // Unwind so userObj is a single object, not an array
-    pipeline.push({ $unwind: { path: '$userObj', preserveNullAndEmptyArrays: true } })
-
-    // 7. Search Filter — SEC-03: sanitize input before $regex to prevent ReDoS
-    if (search) {
-      const cleanSearch = escapeRegex(search.trim())
-      pipeline.push({
-        $match: {
-          $or: [
-            { 'userObj.name': { $regex: cleanSearch, $options: 'i' } },
-            { role: { $regex: cleanSearch, $options: 'i' } }
-          ]
-        }
-      })
-    }
-
-    // 8. Add Fields for Effective Price (used for sorting) and restore userId object structure
-    pipeline.push({
-      $addFields: {
-        userId: {
-          _id: '$userObj._id',
-          name: '$userObj.name',
-          email: '$userObj.email',
-          avatar: '$userObj.avatar'
-        },
-        effectivePrice: {
-          $cond: {
-            if: { $eq: ['$role', 'wellness_coach'] },
-            then: { $ifNull: ['$pricing.wellnessMonthly', 999] },
-            else: { $ifNull: ['$pricing.personalTrainingMonthly', 2499] }
-          }
-        }
-      }
-    })
-
-    // 9. Sorting
-    if (priceSort === 'Low to High') {
-      pipeline.push({ $sort: { effectivePrice: 1 } })
-    } else if (priceSort === 'High to Low') {
-      pipeline.push({ $sort: { effectivePrice: -1 } })
-    } else {
-      pipeline.push({ $sort: { rating: -1 } })
-    }
-
-    // 10. Clean up output (remove temporary fields)
-    pipeline.push({
-      $project: {
-        userObj: 0,
-        effectivePrice: 0
-      }
-    })
-
-    const trainers = await Trainer.aggregate(pipeline)
-
-    res.json(trainers)
-  } catch (error) {
-    res.status(500).json({ message: error.message })
+  const pipeline = [
+    { $match: match },
+    { $lookup: { from: 'users', localField: 'userId', foreignField: '_id', as: 'u', pipeline: [{ $project: { name: 1, avatar: 1, status: 1 } }] } },
+    { $unwind: '$u' },
+    { $match: { 'u.status': 'active' } }
+  ]
+  if (search) {
+    const rx = escapeRegex(search)
+    pipeline.push({ $match: { $or: [{ 'u.name': { $regex: rx, $options: 'i' } }, { specialties: { $regex: rx, $options: 'i' } }] } })
   }
+  pipeline.push({
+    $addFields: {
+      effectivePrice: {
+        $cond: [{ $eq: ['$role', 'wellness_coach'] },
+          { $max: [{ $ifNull: ['$pricing.wellnessMonthly', 0] }, PLAN_MINIMUM_INR.wellness] },
+          { $max: [{ $ifNull: ['$pricing.personalTrainingMonthly', 0] }, PLAN_MINIMUM_INR.personal_training] }]
+      }
+    }
+  })
+  pipeline.push({ $sort: priceSort === 'asc' ? { effectivePrice: 1, _id: 1 } : priceSort === 'desc' ? { effectivePrice: -1, _id: 1 } : { reviewCount: -1, rating: -1, _id: 1 } })
+  pipeline.push({ $facet: { total: [{ $count: 'n' }], rows: [{ $skip: (page - 1) * limit }, { $limit: limit }] } })
+
+  const [result] = await Trainer.aggregate(pipeline)
+  const total = result?.total?.[0]?.n || 0
+  res.json({ success: true, data: (result?.rows || []).map(t => publicTrainer(t, t.u)), total, page, pages: Math.ceil(total / limit) })
 }
 
-
-
-
+/** GET /api/trainers/:id — approved coaches only, with public reviews. */
 export const getTrainerById = async (req, res) => {
-  try {
-    // req.params.id = the trainer ID from the URL
-    // Example: GET /api/trainers/6a423519f1e4a8217acfd778
-    // req.params.id = "6a423519f1e4a8217acfd778"
-    const trainer = await Trainer.findById(req.params.id)
-      // populate = instead of just showing userId as an ID number,
-      // go to Users collection and fetch name, email, avatar for that user
-      // Like a JOIN in SQL
-      .populate('userId', 'name email avatar')
-
-    // If no trainer found with that ID → send 404 error
-    if (!trainer) {
-      return res.status(404).json({ message: 'Trainer not found' })
+  const t = await Trainer.findOne({ _id: req.params.id, status: 'approved' })
+    .populate('userId', 'name avatar status')
+    .populate('reviews.client', 'name avatar')
+    .lean()
+  if (!t || t.userId?.status !== 'active') throw notFound('Coach not found')
+  const clients = await User.countDocuments({ role: 'user', assignedTrainer: t._id })
+  res.json({
+    success: true,
+    data: {
+      ...publicTrainer(t),
+      activeClients: clients,
+      reviews: (t.reviews || []).slice(-50).reverse().map(r => ({ rating: r.rating, comment: r.comment, date: r.date, clientName: r.client?.name?.split(' ')[0] || 'Client', clientAvatar: r.client?.avatar || '' }))
     }
-
-    // Everything OK → send trainer data to frontend
-    res.json(trainer)
-
-  } catch (error) {
-    // If anything goes wrong (invalid ID format, DB error etc)
-    // Send 500 server error with the error message
-    res.status(500).json({ message: error.message })
-  }
+  })
 }
 
+// ── Application ──────────────────────────────────────────────────────────
 
+const uploadApplicationFiles = async (files) => {
+  const out = {}
+  if (files?.profilePhoto?.[0]) out.profilePhoto = (await uploadFile(files.profilePhoto[0], 'profiles')).url
+  if (files?.certifications?.length) {
+    out.certifications = []
+    for (const f of files.certifications) out.certifications.push((await uploadFile(f, 'certifications')).url)
+  }
+  return out
+}
+
+const pricingFor = (role, body, current = {}) => ({
+  wellnessMonthly: body.wellnessPrice ?? current.wellnessMonthly ?? PLAN_MINIMUM_INR.wellness,
+  personalTrainingMonthly: role === 'trainer' ? (body.personalPrice ?? current.personalTrainingMonthly ?? PLAN_MINIMUM_INR.personal_training) : 0
+})
+
+/** POST /api/trainers/complete-registration (multipart) */
 export const completeTrainerRegistration = async (req, res) => {
-  const session = await mongoose.startSession()
-  session.startTransaction()
+  if (await Trainer.exists({ userId: req.user._id })) throw conflict('You have already applied')
+  if (!req.files?.certifications?.length) throw badRequest('Upload at least one certificate', { errors: { certifications: 'Upload at least one certificate' } })
+
+  const files = await uploadApplicationFiles(req.files)
+  const b = req.body
   try {
-    const { bio, specialties, languagesSpoken, wellnessPrice, personalPrice, experience } = req.body
-
-    const existing = await Trainer.findOne({ userId: req.user._id }).session(session)
-    if (existing) {
-      await session.abortTransaction()
-      session.endSession()
-      return res.status(400).json({ message: 'Trainer profile already exists' })
-    }
-
-    // Handle file uploads
-    let profilePhotoUrl = ''
-    let certificationsUrls = []
-
-    if (req.files) {
-      if (req.files['profilePhoto'] && req.files['profilePhoto'][0]) {
-        const result = await uploadFile(req.files['profilePhoto'][0], 'profiles')
-        profilePhotoUrl = result.url
-      }
-      if (req.files['certifications']) {
-        for (const file of req.files['certifications']) {
-          const result = await uploadFile(file, 'certifications')
-          certificationsUrls.push(result.url)
-        }
-      }
-    }
-
-    // Parse arrays from FormData (FormData sends them as comma-separated strings or multiple fields)
-    const parsedSpecialties = typeof specialties === 'string' ? specialties.split(',').map(s=>s.trim()) : specialties
-    const parsedLanguages = typeof languagesSpoken === 'string' ? languagesSpoken.split(',').map(s=>s.trim()) : languagesSpoken
-
-    const trainer = await Trainer.create([{
+    const trainer = await Trainer.create({
       userId: req.user._id,
       name: req.user.name,
       email: req.user.email,
       role: req.user.role,
-      bio,
-      specialties: parsedSpecialties,
-      languagesSpoken: parsedLanguages,
-      experience: experience || 0,
-      pricing: {
-        wellnessMonthly: wellnessPrice || 0,
-        personalTrainingMonthly: personalPrice || 0
-      },
-      profilePhoto: profilePhotoUrl,
-      certifications: certificationsUrls,
-      status: 'pending' 
-    }], { session })
-
-    await session.commitTransaction()
-    session.endSession()
-
-    res.status(201).json({ 
-      message: 'Trainer profile created. Pending admin approval.',
-      trainer: trainer[0]
+      bio: b.bio,
+      specialties: b.specialties,
+      languagesSpoken: b.languagesSpoken,
+      experience: b.experience,
+      pricing: pricingFor(req.user.role, b),
+      profilePhoto: files.profilePhoto || '',
+      certifications: files.certifications,
+      status: 'pending'
     })
-
-  } catch (error) {
-    await session.abortTransaction()
-    session.endSession()
-    res.status(500).json({ message: error.message })
+    res.status(201).json({ success: true, message: 'Application submitted. We will review it shortly.', trainer: { _id: trainer._id, status: trainer.status } })
+  } catch (err) {
+    if (err?.code === 11000) throw conflict('You have already applied')
+    throw err
   }
 }
 
+/** PUT /api/trainers/resubmit (multipart) — only after a rejection. */
 export const resubmitTrainerRegistration = async (req, res) => {
-  const session = await mongoose.startSession()
-  session.startTransaction()
-  try {
-    const { bio, specialties, languagesSpoken, wellnessPrice, personalPrice, experience } = req.body
+  const trainer = await Trainer.findOne({ userId: req.user._id })
+  if (!trainer) throw notFound('Application not found')
+  if (trainer.status !== 'rejected') throw conflict('Only applications that need changes can be resubmitted')
 
-    const trainer = await Trainer.findOne({ userId: req.user._id }).session(session)
-    if (!trainer) {
-      await session.abortTransaction()
-      session.endSession()
-      return res.status(404).json({ message: 'Trainer profile not found' })
-    }
-
-    if (trainer.status !== 'rejected') {
-      await session.abortTransaction()
-      session.endSession()
-      return res.status(400).json({ message: 'Only rejected applications can be resubmitted.' })
-    }
-
-    // Handle file uploads (if new files are provided, we append or replace? Let's just replace or add depending on logic, but for simplicity, if files are provided we replace)
-    if (req.files) {
-      if (req.files['profilePhoto'] && req.files['profilePhoto'][0]) {
-        const result = await uploadFile(req.files['profilePhoto'][0], 'profiles')
-        trainer.profilePhoto = result.url
-      }
-      if (req.files['certifications'] && req.files['certifications'].length > 0) {
-        let newCerts = []
-        for (const file of req.files['certifications']) {
-          const result = await uploadFile(file, 'certifications')
-          newCerts.push(result.url)
-        }
-        trainer.certifications = newCerts // overwrite old ones
-      }
-    }
-
-    if (bio) trainer.bio = bio
-    if (experience) trainer.experience = experience
-    if (specialties) trainer.specialties = typeof specialties === 'string' ? specialties.split(',').map(s=>s.trim()) : specialties
-    if (languagesSpoken) trainer.languagesSpoken = typeof languagesSpoken === 'string' ? languagesSpoken.split(',').map(s=>s.trim()) : languagesSpoken
-    if (wellnessPrice) trainer.pricing.wellnessMonthly = wellnessPrice
-    if (personalPrice) trainer.pricing.personalTrainingMonthly = personalPrice
-
-    trainer.status = 'pending'
-    trainer.rejectionReason = '' // clear rejection reason
-    
-    await trainer.save({ session })
-
-    await session.commitTransaction()
-    session.endSession()
-
-    res.json({ message: 'Application resubmitted successfully. Pending admin review.', trainer })
-  } catch (error) {
-    await session.abortTransaction()
-    session.endSession()
-    res.status(500).json({ message: error.message })
-  }
+  const files = await uploadApplicationFiles(req.files)
+  const b = req.body
+  if (files.profilePhoto) trainer.profilePhoto = files.profilePhoto
+  if (files.certifications) trainer.certifications = files.certifications
+  for (const k of ['bio', 'specialties', 'languagesSpoken', 'experience']) if (b[k] !== undefined) trainer[k] = b[k]
+  trainer.pricing = pricingFor(trainer.role, b, trainer.pricing)
+  trainer.status = 'pending'
+  trainer.rejectionReason = ''
+  await trainer.save()
+  res.json({ success: true, message: 'Application resubmitted. We will review it shortly.', trainer: { _id: trainer._id, status: trainer.status } })
 }
 
-
+/** PUT /api/trainers/profile (multipart) — an existing coach edits their public profile. */
 export const updateTrainerProfile = async (req, res) => {
-  try {
-    const { bio, specialties, languagesSpoken, wellnessPrice, personalPrice } = req.body
+  const trainer = await Trainer.findOne({ userId: req.user._id })
+  if (!trainer) throw notFound('Finish your coach application first')
+  const b = req.body
+  for (const k of ['bio', 'specialties', 'languagesSpoken', 'experience']) if (b[k] !== undefined) trainer[k] = b[k]
+  if (b.wellnessPrice !== undefined || b.personalPrice !== undefined) trainer.pricing = pricingFor(trainer.role, b, trainer.pricing)
+  if (req.file) trainer.profilePhoto = (await uploadFile(req.file, 'profiles')).url
+  await trainer.save()
+  res.json({ success: true, message: 'Profile updated', trainer: await ownProfile(trainer.toObject()) })
+}
 
-    const updateData = { bio }
-
-    // Parse array fields if they come as strings from FormData
-    if (specialties) {
-      updateData.specialties = typeof specialties === 'string' ? specialties.split(',').map(s=>s.trim()) : specialties
-    }
-    
-    if (languagesSpoken) {
-      updateData.languagesSpoken = typeof languagesSpoken === 'string' ? languagesSpoken.split(',').map(s=>s.trim()) : languagesSpoken
-    }
-
-    if (wellnessPrice !== undefined || personalPrice !== undefined) {
-      updateData.pricing = {
-        wellnessMonthly: wellnessPrice !== undefined ? Number(wellnessPrice) : 0,
-        personalTrainingMonthly: personalPrice !== undefined ? Number(personalPrice) : 0
-      }
-    }
-
-    if (req.file) {
-      const result = await uploadFile(req.file, 'profiles')
-      updateData.profilePhoto = result.url
-    }
-
-    const trainer = await Trainer.findOneAndUpdate(
-      { userId: req.user._id },
-      updateData,
-      { new: true, upsert: true }
-    )
-
-    if (!trainer) {
-      return res.status(404).json({ message: 'Trainer profile not found' })
-    }
-
-    res.json({ message: 'Profile updated', trainer })
-
-  } catch (error) {
-    res.status(500).json({ message: error.message })
+/** The coach's own view: includes application state and their own certificates, never earnings internals of others. */
+const ownProfile = async (t) => {
+  const user = await User.findById(t.userId).select('name email avatar').lean()
+  return {
+    ...publicTrainer(t, user),
+    email: user?.email,
+    status: t.status,
+    rejectionReason: t.status === 'rejected' ? t.rejectionReason : '',
+    suspensionReason: t.status === 'suspended' ? t.reason : '',
+    certifications: t.certifications || [],
+    rawPricing: t.pricing,
+    subscriptionExpiresAt: t.subscriptionExpiresAt || null,
+    createdAt: t.createdAt
   }
 }
 
-
-
-
+/** GET /api/trainers/me/profile — works in any application state. */
 export const getMyTrainerProfile = async (req, res) => {
-  try {
-    // req.user._id = the logged-in trainer's user ID (comes from protect middleware)
-    // We search by userId, NOT by trainer's own _id, because the trainer
-    // doesn't know their own Trainer document ID — only their user ID from login
-    const trainer = await Trainer.findOne({ userId: req.user._id })
-      .populate('userId', 'name email avatar')
-
-    // If this user has role 'trainer' but never called registerTrainer,
-    // there will be no Trainer document yet
-    if (!trainer) {
-      return res.status(404).json({ message: 'Trainer profile not found' })
-    }
-
-    res.json(trainer)
-
-  } catch (error) {
-    res.status(500).json({ message: error.message })
-  }
+  const t = await Trainer.findOne({ userId: req.user._id }).lean()
+  if (!t) return res.status(404).json({ success: false, code: 'TRAINER_PROFILE_MISSING', message: 'You have not applied yet' })
+  res.json({ success: true, data: await ownProfile(t) })
 }
 
+// ── Approved coach workspace ─────────────────────────────────────────────
 
-/**
- * getMyClients — returns all clients assigned to the logged-in trainer.
- * Uses .lean() since we only display data — no .save() needed on results.
- */
+/** GET /api/trainers/clients */
 export const getMyClients = async (req, res) => {
-  try {
-    const trainer = await Trainer.findOne({ userId: req.user._id }).lean()
-    if (!trainer) {
-      return res.status(404).json({ success: false, message: 'Trainer profile not found' })
-    }
-
-    const clients = await User.find({ assignedTrainer: trainer._id })
-      .select('name email bodyMetrics avatar createdAt')
-      .lean()
-
-    res.status(200).json({ success: true, clients })
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message })
-  }
+  const clients = await User.find({ role: 'user', assignedTrainer: req.trainer._id })
+    .select('name avatar bodyMetrics subscriptionTier subscriptionExpiresAt lastActive createdAt')
+    .sort({ createdAt: -1 })
+    .lean()
+  res.json({ success: true, clients: clients.map(c => ({ ...c, activeTier: effectiveTier(c) })) })
 }
 
+const monthStart = () => { const d = new Date(); d.setUTCDate(1); d.setUTCHours(0, 0, 0, 0); return d }
 
-
-/**
- * getTrainerDashboardStats — returns summary stats for the trainer's home screen.
- *
- * BEFORE: fetched all conversations, extracted IDs in JS, then queried messages.
- * Two separate DB round-trips could be avoided but the approach is acceptable here
- * because the conversation IDs are needed to scope the message queries correctly.
- * 
- * FIXED: Added .lean() to all read-only queries for performance.
- * Removed console.error (debug artifact). 
- */
+/** GET /api/trainers/dashboard-stats — all figures from real data. */
 export const getTrainerDashboardStats = async (req, res) => {
-  try {
-    const userId = req.user._id
+  const userId = req.user._id
+  const conversationIds = (await Conversation.find({ participants: userId }).select('_id').lean()).map(c => c._id)
+  const now = new Date()
 
-    // Find trainer profile (lean — read only)
-    const trainerProfile = await Trainer.findOne({ userId }).lean()
-    if (!trainerProfile) {
-      return res.status(404).json({ success: false, message: 'Trainer profile not found' })
-    }
-
-    // Count active clients assigned to this trainer
-    const activeClientsCount = await User.countDocuments({
-      assignedTrainer: trainerProfile._id,
-      role: 'user'
-    })
-
-    // Fetch conversation IDs for this trainer
-    const conversations = await Conversation.find({ participants: userId }).select('_id').lean()
-    const conversationIds = conversations.map(c => c._id)
-
-    // Count and fetch unread messages in one step each (no extra loop needed)
-    const [unreadMessagesCount, recentMessagesData] = await Promise.all([
-      Message.countDocuments({
-        conversationId: { $in: conversationIds },
-        senderId: { $ne: userId },
-        isRead: false
-      }),
-      Message.find({
-        conversationId: { $in: conversationIds },
-        senderId: { $ne: userId }
-      })
-        .sort({ createdAt: -1 })
-        .limit(3)
-        .populate('senderId', 'name avatar')
-        .lean()
+  const [activeClients, unreadMessages, recentMessages, upcoming, [month]] = await Promise.all([
+    User.countDocuments({ role: 'user', assignedTrainer: req.trainer._id }),
+    Message.countDocuments({ conversationId: T({ $in: conversationIds }), senderId: T({ $ne: userId }), isRead: false }),
+    Message.find({ conversationId: T({ $in: conversationIds }), senderId: T({ $ne: userId }) }).sort({ createdAt: -1 }).limit(3).populate('senderId', 'name avatar').lean(),
+    req.user.role === 'trainer'
+      ? SlotBooking.find({ trainerId: userId, status: 'accepted' }).populate({ path: 'slotId', match: { endTime: T({ $gt: now }), status: T({ $ne: 'cancelled' }) }, select: 'startTime endTime timezone' }).populate('clientId', 'name').lean()
+      : Promise.resolve([]),
+    Payment.aggregate([
+      { $match: { trainer: req.trainer._id, status: 'successful', planTier: { $ne: 'platform_subscription' }, createdAt: { $gte: monthStart() } } },
+      { $group: { _id: null, net: { $sum: { $ifNull: ['$trainerEarning', { $multiply: ['$amount', 0.95] }] } } } }
     ])
+  ])
+  const sessions = upcoming.filter(b => b.slotId).sort((a, b) => a.slotId.startTime - b.slotId.startTime)
 
-    // Fetch upcoming sessions for this trainer (only future sessions)
-    const upcomingSessionsData = await Session.find({
-      trainerId: trainerProfile._id,
-      status: 'scheduled',
-      startTime: { $gte: new Date() }
-    })
-      .populate('clientId', 'name')
-      .sort({ startTime: 1 })
-      .limit(3)
-      .lean()
-
-    const upcomingSessionsList = upcomingSessionsData.map(session => {
-      const start = new Date(session.startTime);
-      const end = new Date(session.endTime);
-      const durationMin = Math.round((end - start) / 60000);
-
-      return {
-        client: session.clientId?.name || 'Client',
-        time: start.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        duration: `${durationMin} min`,
-        type: session.sessionType
-      }
-    })
-
-    res.status(200).json({
-      success: true,
-      stats: {
-        activeClients: activeClientsCount,
-        unreadMessages: unreadMessagesCount,
-        upcomingSessions: upcomingSessionsData.length,
-        upcomingSessionsList,
-        earnings: 0,
-        recentMessages: recentMessagesData
-      }
-    })
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message })
-  }
+  res.json({
+    success: true,
+    stats: {
+      activeClients,
+      unreadMessages,
+      upcomingSessions: sessions.length,
+      upcomingSessionsList: sessions.slice(0, 3).map(b => ({ slotId: b.slotId._id, client: b.clientId?.name || 'Client', startTime: b.slotId.startTime, endTime: b.slotId.endTime, timezone: b.slotId.timezone })),
+      earnings: Math.round((month?.net || 0) * 100) / 100,
+      balance: req.trainer.earnings?.balance || 0,
+      recentMessages
+    }
+  })
 }
+
+/** GET /api/trainers/unread-messages */
+export const getUnreadMessages = async (req, res) => {
+  const conversationIds = (await Conversation.find({ participants: req.user._id }).select('_id').lean()).map(c => c._id)
+  const unreadMessages = await Message.find({ conversationId: T({ $in: conversationIds }), senderId: T({ $ne: req.user._id }), isRead: false })
+    .sort({ createdAt: -1 }).limit(100).populate('senderId', 'name avatar').lean()
+  res.json({ success: true, unreadMessages })
+}
+
+/** GET /api/trainers/earnings */
+export const getTrainerEarnings = async (req, res) => {
+  const t = req.trainer
+  const [history, [month], [pending]] = await Promise.all([
+    Payment.aggregate([
+      { $match: { trainer: t._id, status: 'successful', planTier: { $ne: 'platform_subscription' } } },
+      { $group: { _id: { y: { $year: '$createdAt' }, m: { $month: '$createdAt' } }, sales: { $sum: 1 }, gross: { $sum: '$amount' }, net: { $sum: { $ifNull: ['$trainerEarning', { $multiply: ['$amount', 0.95] }] } } } },
+      { $sort: { '_id.y': -1, '_id.m': -1 } },
+      { $limit: 12 }
+    ]),
+    Payment.aggregate([
+      { $match: { trainer: t._id, status: 'successful', planTier: { $ne: 'platform_subscription' }, createdAt: { $gte: monthStart() } } },
+      { $group: { _id: null, net: { $sum: { $ifNull: ['$trainerEarning', { $multiply: ['$amount', 0.95] }] } } } }
+    ]),
+    Payout.aggregate([{ $match: { trainer: t._id, status: 'pending' } }, { $group: { _id: null, sum: { $sum: '$amount' } } }])
+  ])
+  const expiresAt = t.subscriptionExpiresAt
+  res.json({
+    success: true,
+    earningsData: {
+      thisMonth: Math.round((month?.net || 0) * 100) / 100,
+      totalEarned: t.earnings?.totalEarned || 0,
+      available: t.earnings?.balance || 0,
+      withdrawn: t.earnings?.withdrawn || 0,
+      pendingPayout: pending?.sum || 0,
+      commissionRate: 0.05,
+      history: history.map(h => ({
+        month: new Date(Date.UTC(h._id.y, h._id.m - 1, 1)).toLocaleString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' }),
+        sales: h.sales, gross: h.gross, net: Math.round(h.net * 100) / 100
+      }))
+    },
+    subscription: { isActive: !expiresAt || new Date(expiresAt) > new Date(), expiresAt: expiresAt || null, status: t.status }
+  })
+}
+
+// ── Reviews ──────────────────────────────────────────────────────────────
 
 /**
- * getUnreadMessages — fetches all unread messages for the trainer's notification modal.
- * Added .lean() for performance — we only read data, never call .save().
+ * POST /api/trainers/:id/review — { rating 1-5, comment }
+ * Only a client who is (or was, through a paid plan) coached by this coach, once.
  */
-export const getUnreadMessages = async (req, res) => {
-  try {
-    const userId = req.user._id
-
-    const conversations = await Conversation.find({ participants: userId }).select('_id').lean()
-    const conversationIds = conversations.map(c => c._id)
-
-    const unreadMessages = await Message.find({
-      conversationId: { $in: conversationIds },
-      senderId: { $ne: userId },
-      isRead: false
-    })
-      .sort({ createdAt: -1 })
-      .populate('senderId', 'name avatar')
-      .lean()
-
-    res.status(200).json({ success: true, unreadMessages })
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message })
-  }
-}
-
-
-
-
-export const getTrainerEarnings = async (req, res) => {
-  try {
-    const userId = req.user._id
-    const trainerProfile = await Trainer.findOne({ userId })
-    
-    if (!trainerProfile) {
-      return res.status(404).json({ success: false, message: 'Trainer profile not found' })
-    }
-
-    const balance = trainerProfile.earnings?.balance || 0;
-    const totalEarned = trainerProfile.earnings?.totalEarned || 0;
-    
-    // Check Subscription Status
-    const isApproved = trainerProfile.status === 'approved';
-    const expiresAt = trainerProfile.subscriptionExpiresAt;
-    // If expiresAt is not set for an approved trainer, allow active access (don't lock them out)
-    const isSubscriptionActive = isApproved && (!expiresAt || new Date(expiresAt) > new Date());
-
-    // Fetch Payments to build history
-    const payments = await Payment.find({ trainer: trainerProfile._id, status: 'successful' }).lean();
-
-    const monthlyDataMap = {};
-
-    payments.forEach(p => {
-      const date = new Date(p.createdAt);
-      const monthYear = date.toLocaleString('default', { month: 'short', year: 'numeric' });
-      
-      if (!monthlyDataMap[monthYear]) {
-        monthlyDataMap[monthYear] = { month: monthYear, sessions: 0, gross: 0, net: 0 };
-      }
-
-      monthlyDataMap[monthYear].sessions += 1;
-      monthlyDataMap[monthYear].gross += p.amount;
-      monthlyDataMap[monthYear].net += p.amount * 0.95; // Trainer keeps 95%
-    });
-
-    const history = Object.values(monthlyDataMap).reverse();
-
-    const earningsData = {
-      thisMonth: balance, 
-      totalEarned: totalEarned,
-      pendingPayout: balance, 
-      history: history 
-    }
-
-    res.status(200).json({ 
-      success: true, 
-      earningsData,
-      subscription: {
-        isActive: isSubscriptionActive,
-        expiresAt: expiresAt,
-        status: trainerProfile.status
-      }
-    })
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message })
-  }
-}
-
 export const addReview = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { rating, comment } = req.body;
+  const trainer = await Trainer.findOne({ _id: req.params.id, status: 'approved' }).select('_id').lean()
+  if (!trainer) throw notFound('Coach not found')
 
-    const trainer = await Trainer.findById(id);
-    if (!trainer) {
-      return res.status(404).json({ message: 'Trainer not found' });
-    }
+  const coached = String(req.user.assignedTrainer) === String(trainer._id)
+    || await Payment.exists({ user: req.user._id, trainer: trainer._id, status: 'successful' })
+  if (!coached) throw forbidden('You can review a coach after training with them')
 
-    // Check if the user has already reviewed the trainer
-    const alreadyReviewed = trainer.reviews.find(
-      (r) => r.client.toString() === req.user._id.toString()
-    );
-
-    if (alreadyReviewed) {
-      return res.status(400).json({ message: 'You have already reviewed this coach' });
-    }
-
-    const review = {
-      client: req.user._id,
-      rating: Number(rating),
-      comment: comment || '',
-      date: new Date()
-    };
-
-    trainer.reviews.push(review);
-    trainer.reviewCount = trainer.reviews.length;
-    trainer.rating =
-      trainer.reviews.reduce((acc, item) => item.rating + acc, 0) /
-      trainer.reviews.length;
-
-    await trainer.save();
-    res.status(201).json({ message: 'Review added successfully', trainer });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
+  const { rating, comment } = req.body
+  // Atomic "add if this client has no review yet", then recompute the average in the same document.
+  const updated = await Trainer.findOneAndUpdate(
+    { _id: trainer._id, 'reviews.client': T({ $ne: req.user._id }) },
+    [{ $set: { reviews: { $concatArrays: [{ $ifNull: ['$reviews', []] }, [{ _id: new mongoose.Types.ObjectId(), client: req.user._id, rating, comment, date: '$$NOW' }]] } } },
+      { $set: { reviewCount: { $size: '$reviews' }, rating: { $round: [{ $avg: '$reviews.rating' }, 2] } } }],
+    { returnDocument: 'after', updatePipeline: true }
+  )
+  if (!updated) throw conflict('You have already reviewed this coach')
+  res.status(201).json({ success: true, message: 'Thanks for your review', rating: updated.rating, reviewCount: updated.reviewCount })
 }

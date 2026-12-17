@@ -1,153 +1,149 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { z } from 'zod'
+import { getGenAI } from '../../config/gemini.js'
+import { decodeImageDataUri } from '../../middleware/upload.js'
+import { consumeQuota, refundQuota } from '../../shared/security/quota.js'
+import { AppError, notFound } from '../../shared/http/errors.js'
+import TransformationRun from './transformationRun.model.js'
 
-// 1. Analyze Endpoint (Using Gemini API)
-export const analyzeTransformation = async (req, res) => {
+export const TIMELINES = {
+  threeMonths: { label: '3 Months', phrase: 'about three months of consistent training: subtle, realistic progress' },
+  sixMonths: { label: '6 Months', phrase: 'about six months of consistent training: noticeable, realistic progress' },
+  oneYear: { label: '1 Year', phrase: 'about one year of consistent training: a clear but natural, achievable change' }
+}
+const GOAL_PHRASE = {
+  'Lose Fat': 'lower body fat with a leaner, more defined look',
+  'Build Muscle': 'more muscle mass with fuller shoulders, arms and chest',
+  Both: 'lower body fat and more visible muscle'
+}
+
+const short = (max) => z.string().trim().min(1).max(max)
+const pct = z.string().trim().max(12)
+const analysisSchema = z.object({
+  currentAnalysis: z.object({
+    estimatedBodyFat: pct, bodyType: short(200), visibleStrengths: short(300), keyAreas: short(300)
+  }),
+  timelines: z.object({
+    threeMonths: z.object({ projectedBodyFat: pct, keyChanges: short(400) }),
+    sixMonths: z.object({ projectedBodyFat: pct, keyChanges: short(400) }),
+    oneYear: z.object({ projectedBodyFat: pct, keyChanges: short(400) })
+  })
+})
+
+const parse = (text) => {
   try {
-    if (!req.user || req.user.status === 'suspended') {
-      return res.status(403).json({ message: 'Active account required.' });
-    }
-
-    const { images, goal } = req.body; 
-    
-    if (!images || !images.front) {
-      return res.status(400).json({ message: "Front image is required for analysis." });
-    }
-
-    // Image size guard — base64 has ~33% overhead, so 15MB base64 ≈ 10MB real file
-    const MAX_BASE64_SIZE = 15 * 1024 * 1024 // 15MB base64 string limit
-    if (images.front.length > MAX_BASE64_SIZE) {
-      return res.status(400).json({ message: 'Image is too large. Please use an image under 10MB.' });
-    }
-
-    // Sanitize user-provided goal string against prompt injection
-    const cleanGoal = typeof goal === 'string'
-      ? goal.slice(0, 100).replace(/[^\w\s-]/gi, '').trim()
-      : 'Athletic and fit physique';
-
-    console.log("Analyzing image with Gemini...");
-
-    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
-
-    const base64Data = images.front.replace(/^data:image\/\w+;base64,/, "");
-
-    const prompt = `You are a professional body composition analyst.
-Analyze this person's body based on their fitness goal: "${cleanGoal}".
-IMPORTANT: Maintain strict safety guidelines. Provide objective, supportive fitness guidance.
-Return ONLY a valid JSON object in this exact format, with NO markdown code blocks:
-{
-  "currentAnalysis": {
-    "estimatedBodyFat": "XX%",
-    "bodyType": "Brief description",
-    "visibleStrengths": "E.g., Good shoulder width",
-    "keyAreas": "Areas to focus on"
-  },
-  "timelines": {
-    "threeMonths": {
-      "label": "3 Months",
-      "projectedBodyFat": "XX%",
-      "keyChanges": "Subtle progress description",
-      "imagePrompt": "A photorealistic full-body shot of a person. Goal: ${cleanGoal}. Very subtle 3 months workout progress. Natural human body."
-    },
-    "sixMonths": {
-      "label": "6 Months",
-      "projectedBodyFat": "XX%",
-      "keyChanges": "Noticeable progress",
-      "imagePrompt": "A photorealistic full-body shot of a person. Goal: ${cleanGoal}. Realistic 6 months natural fitness progress. Noticeably slimmer and toned."
-    },
-    "oneYear": {
-      "label": "1 Year",
-      "projectedBodyFat": "XX%",
-      "keyChanges": "Major transformation",
-      "imagePrompt": "A photorealistic full-body shot of a person. Goal: ${cleanGoal}. 1 year fitness progress. Very fit and athletic natural body."
-    }
-  }
-}`;
-
-    const result = await model.generateContent([
-      prompt,
-      { inlineData: { data: base64Data, mimeType: "image/jpeg" } }
-    ]);
-
-    let responseText = result.response.text();
-    responseText = responseText.replace(/```json/gi, "").replace(/```/g, "").trim();
-    
-    const analysisJson = JSON.parse(responseText);
-
-    res.json({ analysis: analysisJson });
-
-  } catch (error) {
-    console.error('Transformation Analysis error:', error);
-    res.status(500).json({ message: 'Analysis failed. Please try again with a clear photo.' });
+    const r = analysisSchema.safeParse(JSON.parse(String(text).replace(/```json|```/gi, '').trim()))
+    return r.success ? r.data : null
+  } catch {
+    return null
   }
 }
 
-// 2. Generate Image Endpoint (Stability AI SD3)
-export const generateTransformationImage = async (req, res) => {
+/**
+ * Projected images are cached in memory only (never in the database), keyed by run
+ * and timeline, so a page refresh does not spend another generation.
+ */
+const IMAGE_CACHE_MS = 30 * 60 * 1000
+const imageCache = new Map()
+const cacheGet = (key) => {
+  const hit = imageCache.get(key)
+  if (!hit) return null
+  if (Date.now() > hit.expires) { imageCache.delete(key); return null }
+  return hit.url
+}
+const cacheSet = (key, url) => {
+  if (imageCache.size >= 100) imageCache.delete(imageCache.keys().next().value)
+  imageCache.set(key, { url, expires: Date.now() + IMAGE_CACHE_MS })
+}
+export const __clearTransformationCache = () => imageCache.clear()
+
+/** POST /api/transformation/analyze — { image, goal, consent: true } */
+export const analyzeTransformation = async (req, res) => {
+  const { image, goal } = req.body
+  const { buffer, mime } = await decodeImageDataUri(image, { maxBytes: 6 * 1024 * 1024 })
+  if (!process.env.GEMINI_API_KEY) throw new AppError(503, 'The physique preview is not available right now')
+  await consumeQuota(req.user, 'transform_analyze')
+
+  const prompt = `You are a supportive fitness coach looking at one full-body photo.
+The person's goal is: ${GOAL_PHRASE[goal]}.
+Give an objective, kind assessment. Do not comment on attractiveness, identity, age or health conditions.
+Respond ONLY with JSON in exactly this shape, no markdown:
+{"currentAnalysis":{"estimatedBodyFat":"18-22%","bodyType":"...","visibleStrengths":"...","keyAreas":"..."},
+ "timelines":{"threeMonths":{"projectedBodyFat":"...","keyChanges":"..."},
+              "sixMonths":{"projectedBodyFat":"...","keyChanges":"..."},
+              "oneYear":{"projectedBodyFat":"...","keyChanges":"..."}}}
+If the photo does not show a person's body, respond with {"error":"no_person"}.`
+
+  let analysis = null
+  let noPerson = false
   try {
-    if (!req.user || req.user.status === 'suspended') {
-      return res.status(403).json({ message: 'Active account required.' });
-    }
-
-    const { prompt, originalImageBase64 } = req.body;
-
-    if (!prompt || !originalImageBase64) {
-      return res.status(400).json({ message: 'Image prompt and original photo are required.' });
-    }
-
-    // Image size guard
-    const MAX_BASE64_SIZE = 15 * 1024 * 1024 // 15MB base64 string limit
-    if (originalImageBase64.length > MAX_BASE64_SIZE) {
-      return res.status(400).json({ message: 'Image is too large. Please use an image under 10MB.' });
-    }
-
-    const cleanPrompt = typeof prompt === 'string'
-      ? prompt.slice(0, 500).replace(/[^\w\s.,-]/gi, '').trim()
-      : '';
-
-    if (!cleanPrompt) {
-      return res.status(400).json({ message: 'Valid image prompt is required.' });
-    }
-
-    console.log("Generating image using Stability AI SD3 Image-to-Image...");
-
-    // Clean base64 string and create Blob
-    const base64Data = originalImageBase64.replace(/^data:image\/\w+;base64,/, "");
-    const buffer = Buffer.from(base64Data, 'base64');
-    const blob = new Blob([buffer], { type: 'image/jpeg' });
-
-    // Prepare Multipart Form Data for SD3 API
-    const formData = new FormData();
-    formData.append('image', blob, 'image.jpg');
-    formData.append('prompt', cleanPrompt);
-    formData.append('mode', 'image-to-image');
-    formData.append('strength', '0.65');
-    formData.append('model', 'sd3-medium');
-    formData.append('output_format', 'jpeg');
-
-    const response = await fetch("https://api.stability.ai/v2beta/stable-image/generate/sd3", {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${process.env.STABILITY_API_KEY}`,
-        Accept: 'application/json',
-      },
-      body: formData,
-    });
-
-    if (!response.ok) {
-       const err = await response.text();
-       console.error(`Stability API Error response: ${err}`);
-       return res.status(502).json({ message: 'Upstream image generation service temporarily unavailable.' });
-    }
-
-    const data = await response.json();
-    const base64Image = data.image;
-    const imageUrl = `data:image/jpeg;base64,${base64Image}`;
-
-    res.json({ imageUrl });
-
-  } catch (error) {
-    console.error('Stability AI Error:', error.message);
-    res.status(500).json({ message: 'Failed to generate transformation image. Please try again shortly.' });
+    const model = getGenAI().getGenerativeModel({ model: 'gemini-flash-latest' })
+    const result = await model.generateContent([prompt, { inlineData: { data: buffer.toString('base64'), mimeType: mime } }])
+    const text = result.response.text()
+    noPerson = /"error"\s*:\s*"no_person"/.test(text)
+    analysis = noPerson ? null : parse(text)
+  } catch (err) {
+    console.error('[transformation] analysis failed:', err?.message)
   }
+  if (!analysis) {
+    await refundQuota(req.user, 'transform_analyze')
+    throw new AppError(noPerson ? 422 : 503, noPerson
+      ? 'We could not see a full body in that photo. Try a well-lit, full-length photo.'
+      : 'We could not analyse that photo. Please try again in a moment.')
+  }
+  for (const key of Object.keys(TIMELINES)) analysis.timelines[key].label = TIMELINES[key].label
+
+  const run = await TransformationRun.create({ userId: req.user._id, goal, analysis })
+  res.json({ success: true, runId: run._id, analysis })
+}
+
+/** POST /api/transformation/generate-image — { runId, timeline, image } */
+export const generateTransformationImage = async (req, res) => {
+  const { runId, timeline, image } = req.body
+  const run = await TransformationRun.findOne({ _id: runId, userId: req.user._id })
+  if (!run) throw notFound('This preview has expired. Please run the analysis again.')
+
+  const key = `${run._id}:${timeline}`
+  const cached = cacheGet(key)
+  if (cached) return res.json({ success: true, imageUrl: cached, cached: true })
+
+  const { buffer, mime } = await decodeImageDataUri(image, { maxBytes: 6 * 1024 * 1024 })
+  if (!process.env.STABILITY_API_KEY) throw new AppError(503, 'Projected images are not available right now')
+  await consumeQuota(req.user, 'transform_image')
+
+  // The prompt is built here from fixed text; nothing the client sends goes into it.
+  const prompt = `Photorealistic full-body photo of the same person in the same pose, clothing and background, after ${TIMELINES[timeline].phrase}, with ${GOAL_PHRASE[run.goal]}. Natural human proportions, realistic skin and lighting.`
+  const form = new FormData()
+  form.append('image', new Blob([buffer], { type: mime }), 'photo')
+  form.append('prompt', prompt)
+  form.append('negative_prompt', 'nudity, exaggerated muscles, distorted anatomy, different person, text, watermark')
+  form.append('mode', 'image-to-image')
+  form.append('strength', '0.6')
+  form.append('model', 'sd3-medium')
+  form.append('output_format', 'jpeg')
+
+  let imageUrl = null
+  try {
+    const response = await fetch('https://api.stability.ai/v2beta/stable-image/generate/sd3', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${process.env.STABILITY_API_KEY}`, Accept: 'application/json' },
+      body: form,
+      signal: AbortSignal.timeout(60_000)
+    })
+    if (response.ok) {
+      const data = await response.json()
+      if (typeof data.image === 'string' && data.image.length < 12 * 1024 * 1024) imageUrl = `data:image/jpeg;base64,${data.image}`
+    } else {
+      console.error('[transformation] image provider returned', response.status)
+    }
+  } catch (err) {
+    console.error('[transformation] image generation failed:', err?.message)
+  }
+  if (!imageUrl) {
+    await refundQuota(req.user, 'transform_image')
+    throw new AppError(503, 'We could not generate the projected image. Please try again shortly.')
+  }
+
+  cacheSet(key, imageUrl)
+  await TransformationRun.updateOne({ _id: run._id }, { $addToSet: { imagesGenerated: timeline } })
+  res.json({ success: true, imageUrl })
 }

@@ -1,567 +1,290 @@
+import mongoose from 'mongoose'
 import AvailabilitySlot from './availabilitySlot.model.js'
 import SlotBooking from './slotBooking.model.js'
-import User from '../users/user.model.js'
 import Trainer from '../trainers/trainer.model.js'
+import { authorizeVideoRoom } from './videoAccess.js'
+import { zonedToUtc, dayIn, dayRange, addDays, DEFAULT_TZ } from '../../shared/time.js'
+import { AppError, badRequest, forbidden, notFound, conflict } from '../../shared/http/errors.js'
 
-// ─────────────────────────────────────────────────────────────────────────────
-// @desc   Trainer working hours set cheyyu → 1-hour slots auto-generate
-// @route  POST /api/schedule/slots
-// @access Trainer only
-// ─────────────────────────────────────────────────────────────────────────────
+const T = mongoose.trusted
+const MAX_ACTIVE_BOOKINGS = 3
+const MAX_DAYS_AHEAD = 60
+
+const ACTIVE = ['pending', 'accepted']
+
+/** The client's assigned, approved coach (Trainer doc), or throws. */
+const assignedCoachOf = async (client) => {
+  if (!client.assignedTrainer) throw new AppError(409, 'You do not have a coach yet. Choose a coach and plan first.')
+  const trainer = await Trainer.findOne({ _id: client.assignedTrainer, status: 'approved' }).lean()
+  if (!trainer) throw new AppError(409, 'Your coach is not available right now.')
+  return trainer
+}
+
+// ── Coach ────────────────────────────────────────────────────────────────
+
+/**
+ * POST /api/schedule/slots — creates 1-hour slots for one day, in the coach's
+ * time zone. Body: { date: 'YYYY-MM-DD', workStart: 0-23, workEnd: 1-24, capacity: 1-3, timezone? }
+ */
 export const createSlots = async (req, res) => {
-  try {
-    const { date, workStart, workEnd, capacity } = req.body
-    // workStart & workEnd are hours in 24h format — e.g. 17 for 5 PM, 21 for 9 PM
-    // date is ISO string — e.g. "2026-07-12"
+  const { date, workStart, workEnd, capacity } = req.body
+  const tz = req.body.timezone || req.user.timezone || DEFAULT_TZ
+  const today = dayIn(new Date(), tz)
+  if (date < today) throw badRequest('You cannot add slots on a past date')
+  if (date > addDays(today, MAX_DAYS_AHEAD)) throw badRequest(`You can add slots up to ${MAX_DAYS_AHEAD} days ahead`)
 
-    // ── Step 0: SECURITY: Trainer Approval Check ────────────────────────────
-    const trainer = await Trainer.findOne({ userId: req.user._id })
-    if (!trainer || trainer.status !== 'approved') {
-      return res.status(403).json({
-        success: false,
-        message: 'Only approved (active) trainers can create schedule slots.'
-      })
-    }
-
-    // ── Step 1: Basic input validation ──────────────────────────────────────
-    if (!date || workStart === undefined || workEnd === undefined || !capacity) {
-      return res.status(400).json({
-        success: false,
-        message: 'date, workStart (hour), workEnd (hour), and capacity are required'
-      })
-    }
-
-    // workStart must be before workEnd
-    if (workStart >= workEnd) {
-      return res.status(400).json({
-        success: false,
-        message: 'workStart must be before workEnd'
-      })
-    }
-
-    // Capacity hard cap — backend-ilum enforce, client side mathral믿 poru
-    if (capacity < 1 || capacity > 3) {
-      return res.status(400).json({
-        success: false,
-        message: 'Capacity must be between 1 and 3'
-      })
-    }
-
-    // ── Step 2: Past date check ──────────────────────────────────────────────
-    // Trainer past-il slots create cheyyaruthu
-    const slotDate = new Date(date)
-    slotDate.setHours(0, 0, 0, 0)
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-
-    if (slotDate < today) {
-      return res.status(400).json({
-        success: false,
-        message: 'Cannot create slots for a past date'
-      })
-    }
-
-    // ── Step 3: Auto-generate 1-hour slots ──────────────────────────────────
-    const slotsToCreate = []
-    const [year, month, day] = date.split('-').map(Number)
-
-    const now = new Date()
-
-    for (let hour = workStart; hour < workEnd; hour++) {
-      // Construct date exactly as local calendar time parameters
-      const startTime = new Date(year, month - 1, day, hour, 0, 0, 0)
-      
-      const endTime   = new Date(year, month - 1, day, hour + 1, 0, 0, 0)
-      
-      // Strict validation: Do not allow creating slots for time that has ALREADY ENDED today.
-      // (Ongoing sessions are allowed so clients can join immediately).
-      if (endTime <= now) {
-        return res.status(400).json({
-          success: false,
-          message: `Cannot create a slot at ${startTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })} because that session time has already completely passed.`
-        })
-      }
-
-      const dateOnly  = new Date(year, month - 1, day, 0, 0, 0, 0)
-
-      slotsToCreate.push({
-        trainerId: req.user._id,
-        date: dateOnly,
-        startTime,
-        endTime,
-        capacity: Number(capacity),
-        bookedCount: 0,
-        status: 'open'
-      })
-    }
-
-    // ── Step 4: Bulk insert — ordered: false important! ──────────────────────
-    // ordered: false → oru slot duplicate aayalkil (unique index violation), 
-    // baakillathu still insert cheyyum. Partial success allowed.
-    const result = await AvailabilitySlot.insertMany(slotsToCreate, {
-      ordered: false  
-    })
-
-    res.status(201).json({
-      success: true,
-      message: `${result.length} slot(s) created successfully`,
-      data: result
-    })
-
-  } catch (error) {
-    // MongoDB duplicate key error code — same trainer, same startTime already exists
-    if (error.code === 11000) {
-      return res.status(409).json({
-        success: false,
-        message: 'Some slots already exist for this time range. Others were created.'
-      })
-    }
-    res.status(500).json({ success: false, message: error.message })
+  const [y, m, d] = date.split('-').map(Number)
+  const now = new Date()
+  const docs = []
+  for (let hour = workStart; hour < workEnd; hour++) {
+    const startTime = zonedToUtc(y, m, d, hour, 0, tz)
+    const endTime = new Date(startTime.getTime() + 3600 * 1000)
+    if (endTime <= now) continue // skip hours already over today
+    docs.push({ trainerId: req.user._id, date: dayRange(date, tz).start, startTime, endTime, timezone: tz, capacity, bookedCount: 0, status: 'open' })
   }
+  if (!docs.length) throw badRequest('All of those hours have already passed')
+
+  // A cancelled slot at the same start time is reopened instead of duplicated.
+  let created = 0
+  let skipped = 0
+  for (const doc of docs) {
+    const r = await AvailabilitySlot.updateOne(
+      { trainerId: doc.trainerId, startTime: doc.startTime },
+      [{ $set: {
+        status: { $cond: [{ $eq: ['$status', 'cancelled'] }, 'open', { $ifNull: ['$status', 'open'] }] },
+        bookedCount: { $cond: [{ $eq: ['$status', 'cancelled'] }, 0, { $ifNull: ['$bookedCount', 0] }] },
+        capacity: { $cond: [{ $or: [{ $eq: ['$status', 'cancelled'] }, { $eq: [{ $type: '$capacity' }, 'missing'] }] }, doc.capacity, '$capacity'] },
+        trainerId: doc.trainerId, startTime: doc.startTime, endTime: doc.endTime, date: doc.date, timezone: doc.timezone,
+        createdAt: { $ifNull: ['$createdAt', '$$NOW'] }, updatedAt: '$$NOW'
+      } }],
+      { upsert: true, updatePipeline: true }
+    )
+    if (r.upsertedCount || r.modifiedCount) created++
+    else skipped++
+  }
+  const slots = await AvailabilitySlot.find({ trainerId: req.user._id, startTime: T({ $in: docs.map(x => x.startTime) }) }).sort({ startTime: 1 }).lean()
+  res.status(201).json({
+    success: true,
+    message: skipped ? `${created} slot(s) added, ${skipped} already existed` : `${created} slot(s) added`,
+    data: slots
+  })
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// @desc   Trainer swantham slots kaanunnu (upcoming only)
-// @route  GET /api/schedule/slots/my
-// @access Trainer only
-// ─────────────────────────────────────────────────────────────────────────────
+/** GET /api/schedule/slots/my?date=YYYY-MM-DD — upcoming (or that day's) slots with booking counts. */
 export const getMySlots = async (req, res) => {
-  try {
-    // Query param: ?date=2026-07-12 (optional filter by date)
-    const filter = {
-      trainerId: req.user._id,  // SECURITY: trainer swantham slots mathram kaananam
-      status: { $ne: 'cancelled' }, // Do not fetch cancelled slots
-      endTime: { $gt: new Date() } // Only upcoming or ongoing slots
-    }
-
-    if (req.query.date) {
-      const dayStart = new Date(req.query.date)
-      dayStart.setUTCHours(0, 0, 0, 0)
-      const dayEnd = new Date(req.query.date)
-      dayEnd.setUTCHours(23, 59, 59, 999)
-      
-      // Ensure we do not fetch past slots for today's date
-      const now = new Date()
-      const actualStart = dayStart < now ? now : dayStart
-
-      filter.endTime = { $gt: actualStart, $lte: dayEnd }
-    }
-
-    const slots = await AvailabilitySlot.find(filter).sort({ startTime: 1 })
-
-    res.status(200).json({
-      success: true,
-      count: slots.length,
-      data: slots
-    })
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message })
+  const tz = req.user.timezone || DEFAULT_TZ
+  const filter = { trainerId: req.user._id, status: T({ $ne: 'cancelled' }), endTime: T({ $gt: new Date() }) }
+  if (req.query.date) {
+    const { start, end } = dayRange(req.query.date, tz)
+    filter.startTime = T({ $gte: start, $lt: end })
   }
+  const slots = await AvailabilitySlot.find(filter).sort({ startTime: 1 }).limit(500).lean()
+  const counts = await SlotBooking.aggregate([
+    { $match: { slotId: { $in: slots.map(s => s._id) } } },
+    { $group: { _id: { slot: '$slotId', status: '$status' }, n: { $sum: 1 } } }
+  ])
+  const bySlot = {}
+  for (const c of counts) (bySlot[String(c._id.slot)] ||= {})[c._id.status] = c.n
+  for (const s of slots) {
+    s.pendingCount = bySlot[String(s._id)]?.pending || 0
+    s.acceptedCount = bySlot[String(s._id)]?.accepted || 0
+  }
+  res.json({ success: true, count: slots.length, data: slots })
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// @desc   Trainer oru slot cancel cheyyunnu
-// @route  PATCH /api/schedule/slots/:slotId/cancel
-// @access Trainer only
-// ─────────────────────────────────────────────────────────────────────────────
+/** PATCH /api/schedule/slots/:slotId/cancel — cancels the slot and every open booking on it. */
 export const cancelSlot = async (req, res) => {
-  try {
-    const slot = await AvailabilitySlot.findById(req.params.slotId)
+  const slot = await AvailabilitySlot.findOneAndUpdate(
+    { _id: req.params.slotId, trainerId: req.user._id, status: T({ $ne: 'cancelled' }) },
+    { $set: { status: 'cancelled', bookedCount: 0 } },
+    { returnDocument: 'after' }
+  )
+  if (!slot) throw notFound('Slot not found')
 
-    if (!slot) {
-      return res.status(404).json({ success: false, message: 'Slot not found' })
-    }
-
-    // SECURITY: Ee slot ee trainer-nte aano verify cheyyunnu
-    if (slot.trainerId.toString() !== req.user._id.toString()) {
-      return res.status(403).json({
-        success: false,
-        message: 'You can only delete your own slots'
-      })
-    }
-
-    // Drop/Delete the slot document
-    await AvailabilitySlot.findByIdAndDelete(req.params.slotId)
-
-    // Reject any bookings on this slot to alert clients
-    await SlotBooking.updateMany(
-      { slotId: req.params.slotId },
-      { 
-        $set: { 
-          status: 'rejected', 
-          rejectionReason: 'Trainer cancelled this session slot.' 
-        } 
-      }
-    )
-
-    res.status(200).json({ success: true, message: 'Slot deleted successfully' })
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message })
+  const reason = req.body.reason || 'Your coach cancelled this session.'
+  const affected = await SlotBooking.find({ slotId: slot._id, status: T({ $in: ACTIVE }) }).select('clientId').lean()
+  await SlotBooking.updateMany({ slotId: slot._id, status: T({ $in: ACTIVE }) }, { $set: { status: 'rejected', rejectionReason: reason } })
+  for (const b of affected) {
+    req.io.to(String(b.clientId)).emit('booking_rejected', { bookingId: b._id, slotId: slot._id, reason, message: 'Your coach cancelled a session you booked.' })
   }
+  res.json({ success: true, message: 'Slot cancelled', affectedBookings: affected.length })
 }
 
-
-export const getOpenSlots = async (req, res) => {
-  try {
-    const { trainerId, date } = req.query
-    if (!trainerId) {
-      return res.status(400).json({
-        success: false,
-        message: 'trainerId query param is required'
-      })
-    }
-    const filter = {
-      trainerId,
-      status: 'open' // ONLY open slots (not full, not cancelled)
-    }
-    if (date) {
-      const [year, month, day] = date.split('-').map(Number)
-      const dayStart = new Date(year, month - 1, day, 0, 0, 0, 0)
-      const dayEnd   = new Date(year, month - 1, day, 23, 59, 59, 999)
-
-      // Ensure we do not fetch past slots for today's date
-      const now = new Date()
-      const actualStart = dayStart < now ? now : dayStart
-
-      filter.endTime = { $gt: actualStart, $lte: dayEnd }
-    } else {
-      filter.endTime = { $gt: new Date() }  // Future and ongoing slots only by default
-    }
-    const slots = await AvailabilitySlot.find(filter).sort({ startTime: 1 })
-    res.status(200).json({ success: true, count: slots.length, data: slots })
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message })
-  }
-}
-// ─────────────────────────────────────────────────────────────────────────────
-// @desc   Client oru slot-ilekku booking request submit cheyyunnu
-// @route  POST /api/schedule/bookings
-// @access Client only
-// ──────────────────────────────────────────────────────────────────────────
-export const requestBooking = async (req, res) => {
-  try {
-    const { slotId, clientNote, isRebook } = req.body
-    const clientId = req.user._id  // Always from JWT, never from body
-    if (!slotId) {
-      return res.status(400).json({ success: false, message: 'slotId is required' })
-    }
-    // ── REBOOK CHECK: Client already rejected aano? rebookUsed aano? ─────────
-    // isRebook: true → client was rejected and is using their one free rebook chance
-    if (isRebook) {
-      const previousRejection = await SlotBooking.findOne({
-        clientId,
-        status: 'rejected'
-      }).sort({ updatedAt: -1 }) // Most recent rejection
-      if (!previousRejection) {
-        return res.status(400).json({
-          success: false,
-          message: 'No rejection found to use rebook on'
-        })
-      }
-      // Already used their free rebook? BLOCK IT!
-      if (previousRejection.rebookUsed) {
-        return res.status(403).json({
-          success: false,
-          message: 'You have already used your free rebook chance. Contact your trainer.'
-        })
-      }
-      // Mark rebookUsed on the old rejected booking
-      await SlotBooking.findByIdAndUpdate(previousRejection._id, {
-        rebookUsed: true
-      })
-    }
-    // ── ATOMIC STEP: Check capacity + increment in ONE DB operation ──────────
-    // $expr allows comparing two fields inside the document
-    // $lt: ['$bookedCount', '$capacity'] → bookedCount < capacity
-    // Ith pass cheyyunna slot mathram update cheyyum — race condition safe!
-    const updatedSlot = await AvailabilitySlot.findOneAndUpdate(
-      {
-        _id: slotId,
-        status: 'open',
-        $expr: { $lt: ['$bookedCount', '$capacity'] }  // Still has space?
-      },
-      {
-        $inc: { bookedCount: 1 }  // Atomically increment
-      },
-      { new: true }  // Return updated document
-    )
-    // If null returned → slot was full OR doesn't exist OR already cancelled
-    if (!updatedSlot) {
-      return res.status(409).json({
-        success: false,
-        message: 'This slot is full or no longer available. Please choose another slot.'
-      })
-    }
-    // ── Create the booking request document ─────────────────────────────────
-    // Duplicate prevention: unique index { slotId, clientId } handles this at DB level
-    const booking = await SlotBooking.create({
-      slotId,
-      clientId,
-      trainerId: updatedSlot.trainerId,  // From the slot document — not from body!
-      clientNote: clientNote || '',
-      status: 'pending'
-    })
-    // ── If slot just became full, update its status ──────────────────────────
-    if (updatedSlot.bookedCount >= updatedSlot.capacity) {
-      await AvailabilitySlot.findByIdAndUpdate(slotId, { status: 'full' })
-    }
-    res.status(201).json({
-      success: true,
-      message: 'Booking request submitted! Waiting for trainer approval.',
-      data: booking
-    })
-  } catch (error) {
-    // Duplicate booking attempt (same client, same slot)
-    if (error.code === 11000) {
-      return res.status(409).json({
-        success: false,
-        message: 'You already have a booking request for this slot.'
-      })
-    }
-    res.status(500).json({ success: false, message: error.message })
-  }
-}
-// ─────────────────────────────────────────────────────────────────────────────
-// @desc   Client swantham bookings kaanuunn
-// @route  GET /api/schedule/bookings/my
-// @access Client only
-// ─────────────────────────────────────────────────────────────────────────────
-export const getMyBookings = async (req, res) => {
-  try {
-    const bookings = await SlotBooking.find({ 
-      clientId: req.user._id,
-      status: { $ne: 'cancelled' } 
-    })
-      .populate('slotId', 'startTime endTime date capacity status')  // Slot details
-      .populate('trainerId', 'name profilePicture')                  // Trainer name/pic
-      .sort({ createdAt: -1 })
-    res.status(200).json({ success: true, count: bookings.length, data: bookings })
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message })
-  }
-}
-// ─────────────────────────────────────────────────────────────────────────────
-// @desc   Client swantham pending booking cancel cheyyunnu
-// @route  PATCH /api/schedule/bookings/:bookingId/cancel
-// @access Client only
-// ─────────────────────────────────────────────────────────────────────────────
-  export const cancelBooking = async (req, res) => {
-    try {
-      const booking = await SlotBooking.findById(req.params.bookingId)
-      if (!booking) {
-        return res.status(404).json({ success: false, message: 'Booking not found' })
-    }
-    // SECURITY: Client swantham booking mathram cancel cheyyan pattu
-    if (booking.clientId.toString() !== req.user._id.toString()) {
-      return res.status(403).json({
-        success: false,
-        message: 'You can only cancel your own bookings'
-      })
-    }
-    // Only pending bookings cancel cheyyan pattu
-    // Accepted booking cancel cheyyal → bookedCount decrement venam (future step)
-    if (booking.status !== 'pending') {
-      return res.status(400).json({
-        success: false,
-        message: 'Only pending bookings can be cancelled this way'
-      })
-    }
-    booking.status = 'cancelled'
-    await booking.save()
-
-    // Slot-nte bookedCount decrement cheyyunnu and status explicitly 'open' aakkunnu
-    await AvailabilitySlot.findByIdAndUpdate(booking.slotId, {
-      $inc: { bookedCount: -1 },
-      $set: { status: 'open' } // Make absolutely sure it changes from 'full' to 'open'
-    })
-    res.status(200).json({ success: true, message: 'Booking cancelled', data: booking })
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message })
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// @desc   Client-nte assigned trainer-nte User _id return cheyyunnu
-//         (user.assignedTrainer is a Trainer doc _id, but slots use User _id)
-// @route  GET /api/schedule/my-trainer-id
-// @access Client only
-// ─────────────────────────────────────────────────────────────────────────────
-export const getMyTrainerUserId = async (req, res) => {
-  try {
-    const user = await User.findById(req.user._id).select('assignedTrainer')
-
-    if (!user?.assignedTrainer) {
-      return res.status(404).json({
-        success: false,
-        message: 'No trainer assigned to your account yet.'
-      })
-    }
-
-    // assignedTrainer is Trainer doc _id — get the trainer's User _id from it
-    const trainer = await Trainer.findById(user.assignedTrainer).select('userId')
-
-    if (!trainer) {
-      return res.status(404).json({
-        success: false,
-        message: 'Assigned trainer not found.'
-      })
-    }
-
-    res.status(200).json({
-      success: true,
-      trainerUserId: trainer.userId  // This is what slots use as trainerId
-    })
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message })
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// @desc   Trainer oru slot-nte ella pending bookings kaanuunn
-// @route  GET /api/schedule/bookings/slot/:slotId
-// @access Trainer only
-// ─────────────────────────────────────────────────────────────────────────────
+/** GET /api/schedule/bookings/slot/:slotId — bookings on one of the coach's slots. */
 export const getSlotBookings = async (req, res) => {
-  try {
-    const slot = await AvailabilitySlot.findById(req.params.slotId)
-
-    if (!slot) {
-      return res.status(404).json({ success: false, message: 'Slot not found' })
-    }
-
-    // SECURITY: Ee slot ee trainer-nte aano verify cheyyunnu
-    if (slot.trainerId.toString() !== req.user._id.toString()) {
-      return res.status(403).json({
-        success: false,
-        message: 'You can only view bookings for your own slots'
-      })
-    }
-
-    // Slot-nte bookings
-    const bookings = await SlotBooking.find({ slotId: req.params.slotId })
-      .populate('clientId', 'name email profilePicture')
-      .sort({ createdAt: 1 })
-
-    res.status(200).json({ success: true, count: bookings.length, data: bookings })
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message })
-  }
+  const slot = await AvailabilitySlot.findOne({ _id: req.params.slotId, trainerId: req.user._id }).lean()
+  if (!slot) throw notFound('Slot not found')
+  const bookings = await SlotBooking.find({ slotId: slot._id })
+    .populate('clientId', 'name avatar')
+    .sort({ createdAt: 1 })
+    .lean()
+  res.json({ success: true, count: bookings.length, data: bookings, slot })
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// @desc   Trainer oru booking accept/reject cheyyunnu
-// @route  PATCH /api/schedule/bookings/:bookingId/respond
-// @access Trainer only
-// ─────────────────────────────────────────────────────────────────────────────
+/** GET /api/schedule/bookings/incoming?status=pending — all bookings for this coach. */
+export const getIncomingBookings = async (req, res) => {
+  const filter = { trainerId: req.user._id }
+  if (req.query.status) filter.status = req.query.status
+  const bookings = await SlotBooking.find(filter)
+    .populate('clientId', 'name avatar')
+    .populate('slotId', 'startTime endTime status timezone')
+    .sort({ createdAt: -1 })
+    .limit(200)
+    .lean()
+  res.json({ success: true, count: bookings.length, data: bookings.filter(b => b.slotId) })
+}
+
+/**
+ * PATCH /api/schedule/bookings/:bookingId/respond — { action: accept|reject, rejectionReason }
+ * The status change is a single atomic update, so a booking is answered once.
+ */
 export const respondToBooking = async (req, res) => {
-  try {
-    const { action, rejectionReason } = req.body
-
-    if (!['accept', 'reject'].includes(action)) {
-      return res.status(400).json({
-        success: false,
-        message: "action must be 'accept' or 'reject'"
-      })
-    }
-
-    const booking = await SlotBooking.findById(req.params.bookingId)
-
-    if (!booking) {
-      return res.status(404).json({ success: false, message: 'Booking not found' })
-    }
-
-    if (booking.trainerId.toString() !== req.user._id.toString()) {
-      return res.status(403).json({
-        success: false,
-        message: 'You can only respond to bookings for your own slots'
-      })
-    }
-
-    if (booking.status !== 'pending') {
-      return res.status(400).json({
-        success: false,
-        message: `Booking is already ${booking.status}. Cannot respond.`
-      })
-    }
-
-    booking.status = action === 'accept' ? 'accepted' : 'rejected'
-    
-    if (action === 'reject') {
-      booking.rejectionReason = rejectionReason || 'Trainer did not provide a reason'
-      await AvailabilitySlot.findByIdAndUpdate(booking.slotId, {
-        $inc: { bookedCount: -1 },
-        $set: { status: 'open' }
-      })
-
-      const clientIdStr = booking.clientId.toString()
-      req.io.to(clientIdStr).emit('booking_rejected', {
-        bookingId: booking._id,
-        slotId: booking.slotId,
-        reason: booking.rejectionReason,
-        message: 'Your booking request was rejected. You have one free rebook.',
-        rebookUsed: booking.rebookUsed,
-        timestamp: new Date()
-      })
-    }
-
-    if (action === 'accept') {
-      const clientIdStr = booking.clientId.toString()
-      req.io.to(clientIdStr).emit('booking_accepted', {
-        bookingId: booking._id,
-        slotId: booking.slotId,
-        message: 'Your booking was accepted! Get ready for your session.',
-        timestamp: new Date()
-      })
-    }
-
-    await booking.save()
-
-    res.status(200).json({
-      success: true,
-      message: `Booking ${booking.status}`,
-      data: booking
-    })
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message })
+  const { action, rejectionReason } = req.body
+  const next = action === 'accept' ? 'accepted' : 'rejected'
+  const booking = await SlotBooking.findOneAndUpdate(
+    { _id: req.params.bookingId, trainerId: req.user._id, status: 'pending' },
+    { $set: { status: next, ...(action === 'reject' ? { rejectionReason } : {}) } },
+    { returnDocument: 'after' }
+  )
+  if (!booking) {
+    const exists = await SlotBooking.exists({ _id: req.params.bookingId, trainerId: req.user._id })
+    throw exists ? conflict('This booking has already been answered') : notFound('Booking not found')
   }
+
+  if (action === 'reject') {
+    await AvailabilitySlot.updateOne(
+      { _id: booking.slotId, bookedCount: T({ $gt: 0 }), status: T({ $ne: 'cancelled' }) },
+      [{ $set: { bookedCount: { $subtract: ['$bookedCount', 1] }, status: 'open' } }],
+      { updatePipeline: true }
+    )
+    req.io.to(String(booking.clientId)).emit('booking_rejected', { bookingId: booking._id, slotId: booking.slotId, reason: rejectionReason, message: 'Your booking request was declined.' })
+  } else {
+    req.io.to(String(booking.clientId)).emit('booking_accepted', { bookingId: booking._id, slotId: booking.slotId, message: 'Your session booking was accepted.' })
+  }
+  res.json({ success: true, message: `Booking ${next}`, data: booking })
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// @desc   Verify slot access for joining video call
-// @route  GET /api/schedule/slots/:slotId/verify-access
-// ─────────────────────────────────────────────────────────────────────────────
-export const verifySlotAccess = async (req, res) => {
-  try {
-    const { slotId } = req.params
-    const userId     = req.user._id
-    const role       = req.user.role
+// ── Client ───────────────────────────────────────────────────────────────
 
-    if (role === 'trainer' || role === 'wellness_coach') {
-      const slot = await AvailabilitySlot.findOne({
-        _id: slotId,
-        trainerId: userId
-      })
-      if (!slot) {
-        return res.status(403).json({ success: false, message: 'Access denied' })
-      }
-      return res.status(200).json({ success: true, canJoin: true, role: 'trainer' })
-    }
+/** GET /api/schedule/my-trainer-id — the assigned coach's user id (slots are keyed by it). */
+export const getMyTrainerUserId = async (req, res) => {
+  const trainer = await assignedCoachOf(req.user)
+  res.json({ success: true, trainerUserId: trainer.userId, trainerRole: trainer.role })
+}
 
-    const booking = await SlotBooking.findOne({
-      slotId,
-      clientId: userId,
-      status: 'accepted'
-    })
-
-    if (!booking) {
-      return res.status(403).json({
-        success: false,
-        message: 'You do not have an accepted booking for this session.'
-      })
-    }
-
-    res.status(200).json({ success: true, canJoin: true, role: 'client' })
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message })
+/** GET /api/schedule/slots?date=YYYY-MM-DD — open slots of the client's own coach. */
+export const getOpenSlots = async (req, res) => {
+  const trainer = await assignedCoachOf(req.user)
+  if (req.query.trainerId && String(req.query.trainerId) !== String(trainer.userId)) {
+    throw forbidden('You can only book sessions with your own coach')
   }
+  const filter = { trainerId: trainer.userId, status: 'open' }
+  const now = new Date()
+  if (req.query.date) {
+    const { start, end } = dayRange(req.query.date, req.user.timezone || DEFAULT_TZ)
+    filter.startTime = T({ $gte: start, $lt: end })
+    filter.endTime = T({ $gt: now })
+  } else {
+    filter.endTime = T({ $gt: now })
+  }
+  const slots = await AvailabilitySlot.find(filter).sort({ startTime: 1 }).limit(200).lean()
+  res.json({ success: true, count: slots.length, data: slots })
+}
+
+/**
+ * POST /api/schedule/bookings — { slotId, clientNote? }
+ * The booking row is claimed first (unique per slot+client), then capacity is taken
+ * atomically. If capacity is gone the claim is rolled back, so a duplicate or failed
+ * request never consumes a seat.
+ */
+export const requestBooking = async (req, res) => {
+  const { slotId, clientNote } = req.body
+  const trainer = await assignedCoachOf(req.user)
+
+  const slot = await AvailabilitySlot.findById(slotId).lean()
+  if (!slot || String(slot.trainerId) !== String(trainer.userId)) throw notFound('Slot not found')
+  if (slot.status !== 'open' || slot.startTime <= new Date()) throw conflict('This slot is no longer available')
+
+  const active = await SlotBooking.countDocuments({ clientId: req.user._id, status: T({ $in: ACTIVE }) })
+  if (active >= MAX_ACTIVE_BOOKINGS) throw conflict(`You can have up to ${MAX_ACTIVE_BOOKINGS} upcoming bookings at a time`)
+
+  // 1. Claim the booking row (new, or re-open one the client cancelled earlier).
+  let booking
+  const reopened = await SlotBooking.findOneAndUpdate(
+    { slotId, clientId: req.user._id, status: 'cancelled' },
+    { $set: { status: 'pending', clientNote: clientNote || '', rejectionReason: '' } },
+    { returnDocument: 'after' }
+  )
+  if (reopened) {
+    booking = reopened
+  } else {
+    try {
+      booking = await SlotBooking.create({ slotId, clientId: req.user._id, trainerId: slot.trainerId, clientNote: clientNote || '', status: 'pending' })
+    } catch (err) {
+      if (err?.code === 11000) throw conflict('You already have a booking for this slot')
+      throw err
+    }
+  }
+
+  // 2. Take a seat atomically.
+  const updated = await AvailabilitySlot.findOneAndUpdate(
+    { _id: slotId, status: 'open', $expr: T({ $lt: ['$bookedCount', '$capacity'] }) },
+    [{ $set: {
+      bookedCount: { $add: ['$bookedCount', 1] },
+      status: { $cond: [{ $gte: [{ $add: ['$bookedCount', 1] }, '$capacity'] }, 'full', 'open'] }
+    } }],
+    { returnDocument: 'after', updatePipeline: true }
+  )
+  if (!updated) {
+    if (reopened) await SlotBooking.updateOne({ _id: booking._id }, { $set: { status: 'cancelled' } })
+    else await SlotBooking.deleteOne({ _id: booking._id })
+    throw conflict('This slot just filled up. Please choose another time.')
+  }
+
+  req.io.to(String(slot.trainerId)).emit('booking_requested', { bookingId: booking._id, slotId, clientName: req.user.name })
+  res.status(201).json({ success: true, message: 'Booking requested. Your coach will confirm it.', data: booking })
+}
+
+/** GET /api/schedule/bookings/my */
+export const getMyBookings = async (req, res) => {
+  const bookings = await SlotBooking.find({ clientId: req.user._id, status: T({ $ne: 'cancelled' }) })
+    .populate('slotId', 'startTime endTime date capacity status timezone')
+    .populate('trainerId', 'name avatar')
+    .sort({ createdAt: -1 })
+    .limit(100)
+    .lean()
+  res.json({ success: true, count: bookings.length, data: bookings.filter(b => b.slotId) })
+}
+
+/** PATCH /api/schedule/bookings/:bookingId/cancel — pending or accepted, before the session starts. */
+export const cancelBooking = async (req, res) => {
+  const existing = await SlotBooking.findOne({ _id: req.params.bookingId, clientId: req.user._id }).populate('slotId', 'startTime').lean()
+  if (!existing) throw notFound('Booking not found')
+  if (existing.slotId?.startTime && existing.slotId.startTime <= new Date()) throw badRequest('This session has already started')
+
+  const booking = await SlotBooking.findOneAndUpdate(
+    { _id: existing._id, clientId: req.user._id, status: T({ $in: ACTIVE }) },
+    { $set: { status: 'cancelled' } },
+    { returnDocument: 'after' }
+  )
+  if (!booking) throw conflict('This booking can no longer be cancelled')
+
+  await AvailabilitySlot.updateOne(
+    { _id: booking.slotId, bookedCount: T({ $gt: 0 }), status: T({ $ne: 'cancelled' }) },
+    [{ $set: { bookedCount: { $subtract: ['$bookedCount', 1] }, status: 'open' } }],
+    { updatePipeline: true }
+  )
+  req.io.to(String(booking.trainerId)).emit('booking_cancelled', { bookingId: booking._id, slotId: booking.slotId })
+  res.json({ success: true, message: 'Booking cancelled', data: booking })
+}
+
+// ── Shared ───────────────────────────────────────────────────────────────
+
+/** GET /api/schedule/slots/:slotId/verify-access — may the caller join the session room now? */
+export const verifySlotAccess = async (req, res) => {
+  const access = await authorizeVideoRoom(req.user, req.params.slotId)
+  if (!access.ok) {
+    return res.status(403).json({ success: false, canJoin: false, message: access.message, opensAt: access.opensAt })
+  }
+  res.json({ success: true, canJoin: true, role: access.role, startTime: access.slot.startTime, endTime: access.slot.endTime })
 }

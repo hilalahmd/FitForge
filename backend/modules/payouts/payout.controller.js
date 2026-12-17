@@ -1,168 +1,135 @@
+import mongoose from 'mongoose'
 import Payout from './payout.model.js'
 import Trainer from '../trainers/trainer.model.js'
+import { encryptField, decryptField, last4 } from '../../shared/security/fieldCrypto.js'
+import { audit } from '../../shared/utils/audit.logger.js'
+import { badRequest, notFound, conflict } from '../../shared/http/errors.js'
 
-// ==========================================
-// TRAINER: REQUEST PAYOUT
-// ==========================================
+const T = mongoose.trusted
+export const MIN_PAYOUT_INR = 1000
+
+/** List shape: bank account shown as last 4 digits only. */
+const publicPayout = (p) => ({
+  _id: p._id,
+  trainer: p.trainer,
+  amount: p.amount,
+  status: p.status,
+  adminRemarks: p.adminRemarks,
+  processedAt: p.processedAt,
+  createdAt: p.createdAt,
+  bankDetails: {
+    accountName: p.bankDetails?.accountName,
+    bankName: p.bankDetails?.bankName,
+    ifscCode: p.bankDetails?.ifscCode,
+    accountLast4: p.bankDetails?.accountLast4 || ''
+  }
+})
+
+/** POST /api/payouts/request — balance is reserved atomically with the request. */
 export const requestPayout = async (req, res) => {
+  const { amount, bankDetails } = req.body
+  const pending = await Payout.exists({ trainer: req.trainer._id, status: 'pending' })
+  if (pending) throw conflict('You already have a payout request waiting for review')
+
+  const reserved = await Trainer.findOneAndUpdate(
+    { _id: req.trainer._id, 'earnings.balance': T({ $gte: amount }) },
+    { $inc: { 'earnings.balance': -amount } },
+    { returnDocument: 'after' }
+  )
+  if (!reserved) throw badRequest('Your available balance is lower than that amount')
+
   try {
-    const { amount, bankDetails } = req.body;
-    const numAmount = Number(amount);
-    
-    // 1. Validate Amount
-    if (!numAmount || isNaN(numAmount) || numAmount < 1000) {
-      return res.status(400).json({ success: false, message: 'Minimum withdrawal amount is ₹1,000' });
-    }
-
-    // 2. Strict Bank Details Validation
-    if (!bankDetails || typeof bankDetails !== 'object') {
-      return res.status(400).json({ success: false, message: 'Bank details are required' });
-    }
-
-    const { accountName, accountNumber, ifscCode, bankName } = bankDetails;
-
-    if (!accountName || !accountNumber || !ifscCode || !bankName) {
-      return res.status(400).json({ 
-        success: false,
-        message: 'All bank details fields (Bank Name, Account Number, IFSC Code, Account Holder Name) are required' 
-      });
-    }
-
-    const cleanAccNo = accountNumber.toString().trim();
-    if (!/^\d{9,18}$/.test(cleanAccNo)) {
-      return res.status(400).json({ success: false, message: 'Invalid Account Number. Must be between 9 and 18 numeric digits.' });
-    }
-
-    const cleanIfsc = ifscCode.toString().trim().toUpperCase();
-    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(cleanIfsc)) {
-      return res.status(400).json({ success: false, message: 'Invalid IFSC Code. Must be a valid 11-character Indian IFSC code.' });
-    }
-
-    const sanitizedBankDetails = {
-      accountName: accountName.toString().trim(),
-      accountNumber: cleanAccNo,
-      ifscCode: cleanIfsc,
-      bankName: bankName.toString().trim()
-    };
-
-    // 3. Atomically check balance and deduct in ONE operation to prevent concurrency race conditions
-    const updatedTrainer = await Trainer.findOneAndUpdate(
-      { 
-        userId: req.user._id,
-        'earnings.balance': { $gte: numAmount }
-      },
-      {
-        $inc: { 'earnings.balance': -numAmount }
-      },
-      { new: true }
-    );
-
-    if (!updatedTrainer) {
-      return res.status(400).json({ 
-        success: false, 
-        message: 'Insufficient balance or a concurrent withdrawal request is in progress' 
-      });
-    }
-
-    let payout;
-    try {
-      // 4. Create Payout Request
-      payout = await Payout.create({
-        trainer: updatedTrainer._id,
-        amount: numAmount,
-        bankDetails: sanitizedBankDetails,
-        status: 'pending'
-      });
-    } catch (createErr) {
-      // Rollback deducted balance if payout record creation fails
-      await Trainer.findByIdAndUpdate(updatedTrainer._id, {
-        $inc: { 'earnings.balance': numAmount }
-      });
-      throw createErr;
-    }
-
-    res.status(201).json({
-      success: true,
-      message: 'Payout request submitted successfully',
-      payout,
-      newBalance: updatedTrainer.earnings.balance
-    });
-  } catch (error) {
-    console.error('Error requesting payout:', error);
-    res.status(500).json({ success: false, message: error.message || 'Server error' });
+    const payout = await Payout.create({
+      trainer: req.trainer._id,
+      amount,
+      bankDetails: {
+        accountName: bankDetails.accountName,
+        bankName: bankDetails.bankName,
+        ifscCode: bankDetails.ifscCode,
+        accountNumberEnc: encryptField(bankDetails.accountNumber),
+        accountLast4: last4(bankDetails.accountNumber)
+      }
+    })
+    res.status(201).json({ success: true, message: 'Payout requested', payout: publicPayout(payout), newBalance: reserved.earnings.balance })
+  } catch (err) {
+    await Trainer.updateOne({ _id: req.trainer._id }, { $inc: { 'earnings.balance': amount } })
+    throw err
   }
 }
 
-// ==========================================
-// TRAINER: GET OWN PAYOUTS
-// ==========================================
+/** GET /api/payouts/my-payouts */
 export const getTrainerPayouts = async (req, res) => {
-  try {
-    const trainer = await Trainer.findOne({ userId: req.user._id }).lean();
-    if (!trainer) return res.status(404).json({ success: false, message: 'Trainer not found' });
-
-    const payouts = await Payout.find({ trainer: trainer._id }).sort({ createdAt: -1 }).lean();
-    res.json({ success: true, payouts });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message || 'Server error' });
-  }
+  const trainer = await Trainer.findOne({ userId: req.user._id }).select('_id').lean()
+  if (!trainer) return res.json({ success: true, payouts: [] })
+  const payouts = await Payout.find({ trainer: trainer._id }).sort({ createdAt: -1 }).limit(200).lean()
+  res.json({ success: true, payouts: payouts.map(publicPayout) })
 }
 
-// ==========================================
-// ADMIN: GET ALL PAYOUTS
-// ==========================================
+/** GET /api/payouts/all?status= */
 export const getAllPayouts = async (req, res) => {
-  try {
-    const payouts = await Payout.find().populate({
-      path: 'trainer',
-      populate: { path: 'userId', select: 'name email avatar' }
-    }).sort({ createdAt: -1 }).lean();
-
-    res.json({ success: true, payouts });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message || 'Server error' });
-  }
+  const filter = req.query.status ? { status: req.query.status } : {}
+  const payouts = await Payout.find(filter)
+    .populate({ path: 'trainer', select: 'userId name role', populate: { path: 'userId', select: 'name email avatar' } })
+    .sort({ createdAt: -1 })
+    .limit(500)
+    .lean()
+  res.json({ success: true, payouts: payouts.map(publicPayout) })
 }
 
-// ==========================================
-// ADMIN: PROCESS PAYOUT
-// ==========================================
+/** GET /api/payouts/:id/bank-details — full account number, for paying. Needs recent password + audited. */
+export const revealBankDetails = async (req, res) => {
+  const payout = await Payout.findById(req.params.id).select('+bankDetails.accountNumberEnc +bankDetails.accountNumber').lean()
+  if (!payout) throw notFound('Payout not found')
+  const accountNumber = decryptField(payout.bankDetails.accountNumberEnc) || payout.bankDetails.accountNumber || ''
+  await audit(req, 'VIEW_BANK_DETAILS', { model: 'Payout', id: payout._id, label: `₹${payout.amount}` }, `Viewed bank account ending ${last4(accountNumber)}`)
+  res.json({ success: true, bankDetails: { ...publicPayout(payout).bankDetails, accountNumber } })
+}
+
+/**
+ * PATCH /api/payouts/:id/process — { status: processed|rejected, adminRemarks }
+ * pending -> decided is one atomic update; the balance refund (rejected) or the
+ * withdrawn total (processed) is applied only by the request that made that change.
+ */
 export const processPayout = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { status, adminRemarks } = req.body; // 'processed' or 'rejected'
-
-    if (!['processed', 'rejected'].includes(status)) {
-      return res.status(400).json({ success: false, message: 'Invalid status. Must be processed or rejected.' });
-    }
-
-    const payout = await Payout.findById(id).populate('trainer');
-    if (!payout) return res.status(404).json({ success: false, message: 'Payout not found' });
-    if (payout.status !== 'pending') {
-      return res.status(400).json({ success: false, message: 'Payout is already processed or rejected' });
-    }
-
-    payout.status = status;
-    payout.adminRemarks = adminRemarks || '';
-    payout.processedAt = new Date();
-
-    if (status === 'processed') {
-      // Add to withdrawn amount atomically
-      await Trainer.findByIdAndUpdate(payout.trainer._id, {
-        $inc: { 'earnings.withdrawn': payout.amount }
-      });
-    } else if (status === 'rejected') {
-      // Refund the balance to the trainer atomically
-      await Trainer.findByIdAndUpdate(payout.trainer._id, {
-        $inc: { 'earnings.balance': payout.amount }
-      });
-    }
-
-    await payout.save();
-
-    res.json({ success: true, message: `Payout marked as ${status}`, payout });
-  } catch (error) {
-    console.error('Error processing payout:', error);
-    res.status(500).json({ success: false, message: error.message || 'Server error' });
+  const { status, adminRemarks } = req.body
+  const payout = await Payout.findOneAndUpdate(
+    { _id: req.params.id, status: 'pending' },
+    { $set: { status, adminRemarks, processedAt: new Date(), processedBy: req.user._id } },
+    { returnDocument: 'after' }
+  )
+  if (!payout) {
+    throw (await Payout.exists({ _id: req.params.id })) ? conflict('This payout has already been decided') : notFound('Payout not found')
   }
+
+  if (status === 'processed') {
+    await Trainer.updateOne({ _id: payout.trainer }, { $inc: { 'earnings.withdrawn': payout.amount } })
+  } else {
+    await Trainer.updateOne({ _id: payout.trainer }, { $inc: { 'earnings.balance': payout.amount } })
+  }
+
+  const trainer = await Trainer.findById(payout.trainer).populate('userId', 'name email').lean()
+  await audit(req, status === 'processed' ? 'APPROVE_PAYOUT' : 'REJECT_PAYOUT',
+    { model: 'Payout', id: payout._id, label: `${trainer?.userId?.name || 'Coach'} ₹${payout.amount}` },
+    `${status === 'processed' ? 'Paid' : 'Rejected'} ₹${payout.amount}${adminRemarks ? `. Remarks: ${adminRemarks}` : ''}`)
+
+  try {
+    const { default: Notification } = await import('../notifications/notification.model.js')
+    if (trainer?.userId?._id) {
+      await Notification.create({
+        user: trainer.userId._id,
+        title: status === 'processed' ? 'Payout sent' : 'Payout request declined',
+        message: status === 'processed'
+          ? `Your payout of ₹${payout.amount.toLocaleString('en-IN')} was sent to your bank account.`
+          : `Your payout of ₹${payout.amount.toLocaleString('en-IN')} was declined and returned to your balance. ${adminRemarks || ''}`.trim(),
+        type: 'payment',
+        link: '/trainer/earnings'
+      })
+    }
+  } catch (err) {
+    console.error('[payout] notification failed:', err?.message)
+  }
+
+  res.json({ success: true, message: status === 'processed' ? 'Payout marked as paid' : 'Payout rejected and balance returned', payout: publicPayout(payout) })
 }
+
+export { MIN_PAYOUT_INR as minimum }

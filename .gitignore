@@ -39,3 +39,7 @@ scratch/
 repomix-output.*
 *.xml.tmp
 *.tmp
+
+# Local dev database and uploads (backend/scripts/dev-local.js, storage fallback)
+backend/.local-db/
+backend/uploads/

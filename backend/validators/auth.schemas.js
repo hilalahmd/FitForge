@@ -1,48 +1,49 @@
-import { z } from 'zod'
+import { z, email, password, text, objectId, timeZone } from '../middleware/validate.js'
 
-/**
- * loginSchema — validates POST /auth/login request body.
- * Kept intentionally lenient per Risk 3:
- *   - TrainerLoginPage and LoginPage share the same endpoint.
- *   - We validate email format and non-empty password ONLY.
- *   - No password complexity rules here — those belong on register.
- */
-export const loginSchema = z.object({
-  email: z
-    .string({ required_error: 'Email is required.' })
-    .min(1, 'Email is required.')
-    .email('Please enter a valid email address.'),
-
-  password: z
-    .string({ required_error: 'Password is required.' })
-    .min(1, 'Password is required.'),
+export const registerSchema = z.object({
+  name: text(60, 2),
+  email,
+  password,
+  timezone: timeZone.optional()
 })
 
-/**
- * registerSchema — validates POST /auth/register request body.
- * Standardized to 8-character minimum (matches frontend, fixes Risk 1).
- * Backend reads `name` from req.body — AuthContext maps fullName → name (Risk 2 preserved).
- */
-export const registerSchema = z.object({
-  name: z
-    .string({ required_error: 'Name is required.' })
-    .min(2, 'Name must be at least 2 characters.')
-    .max(60, 'Name must be under 60 characters.')
-    .trim(),
+/** Coach sign-up can only ever create a pending trainer or wellness coach. */
+export const registerCoachSchema = registerSchema.extend({
+  role: z.enum(['trainer', 'wellness_coach'])
+})
 
-  email: z
-    .string({ required_error: 'Email is required.' })
-    .min(1, 'Email is required.')
-    .email('Please enter a valid email address.'),
+export const loginSchema = z.object({
+  email,
+  password: z.string().min(1, 'Password is required').max(128)
+})
 
-  password: z
-    .string({ required_error: 'Password is required.' })
-    .min(8, 'Password must be at least 8 characters.')
-    .regex(/[A-Z]/, 'Password must contain at least one uppercase letter.')
-    .regex(/[0-9]/, 'Password must contain at least one number.'),
+export const verifyOtpSchema = z.object({
+  userId: objectId.optional(),
+  email: email.optional(),
+  otp: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code')
+}).refine(v => v.userId || v.email, { message: 'userId or email is required', path: ['email'] })
 
-  // role is optional — defaults to 'user' in the controller
-  role: z
-    .enum(['user', 'trainer', 'wellness_coach', 'admin'])
-    .optional(),
+export const resendOtpSchema = z.object({
+  userId: objectId.optional(),
+  email: email.optional()
+}).refine(v => v.userId || v.email, { message: 'userId or email is required', path: ['email'] })
+
+export const forgotPasswordSchema = z.object({ email })
+
+export const resetPasswordSchema = z.object({
+  token: z.string().regex(/^[0-9a-f]{64}$/i, 'Invalid or expired reset link'),
+  password
+})
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Enter your current password').max(128),
+  newPassword: password
+}).refine(v => v.currentPassword !== v.newPassword, { message: 'Choose a password you have not used here', path: ['newPassword'] })
+
+export const reauthSchema = z.object({
+  password: z.string().min(1, 'Enter your password').max(128)
+})
+
+export const googleSchema = z.object({
+  credential: z.string().min(20).max(4096)
 })

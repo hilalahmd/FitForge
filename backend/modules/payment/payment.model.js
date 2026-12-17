@@ -38,7 +38,17 @@ const paymentSchema = new mongoose.Schema({
     type: String,
     enum: ['pending', 'successful', 'failed'],
     default: 'pending'
-  }
+  },
+  // Settlement bookkeeping. status moves to 'successful' in one atomic update; each side
+  // effect below is claimed by its own atomic flag, so retries (verify + webhook arriving
+  // together, or a crash halfway) complete the work exactly once.
+  settledAt: { type: Date },
+  settledVia: { type: String, enum: ['verify', 'webhook'] },
+  subscriptionApplied: { type: Boolean, default: false },
+  earningsCredited: { type: Boolean, default: false },
+  platformFee: { type: Number, default: 0 },
+  trainerEarning: { type: Number, default: 0 },
+  periodEnd: { type: Date }
 }, { timestamps: true })
 
 // Production Indexes

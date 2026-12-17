@@ -1,386 +1,250 @@
-import Trainer from "../trainers/trainer.model.js";
-import User from '../users/user.model.js';
-import bcrypt from 'bcryptjs';
-import { logAuditAction } from '../../shared/utils/audit.logger.js';
-import Payment from '../payment/payment.model.js';
-import escapeRegex from '../../utils/escapeRegex.js';
+import mongoose from 'mongoose'
+import Trainer from '../trainers/trainer.model.js'
+import User from '../users/user.model.js'
+import Payment from '../payment/payment.model.js'
+import Payout from '../payouts/payout.model.js'
+import { audit } from '../../shared/utils/audit.logger.js'
+import { escapeRegex } from '../../utils/escapeRegex.js'
+import { deleteUserData } from '../users/user.cleanup.js'
+import { disconnectUser } from '../../socket/index.js'
+import { effectiveTier } from '../../shared/security/plans.js'
+import { badRequest, forbidden, notFound, conflict } from '../../shared/http/errors.js'
+
+const T = mongoose.trusted
+
+/** Fields an admin or manager may see about an account. Never secrets. */
+const USER_FIELDS = 'name email role status avatar subscriptionTier subscriptionExpiresAt assignedTrainer isVerified lastActive createdAt authProvider'
+
+const notify = async (userId, title, message, link) => {
+  try {
+    const { default: Notification } = await import('../notifications/notification.model.js')
+    await Notification.create({ user: userId, title, message, type: 'system', link })
+  } catch (err) {
+    console.error('[admin] notification failed:', err?.message)
+  }
+}
+
+// ── Coach applications ───────────────────────────────────────────────────
+
+/** GET /api/admin/trainers?status= */
+export const getAllTrainers = async (req, res) => {
+  const filter = req.query.status ? { status: req.query.status } : {}
+  const trainers = await Trainer.find(filter)
+    .select('-earnings -reviews')
+    .populate('userId', 'name email avatar status')
+    .sort({ createdAt: -1 })
+    .limit(500)
+    .lean()
+  res.json({ success: true, data: trainers })
+}
+
+/** Moves a coach from one of `from` to `to` atomically; returns the updated doc or throws. */
+const transition = async (id, from, set, alreadyMsg) => {
+  const trainer = await Trainer.findOneAndUpdate({ _id: id, status: T({ $in: from }) }, { $set: set }, { returnDocument: 'after' }).populate('userId', 'name email')
+  if (!trainer) throw (await Trainer.exists({ _id: id })) ? conflict(alreadyMsg) : notFound('Coach not found')
+  return trainer
+}
 
 export const approveTrainer = async (req, res) => {
-  try {
-    const trainer = await Trainer.findById(req.params.id)
-    if (!trainer) return res.status(404).json({ message: 'Trainer not found' })
-    if (trainer.status === 'approved') return res.status(400).json({ message: 'Trainer is already approved' })
-
-    trainer.status = 'approved'
-    trainer.approvedBy = req.user._id
-    trainer.approvedAt = new Date()
-    
-    // Give a 30-day free trial upon approval
-    const expiry = new Date()
-    expiry.setDate(expiry.getDate() + 30)
-    trainer.subscriptionExpiresAt = expiry
-
-    await trainer.save()
-
-    await logAuditAction('APPROVE_TRAINER', req.user._id, trainer.userId, 'Approved trainer application')
-
-    res.json({ message: 'Trainer approved', trainer })
-  } catch (error) {
-    res.status(500).json({ message: error.message })
-  }
+  const trainer = await transition(req.params.id, ['pending', 'rejected'], {
+    status: 'approved', approvedBy: req.user._id, approvedAt: new Date(), reviewedBy: req.user._id, reviewedAt: new Date(),
+    rejectionReason: '', subscriptionExpiresAt: new Date(Date.now() + 30 * 86400000) // 30-day free platform trial
+  }, 'This application is not waiting for review')
+  await audit(req, 'APPROVE_TRAINER', { model: 'Trainer', id: trainer._id, label: trainer.userId?.email }, 'Approved coach application')
+  await notify(trainer.userId?._id, 'Application approved', 'Your coach application was approved. Welcome to FitForge!', '/trainer/dashboard')
+  res.json({ success: true, message: 'Coach approved', trainer })
 }
 
 export const rejectTrainer = async (req, res) => {
-  try {
-    const { reason } = req.body
-    if (!reason) return res.status(400).json({ message: 'Rejection reason is required' })
-    
-    const trainer = await Trainer.findById(req.params.id)
-    if (!trainer) return res.status(404).json({ message: 'Trainer not found' })
-    if (trainer.status === 'rejected') return res.status(400).json({ message: 'Trainer is already rejected' })
-
-    trainer.status = 'rejected'
-    trainer.rejectionReason = reason
-    trainer.reviewedBy = req.user._id
-    trainer.reviewedAt = new Date()
-    await trainer.save()
-
-    await logAuditAction('REJECT_TRAINER', req.user._id, trainer.userId, `Rejected trainer application. Reason: ${reason}`)
-
-    res.json({ message: 'Trainer rejected', trainer })
-  } catch (error) {
-    res.status(500).json({ message: error.message })
-  }
+  const { reason } = req.body
+  const trainer = await transition(req.params.id, ['pending'], {
+    status: 'rejected', rejectionReason: reason, reviewedBy: req.user._id, reviewedAt: new Date()
+  }, 'Only pending applications can be rejected')
+  await audit(req, 'REJECT_TRAINER', { model: 'Trainer', id: trainer._id, label: trainer.userId?.email }, `Rejected application. Reason: ${reason}`)
+  await notify(trainer.userId?._id, 'Application needs changes', `Your coach application was not approved: ${reason}. You can update it and resubmit.`, '/trainer/resubmit')
+  res.json({ success: true, message: 'Application rejected', trainer })
 }
 
 export const suspendTrainer = async (req, res) => {
-  try {
-    const { reason } = req.body
-    if (!reason) return res.status(400).json({ message: 'Suspension reason is required' })
-    
-    const trainer = await Trainer.findById(req.params.id)
-    if (!trainer) return res.status(404).json({ message: 'Trainer not found' })
-    if (trainer.status === 'suspended') return res.status(400).json({ message: 'Trainer is already suspended' })
-
-    trainer.status = 'suspended'
-    trainer.reason = reason
-    trainer.suspendedBy = req.user._id
-    trainer.suspendedAt = new Date()
-    await trainer.save()
-
-    await logAuditAction('SUSPEND_TRAINER', req.user._id, trainer.userId, `Suspended trainer. Reason: ${reason}`)
-
-    res.json({ message: 'Trainer suspended', trainer })
-  } catch (error) {
-    res.status(500).json({ message: error.message })
-  }
+  const { reason } = req.body
+  const trainer = await transition(req.params.id, ['approved'], {
+    status: 'suspended', reason, suspendedBy: req.user._id, suspendedAt: new Date()
+  }, 'Only approved coaches can be suspended')
+  disconnectUser(req.io, trainer.userId?._id)
+  await audit(req, 'SUSPEND_TRAINER', { model: 'Trainer', id: trainer._id, label: trainer.userId?.email }, `Suspended coach. Reason: ${reason}`)
+  res.json({ success: true, message: 'Coach suspended', trainer })
 }
 
-/**
- * getAllTrainers — returns all trainer applications for the admin panel.
- * Uses .lean() since we only read data, never call .save() on the results.
- */
-export const getAllTrainers = async (req, res) => {
-  try {
-    const trainers = await Trainer.find()
-      .populate('userId', 'name email avatar')
-      .sort({ createdAt: -1 })
-      .lean()
-    res.json(trainers)
-  } catch (error) {
-    res.status(500).json({ message: error.message })
-  }
+export const reinstateTrainer = async (req, res) => {
+  const trainer = await transition(req.params.id, ['suspended'], { status: 'approved', reason: '' }, 'Only suspended coaches can be reinstated')
+  await audit(req, 'REINSTATE_TRAINER', { model: 'Trainer', id: trainer._id, label: trainer.userId?.email }, req.body.reason ? `Reinstated coach. Note: ${req.body.reason}` : 'Reinstated coach')
+  await notify(trainer.userId?._id, 'Account reinstated', 'Your coach account is active again.', '/trainer/dashboard')
+  res.json({ success: true, message: 'Coach reinstated', trainer })
 }
 
-/**
- * getAdminDashboardStats — returns key platform metrics for the admin home screen.
- * Uses .lean() on read-only queries for performance.
- */
+// ── Dashboard and revenue (admin) ────────────────────────────────────────
+
+const revenueExpr = {
+  $cond: [{ $eq: ['$planTier', 'platform_subscription'] }, '$amount', { $ifNull: ['$platformFee', { $multiply: ['$amount', 0.05] }] }]
+}
+
 export const getAdminDashboardStats = async (req, res) => {
-  try {
-    const totalUsers = await User.countDocuments({ role: 'user' })
-    const activeTrainers = await Trainer.countDocuments({ status: 'approved' })
-    
-    // Calculate Monthly Revenue from Payments via aggregation
-    const startOfMonth = new Date();
-    startOfMonth.setDate(1);
-    startOfMonth.setHours(0, 0, 0, 0);
+  const startOfMonth = new Date()
+  startOfMonth.setUTCDate(1)
+  startOfMonth.setUTCHours(0, 0, 0, 0)
 
-    const [revenueStats] = await Payment.aggregate([
-      {
-        $match: {
-          status: 'successful',
-          createdAt: { $gte: startOfMonth }
-        }
-      },
-      {
-        $group: {
-          _id: null,
-          monthlyRevenue: {
-            $sum: {
-              $cond: [
-                { $eq: ['$planTier', 'platform_subscription'] },
-                '$amount',
-                { $multiply: ['$amount', 0.05] }
-              ]
-            }
-          },
-          subscriptionRevenue: {
-            $sum: {
-              $cond: [
-                { $eq: ['$planTier', 'platform_subscription'] },
-                '$amount',
-                0
-              ]
-            }
-          },
-          commissionRevenue: {
-            $sum: {
-              $cond: [
-                { $eq: ['$planTier', 'platform_subscription'] },
-                0,
-                { $multiply: ['$amount', 0.05] }
-              ]
-            }
-          }
-        }
-      }
-    ]);
+  const [totalUsers, activeTrainers, pendingTrainers, pendingPayouts, [rev], recentRegistrations] = await Promise.all([
+    User.countDocuments({ role: 'user' }),
+    Trainer.countDocuments({ status: 'approved' }),
+    Trainer.countDocuments({ status: 'pending' }),
+    Payout.countDocuments({ status: 'pending' }),
+    Payment.aggregate([
+      { $match: { status: 'successful', createdAt: { $gte: startOfMonth } } },
+      { $group: {
+        _id: null,
+        monthlyRevenue: { $sum: revenueExpr },
+        subscriptionRevenue: { $sum: { $cond: [{ $eq: ['$planTier', 'platform_subscription'] }, '$amount', 0] } },
+        commissionRevenue: { $sum: { $cond: [{ $eq: ['$planTier', 'platform_subscription'] }, 0, revenueExpr] } },
+        grossVolume: { $sum: '$amount' }
+      } }
+    ]),
+    User.find({ role: T({ $ne: 'admin' }) }).sort({ createdAt: -1 }).limit(5).select('name role createdAt status').lean()
+  ])
 
-    const monthlyRevenue = revenueStats?.monthlyRevenue || 0;
-    const subscriptionRevenue = revenueStats?.subscriptionRevenue || 0;
-    const commissionRevenue = revenueStats?.commissionRevenue || 0;
-
-    const recentRegistrations = await User.find()
-      .sort({ createdAt: -1 })
-      .limit(5)
-      .select('name role createdAt status')
-      .lean()
-
-    res.json({
-      totalUsers,
-      activeTrainers,
-      monthlyRevenue,
-      subscriptionRevenue,
-      commissionRevenue,
-      recentRegistrations
-    })
-  } catch (error) {
-    res.status(500).json({ message: error.message })
-  }
-}
-
-export const getAllUsers = async (req, res) => {
-  try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
-    const search = req.query.search || '';
-    const role = req.query.role || 'All Roles';
-    const status = req.query.status || 'All Statuses';
-
-    const filter = { role: { $ne: 'admin' } };
-    
-    if (search) {
-      const sanitizedSearch = escapeRegex(search);
-      filter.$or = [
-        { name: { $regex: sanitizedSearch, $options: 'i' } },
-        { email: { $regex: sanitizedSearch, $options: 'i' } }
-      ];
-    }
-    
-    if (role !== 'All Roles') {
-      const targetRole = role.toLowerCase() === 'client' ? 'user' : role.toLowerCase();
-      filter.role = targetRole;
-    }
-    
-    if (status !== 'All Statuses') {
-      filter.status = status.toLowerCase();
-    }
-
-    const skip = (page - 1) * limit;
-
-    const [users, totalRecords] = await Promise.all([
-      User.find(filter)
-        .select('-password')
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limit)
-        .lean(),
-      User.countDocuments(filter)
-    ]);
-
-    const totalPages = Math.ceil(totalRecords / limit);
-
-    res.json({
-      data: users,
-      pagination: {
-        currentPage: page,
-        totalPages,
-        totalRecords,
-        limit
-      }
-    });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-}
-
-/**
- * getPendingPayouts — returns trainer payout data for the admin panel.
- */
-export const getPendingPayouts = async (req, res) => {
-  try {
-    const approvedTrainers = await Trainer.find({ status: 'approved' })
-      .populate('userId', 'name email')
-      .lean()
-
-    if (!approvedTrainers.length) {
-      return res.json([])
-    }
-
-    const trainerIds = approvedTrainers.map(t => t._id)
-    const clientCounts = await User.aggregate([
-      { $match: { assignedTrainer: { $in: trainerIds }, role: 'user' } },
-      { $group: { _id: '$assignedTrainer', count: { $sum: 1 } } }
-    ])
-
-    const countMap = {}
-    for (const row of clientCounts) {
-      countMap[row._id.toString()] = row.count
-    }
-
-    const payouts = approvedTrainers
-      .map(trainer => {
-        const activeClientsCount = countMap[trainer._id.toString()] || 0
-        const ptPrice = trainer.pricing?.personalTrainingMonthly || 0
-        const currentGross = activeClientsCount * ptPrice
-        const currentNet = Math.round(currentGross * 0.85)
-        if (currentNet <= 0) return null
-        return {
-          _id: trainer._id,
-          name: trainer.userId?.name || 'Unknown',
-          req: currentNet,
-          bank: 'Bank on File',
-          status: 'Pending',
-          date: new Date().toLocaleDateString()
-        }
-      })
-      .filter(Boolean)
-
-    res.json(payouts)
-  } catch (error) {
-    res.status(500).json({ message: error.message })
-  }
-}
-
-export const suspendUser = async (req, res) => {
-  try {
-    const { id } = req.params
-    const user = await User.findById(id)
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' })
-    }
-    
-    // Toggle status
-    user.status = user.status === 'active' ? 'suspended' : 'active'
-    await user.save()
-    
-    const actionName = user.status === 'suspended' ? 'SUSPEND_USER' : 'ACTIVATE_USER'
-    await logAuditAction(actionName, req.user._id, user._id, `Changed user status to ${user.status}`)
-
-    res.json({ message: `User ${user.status} successfully`, user })
-  } catch (error) {
-    res.status(500).json({ message: error.message })
-  }
-}
-
-export const deleteUser = async (req, res) => {
-  try {
-    const { id } = req.params
-    const user = await User.findByIdAndDelete(id)
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' })
-    }
-    
-    await logAuditAction('SUSPEND_USER', req.user._id, user._id, 'Deleted user account')
-
-    res.json({ message: 'User deleted successfully' })
-  } catch (error) {
-    res.status(500).json({ message: error.message })
-  }
+  res.json({
+    success: true,
+    totalUsers, activeTrainers, pendingTrainers, pendingPayouts,
+    monthlyRevenue: rev?.monthlyRevenue || 0,
+    subscriptionRevenue: rev?.subscriptionRevenue || 0,
+    commissionRevenue: rev?.commissionRevenue || 0,
+    grossVolume: rev?.grossVolume || 0,
+    recentRegistrations
+  })
 }
 
 export const getAdminRevenueStats = async (req, res) => {
-  try {
-    const payments = await Payment.find({ status: 'successful' })
-      .populate('user', 'name avatar')
-      .populate({
-        path: 'trainer',
-        populate: { path: 'userId', select: 'name avatar' }
-      })
-      .sort({ createdAt: -1 })
-      .lean();
+  const [totals] = await Payment.aggregate([
+    { $match: { status: 'successful' } },
+    { $group: {
+      _id: null,
+      grossRevenue: { $sum: '$amount' },
+      platformCommission: { $sum: revenueExpr },
+      trainerPayouts: { $sum: { $cond: [{ $eq: ['$planTier', 'platform_subscription'] }, 0, { $subtract: ['$amount', { $ifNull: ['$platformFee', { $multiply: ['$amount', 0.05] }] }] }] } }
+    } }
+  ])
+  const monthly = await Payment.aggregate([
+    { $match: { status: 'successful' } },
+    { $group: {
+      _id: { y: { $year: '$createdAt' }, m: { $month: '$createdAt' } },
+      sub: { $sum: { $cond: [{ $eq: ['$planTier', 'platform_subscription'] }, 1, 0] } },
+      wRev: { $sum: { $cond: [{ $eq: ['$planTier', 'wellness'] }, '$amount', 0] } },
+      ptRev: { $sum: { $cond: [{ $eq: ['$planTier', 'personal_training'] }, '$amount', 0] } },
+      total: { $sum: '$amount' },
+      comm: { $sum: revenueExpr }
+    } },
+    { $sort: { '_id.y': -1, '_id.m': -1 } },
+    { $limit: 24 }
+  ])
+  const transactions = await Payment.find({ status: 'successful' })
+    .select('user trainer planTier amount platformFee createdAt')
+    .populate('user', 'name avatar')
+    .populate({ path: 'trainer', select: 'userId', populate: { path: 'userId', select: 'name avatar' } })
+    .sort({ createdAt: -1 })
+    .limit(200)
+    .lean()
 
-    let grossRevenue = 0;
-    let platformCommission = 0;
-    let trainerPayouts = 0;
-
-    const monthlyDataMap = {};
-
-    payments.forEach(p => {
-      grossRevenue += p.amount;
-
-      let adminCut = 0;
-      let trainerCut = 0;
-
-      const date = new Date(p.createdAt);
-      const monthYear = date.toLocaleString('default', { month: 'short', year: 'numeric' });
-
-      if (!monthlyDataMap[monthYear]) {
-        monthlyDataMap[monthYear] = { month: monthYear, sub: 0, wRev: 0, ptRev: 0, total: 0, comm: 0, net: 0 };
-      }
-
-      const md = monthlyDataMap[monthYear];
-
-      if (p.planTier === 'platform_subscription') {
-        adminCut = p.amount;
-        trainerCut = 0;
-        md.sub += 1;
-        md.total += p.amount;
-        md.comm += p.amount;
-        md.net += p.amount;
-      } else {
-        adminCut = p.amount * 0.05;
-        trainerCut = p.amount * 0.95;
-        
-        md.total += p.amount;
-        md.comm += adminCut;
-        md.net += adminCut;
-
-        if (p.planTier === 'wellness') md.wRev += p.amount;
-        if (p.planTier === 'personal_training') md.ptRev += p.amount;
-      }
-
-      platformCommission += adminCut;
-      trainerPayouts += trainerCut;
-    });
-
-    const reports = Object.values(monthlyDataMap).reverse();
-
-    res.json({
-      success: true,
-      stats: {
-        grossRevenue,
-        platformCommission,
-        trainerPayouts,
-        netRevenue: platformCommission
-      },
-      reports,
-      transactions: payments // Send the full list of populated payments
-    });
-
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
-  }
+  res.json({
+    success: true,
+    stats: {
+      grossRevenue: totals?.grossRevenue || 0,
+      platformCommission: totals?.platformCommission || 0,
+      trainerPayouts: totals?.trainerPayouts || 0,
+      netRevenue: totals?.platformCommission || 0
+    },
+    reports: monthly.map(m => ({
+      month: new Date(Date.UTC(m._id.y, m._id.m - 1, 1)).toLocaleString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' }),
+      sub: m.sub, wRev: m.wRev, ptRev: m.ptRev, total: m.total, comm: m.comm, net: m.comm
+    })),
+    transactions
+  })
 }
 
+// ── Users ────────────────────────────────────────────────────────────────
+
+/** GET /api/admin/users?page&limit&search&role&status */
+export const getAllUsers = async (req, res) => {
+  const { page, limit, search, role, status } = req.query
+  const filter = { role: role ? role : T({ $ne: 'admin' }) }
+  if (req.user.role === 'manager' && role === 'admin') filter.role = '__none__'
+  if (status) filter.status = status
+  if (search) {
+    const rx = escapeRegex(search)
+    filter.$or = [{ name: T({ $regex: rx, $options: 'i' }) }, { email: T({ $regex: rx, $options: 'i' }) }]
+  }
+  const [users, totalRecords] = await Promise.all([
+    User.find(filter).select(USER_FIELDS).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+    User.countDocuments(filter)
+  ])
+  for (const u of users) u.activeTier = effectiveTier(u)
+  res.json({ success: true, data: users, pagination: { currentPage: page, totalPages: Math.ceil(totalRecords / limit), totalRecords, limit } })
+}
+
+/**
+ * Who may change whose account:
+ *  - nobody acts on themselves;
+ *  - managers act only on clients and coaches;
+ *  - the last active admin cannot be suspended or deleted.
+ */
+const loadTargetFor = async (req, { allowAdminTargets }) => {
+  if (String(req.params.id) === String(req.user._id)) throw forbidden('You cannot do this to your own account')
+  const target = await User.findById(req.params.id)
+  if (!target) throw notFound('User not found')
+  if (target.role === 'admin') {
+    if (!allowAdminTargets || req.user.role !== 'admin') throw forbidden('Only another admin can change an admin account')
+    const otherAdmins = await User.countDocuments({ role: 'admin', status: 'active', _id: T({ $ne: target._id }) })
+    if (otherAdmins === 0) throw forbidden('This is the last active admin account')
+  }
+  return target
+}
+
+/** PUT /api/admin/users/:id/suspend — { reason } */
+export const suspendUser = async (req, res) => {
+  const target = await loadTargetFor(req, { allowAdminTargets: true })
+  if (target.status === 'suspended') throw conflict('This account is already suspended')
+  target.status = 'suspended'
+  target.tokenVersion = (target.tokenVersion || 0) + 1
+  await target.save()
+  disconnectUser(req.io, target._id)
+  await audit(req, 'SUSPEND_USER', { model: 'User', id: target._id, label: target.email }, `Suspended account. Reason: ${req.body.reason}`)
+  res.json({ success: true, message: 'Account suspended', user: { _id: target._id, status: target.status } })
+}
+
+/** PUT /api/admin/users/:id/activate — { reason? } */
+export const activateUser = async (req, res) => {
+  const target = await loadTargetFor(req, { allowAdminTargets: true })
+  if (target.status === 'active') throw conflict('This account is already active')
+  target.status = 'active'
+  await target.save()
+  await audit(req, 'ACTIVATE_USER', { model: 'User', id: target._id, label: target.email }, req.body.reason ? `Reactivated account. Note: ${req.body.reason}` : 'Reactivated account')
+  res.json({ success: true, message: 'Account reactivated', user: { _id: target._id, status: target.status } })
+}
+
+/** DELETE /api/admin/users/:id — { reason } admin only; removes the account and its personal data. */
+export const deleteUser = async (req, res) => {
+  const target = await loadTargetFor(req, { allowAdminTargets: true })
+  if (['trainer', 'wellness_coach'].includes(target.role)) {
+    const trainer = await Trainer.findOne({ userId: target._id }).select('earnings').lean()
+    if (trainer && (await Payout.exists({ trainer: trainer._id, status: 'pending' }))) {
+      throw conflict('This coach has a pending payout. Decide it before deleting the account.')
+    }
+    if (trainer?.earnings?.balance > 0) {
+      throw conflict(`This coach still has ₹${trainer.earnings.balance} unpaid. Pay it out before deleting the account.`)
+    }
+  }
+  const summary = await deleteUserData(target)
+  disconnectUser(req.io, target._id)
+  await audit(req, 'DELETE_USER', { model: 'User', id: target._id, label: target.email }, `Deleted ${target.role} account ${target.email}. Reason: ${req.body.reason}. Removed: ${JSON.stringify(summary)}`)
+  res.json({ success: true, message: 'Account deleted', removed: summary })
+}
+
+export { badRequest }

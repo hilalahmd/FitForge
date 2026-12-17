@@ -3,141 +3,84 @@ import WorkoutLog from './workoutLog.model.js';
 import CustomExercise from './customExercise.model.js';
 import { PREDEFINED_EXERCISES } from './exerciseData.js';
 import User from '../users/user.model.js';
-import Trainer from '../trainers/trainer.model.js';
 import escapeRegex from '../../utils/escapeRegex.js';
+import { isClientOf } from '../../shared/security/relationships.js';
+import { forbidden } from '../../shared/http/errors.js';
+import { dayIn, DEFAULT_TZ } from '../../shared/time.js';
 
 /**
- * logProgress — saves or updates a user's progress entry for a given date.
+ * POST /api/progress — { date, weight?, bodyFat?, measurements?, strengthLog? }
+ * One entry per day; fields sent are merged into that day's entry. Body validated in the routes.
  */
 export const logProgress = async (req, res) => {
-  try {
-    const userId = req.user._id;
-    const { date, weight, bodyFat, measurements, strengthLog } = req.body;
+  const userId = req.user._id;
+  const { date, weight, bodyFat, measurements, strengthLog } = req.body;
 
-    // Validate date format
-    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      return res.status(400).json({ success: false, message: 'A valid date in YYYY-MM-DD format is required.' });
-    }
+  const set = {};
+  if (weight !== undefined) set.weight = weight;
+  if (bodyFat !== undefined) set.bodyFat = bodyFat;
+  for (const [k, v] of Object.entries(measurements || {})) set[`measurements.${k}`] = v;
 
-    // Validate weight if provided
-    if (weight !== undefined) {
-      const w = Number(weight);
-      if (isNaN(w) || w <= 0 || w > 500) {
-        return res.status(400).json({ success: false, message: 'weight must be a positive number (in kg).' });
-      }
-    }
+  await ProgressLog.updateOne(
+    { user: userId, date },
+    { $setOnInsert: { user: userId, date }, ...(Object.keys(set).length && { $set: set }) },
+    { upsert: true }
+  );
 
-    // Validate body fat if provided
-    if (bodyFat !== undefined) {
-      const bf = Number(bodyFat);
-      if (isNaN(bf) || bf < 0 || bf > 100) {
-        return res.status(400).json({ success: false, message: 'bodyFat must be between 0 and 100.' });
-      }
-    }
-
-    // Validate strength log if provided
-    if (strengthLog) {
-      if (!strengthLog.exercise || String(strengthLog.exercise).trim() === '') {
-        return res.status(400).json({ success: false, message: 'strengthLog.exercise name is required.' });
-      }
-      for (const field of ['weight', 'reps', 'sets']) {
-        const val = Number(strengthLog[field]);
-        if (isNaN(val) || val <= 0) {
-          return res.status(400).json({ success: false, message: `strengthLog.${field} must be a positive number.` });
-        }
-      }
-    }
-
-    // Find existing log for this date, or create new
-    let log = await ProgressLog.findOne({ user: userId, date });
-    if (!log) {
-      log = new ProgressLog({ user: userId, date });
-    }
-
-    if (weight !== undefined) log.weight = Number(weight);
-    if (bodyFat !== undefined) log.bodyFat = Number(bodyFat);
-    if (measurements) log.measurements = { ...log.measurements.toObject?.() || log.measurements, ...measurements };
-
-    if (strengthLog) {
-      const existingIndex = log.strengthLogs.findIndex(s => s.exercise === strengthLog.exercise);
-      if (existingIndex > -1) {
-        log.strengthLogs[existingIndex] = strengthLog;
-      } else {
-        log.strengthLogs.push(strengthLog);
-      }
-    }
-
-    await log.save();
-    res.status(200).json({ success: true, message: 'Progress logged successfully', log });
-  } catch (error) {
-    res.status(500).json({ success: false, message: 'Server Error' });
+  if (strengthLog) {
+    const entry = {
+      ...strengthLog,
+      estimated1RM: strengthLog.reps === 1 ? strengthLog.weight : Math.round(strengthLog.weight * (1 + strengthLog.reps / 30)),
+      volume: strengthLog.weight * strengthLog.reps * strengthLog.sets
+    };
+    // Replace that exercise's entry for the day, or add it (at most 50 per day).
+    await ProgressLog.updateOne({ user: userId, date }, { $pull: { strengthLogs: { exercise: entry.exercise } } });
+    await ProgressLog.updateOne({ user: userId, date }, { $push: { strengthLogs: { $each: [entry], $slice: -50 } } });
   }
+
+  const log = await ProgressLog.findOne({ user: userId, date }).lean();
+  res.status(200).json({ success: true, message: 'Progress saved', log });
 };
 
 /**
- * getProgressHistory — returns all progress logs for the authenticated user.
+ * GET /api/progress — the user's own history (last year of check-ins and workouts).
  */
 export const getProgressHistory = async (req, res) => {
-  try {
-    const userId = req.user._id;
+  const userId = req.user._id;
+  const [history, user, workouts] = await Promise.all([
+    ProgressLog.find({ user: userId }).sort({ date: -1 }).limit(365).lean(),
+    User.findById(userId).select('bodyMetrics measurements weightHistory').lean(),
+    WorkoutLog.find({ user: userId }).sort({ date: -1 }).limit(365).lean()
+  ]);
 
-    const [history, user, workouts] = await Promise.all([
-      ProgressLog.find({ user: userId }).sort({ date: 1 }).limit(365).lean(),
-      User.findById(userId).select('bodyMetrics measurements weightHistory').lean(),
-      WorkoutLog.find({ user: userId }).sort({ date: 1 }).lean()
-    ]);
-
-    res.status(200).json({ 
-      success: true, 
-      history: history || [],
-      userMetrics: user?.bodyMetrics || null,
-      userMeasurements: user?.measurements || null,
-      userWeightHistory: user?.weightHistory || [],
-      workouts: workouts || []
-    });
-  } catch (error) {
-    res.status(500).json({ success: false, message: 'Server Error' });
-  }
+  res.status(200).json({
+    success: true,
+    history: history.reverse(),
+    userMetrics: user?.bodyMetrics || null,
+    userMeasurements: user?.measurements || null,
+    userWeightHistory: (user?.weightHistory || []).slice(-365),
+    workouts: workouts.reverse()
+  });
 };
 
 /**
- * getClientProgress — returns progress logs for a specific client.
- * SECURITY: Restricted to the trainer assigned to that specific client, or admin/manager.
+ * GET /api/progress/:clientId — a coach reading one of their own clients' progress.
+ * The route already requires an approved coach (req.trainer).
  */
 export const getClientProgress = async (req, res) => {
-  try {
-    const { clientId } = req.params;
-    const reqUser = req.user;
+  const client = await isClientOf(req.trainer, req.params.clientId);
+  if (!client) throw forbidden('This client is not assigned to you');
 
-    // Admin and manager have platform oversight
-    if (reqUser.role === 'admin' || reqUser.role === 'manager') {
-      const history = await ProgressLog.find({ user: clientId })
-        .sort({ date: 1 })
-        .limit(365)
-        .lean();
-      return res.status(200).json({ success: true, history });
-    }
-
-    // Trainers can only view clients assigned directly to them
-    const trainerProfile = await Trainer.findOne({ userId: reqUser._id }).select('_id').lean();
-    if (!trainerProfile) {
-      return res.status(403).json({ success: false, message: 'Trainer profile not found.' });
-    }
-
-    const client = await User.findOne({ _id: clientId, assignedTrainer: trainerProfile._id }).select('_id').lean();
-    if (!client) {
-      return res.status(403).json({ success: false, message: 'Access denied: this client is not assigned to you.' });
-    }
-
-    const history = await ProgressLog.find({ user: clientId })
-      .sort({ date: 1 })
-      .limit(365)
-      .lean();
-
-    res.status(200).json({ success: true, history });
-  } catch (error) {
-    res.status(500).json({ success: false, message: 'Server Error' });
-  }
+  const [history, workouts] = await Promise.all([
+    ProgressLog.find({ user: client._id }).sort({ date: -1 }).limit(365).lean(),
+    WorkoutLog.find({ user: client._id }).sort({ date: -1 }).limit(100).select('title date durationMinutes totalVolume totalSets prBadges').lean()
+  ]);
+  res.status(200).json({
+    success: true,
+    client: { _id: client._id, name: client.name, profilePicture: client.profilePicture || null },
+    history: history.reverse(),
+    workouts
+  });
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -150,13 +93,13 @@ export const getClientProgress = async (req, res) => {
 export const saveWorkoutSession = async (req, res) => {
   try {
     const userId = req.user._id;
-    const { title, date, startTime, endTime, durationMinutes, exercises, notes } = req.body;
+    const { title, date, startTime, endTime, exercises, notes } = req.body;
 
-    if (!exercises || !Array.isArray(exercises) || exercises.length === 0) {
-      return res.status(400).json({ success: false, message: 'At least one exercise is required to log a workout.' });
-    }
-
-    const sessionDate = date || new Date().toISOString().split('T')[0];
+    // Date in the user's own time zone; duration from the clock, not from the client.
+    const sessionDate = date || dayIn(new Date(), req.user.timezone || DEFAULT_TZ);
+    const end = endTime || new Date();
+    const start = startTime && startTime <= end ? startTime : end;
+    const durationMinutes = Math.min(600, Math.max(0, Math.round((end - start) / 60000)));
 
     let totalVolume = 0;
     let totalSets = 0;
@@ -224,7 +167,7 @@ export const saveWorkoutSession = async (req, res) => {
       }
 
       return {
-        exerciseId: ex.exerciseId || ex.id,
+        exerciseId: ex.exerciseId || ex.id || undefined,
         name: ex.name,
         muscle: ex.muscle || 'General',
         equipment: ex.equipment || 'Barbell',
@@ -238,9 +181,9 @@ export const saveWorkoutSession = async (req, res) => {
       user: userId,
       title: title || 'Workout',
       date: sessionDate,
-      startTime: startTime || new Date(),
-      endTime: endTime || new Date(),
-      durationMinutes: Number(durationMinutes) || 0,
+      startTime: start,
+      endTime: end,
+      durationMinutes,
       totalVolume,
       totalSets,
       exercises: processedExercises,
@@ -285,8 +228,7 @@ export const saveWorkoutSession = async (req, res) => {
 
     res.status(201).json({ success: true, message: 'Workout logged successfully!', workout: newWorkout, prBadges });
   } catch (error) {
-    console.error('Error logging workout session:', error);
-    res.status(500).json({ success: false, message: 'Server error logging workout' });
+    throw error;
   }
 };
 
@@ -360,17 +302,17 @@ export const createCustomExercise = async (req, res) => {
     const userId = req.user._id;
     const { name, muscle, equipment } = req.body;
 
-    if (!name || !muscle || !equipment) {
-      return res.status(400).json({ success: false, message: 'Name, muscle, and equipment are required.' });
-    }
-
     const trimmedName = name.trim();
     const existsPredefined = PREDEFINED_EXERCISES.some(e => e.name.toLowerCase() === trimmedName.toLowerCase());
     if (existsPredefined) {
       return res.status(400).json({ success: false, message: 'An exercise with this name already exists in the library.' });
     }
 
-    const existingCustom = await CustomExercise.findOne({ user: userId, name: new RegExp(`^${trimmedName}$`, 'i') });
+    const count = await CustomExercise.countDocuments({ user: userId });
+    if (count >= 200) {
+      return res.status(400).json({ success: false, message: 'You can keep up to 200 custom exercises. Delete one to add another.' });
+    }
+    const existingCustom = await CustomExercise.findOne({ user: userId, name: new RegExp(`^${escapeRegex(trimmedName)}$`, 'i') });
     if (existingCustom) {
       return res.status(400).json({ success: false, message: 'You already added a custom exercise with this name.' });
     }
@@ -404,14 +346,14 @@ export const createCustomExercise = async (req, res) => {
 export const getExerciseAnalytics = async (req, res) => {
   try {
     const userId = req.user._id;
-    const exerciseName = decodeURIComponent(req.params.name);
+    const exerciseName = req.params.name;
 
     const safeRegex = new RegExp(`^${escapeRegex(exerciseName)}$`, 'i');
 
     const workouts = await WorkoutLog.find({
       user: userId,
-      'exercises.name': { $regex: safeRegex }
-    }).sort({ date: -1, createdAt: -1 }).lean();
+      'exercises.name': safeRegex
+    }).sort({ date: -1, createdAt: -1 }).limit(200).lean();
 
     let maxWeight = 0;
     let best1RM = 0;

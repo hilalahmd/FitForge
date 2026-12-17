@@ -1,48 +1,79 @@
-import jwt from 'jsonwebtoken'
 import User from '../modules/users/user.model.js'
+import Manager from '../modules/manager/manager.model.js'
+import Trainer from '../modules/trainers/trainer.model.js'
+import { SESSION_COOKIE, verifySessionToken, hasValidReauth, clearSession } from '../shared/security/session.js'
 
 /**
- * protect — verifies the JWT cookie and loads the user.
- * Uses .lean() so we get a plain JS object (faster, less memory) instead of
- * a full Mongoose document — no .save() is needed in middleware.
+ * Loads the account a session token belongs to, or null when the token is
+ * invalid, revoked (token version changed), or the account is gone, suspended
+ * or unverified. Shared by HTTP `protect` and the Socket.IO handshake.
  */
+export const loadSessionAccount = async (token) => {
+  const payload = verifySessionToken(token)
+  if (!payload) return { error: 'invalid' }
+
+  const Model = payload.kind === 'manager' ? Manager : User
+  const account = await Model.findById(payload.sub).lean()
+  if (!account) return { error: 'gone' }
+  if ((account.tokenVersion || 0) !== payload.tv) return { error: 'revoked' }
+  if (account.status && account.status !== 'active') return { error: 'suspended' }
+  if (payload.kind === 'user' && account.isVerified === false) return { error: 'unverified' }
+
+  account.kind = payload.kind
+  if (payload.kind === 'manager') account.role = 'manager'
+  return { account }
+}
+
+/** protect — requires a valid, current session. */
 export const protect = async (req, res, next) => {
   try {
-    const token = req.cookies.jwt
-
-    if (!token) {
-      return res.status(401).json({ success: false, message: 'Not authorized, no token' })
+    const { account, error } = await loadSessionAccount(req.cookies?.[SESSION_COOKIE])
+    if (!account) {
+      if (error === 'suspended') {
+        clearSession(res)
+        return res.status(403).json({ success: false, code: 'ACCOUNT_SUSPENDED', message: 'Your account has been suspended. Contact support.' })
+      }
+      if (req.cookies?.[SESSION_COOKIE]) clearSession(res)
+      return res.status(401).json({ success: false, code: 'UNAUTHENTICATED', message: 'Please log in to continue' })
     }
-
-    const decoded = jwt.verify(token, process.env.JWT_SECRET)
-    
-    // .lean() returns a plain JS object — faster, no Mongoose overhead
-    // WHY: middleware runs on every request; saving even a few ms matters at scale
-    let user = await User.findById(decoded.userId).select('-password').lean()
-    
-    // Fallback to Manager collection if not found in User
-    if (!user) {
-      const Manager = (await import('../modules/manager/manager.model.js')).default
-      user = await Manager.findById(decoded.userId).select('-password').lean()
-    }
-    
-    // Guard against tokens that reference a deleted user account
-    if (!user) {
-      return res.status(401).json({ success: false, message: 'User account no longer exists' })
-    }
-
-    // Block suspended accounts from accessing any protected route
-    if (user.status === 'suspended') {
-      return res.status(403).json({ success: false, message: 'Your account has been suspended. Contact support.' })
-    }
-
-    req.user = user
+    req.user = account
     next()
-
-  } catch (error) {
-    // Catch jwt.verify errors (expired, invalid signature, etc.)
-    res.status(401).json({ success: false, message: 'Not authorized, invalid token' })
+  } catch (err) {
+    next(err)
   }
+}
+
+/**
+ * requireApprovedTrainer — for trainer-only APIs. The account must be a trainer or
+ * wellness coach with an approved, non-suspended Trainer profile, checked on every
+ * request (approval can be revoked at any time). Attaches req.trainer.
+ */
+export const requireApprovedTrainer = async (req, res, next) => {
+  try {
+    if (!['trainer', 'wellness_coach'].includes(req.user?.role)) {
+      return res.status(403).json({ success: false, message: 'Coach account required' })
+    }
+    const trainer = await Trainer.findOne({ userId: req.user._id }).lean()
+    if (!trainer) {
+      return res.status(403).json({ success: false, code: 'TRAINER_PROFILE_MISSING', message: 'Finish your coach application first' })
+    }
+    if (trainer.status !== 'approved') {
+      return res.status(403).json({ success: false, code: `TRAINER_${trainer.status.toUpperCase()}`, message: trainer.status === 'suspended' ? 'Your coach account is suspended' : 'Your coach account is not approved yet' })
+    }
+    req.trainer = trainer
+    next()
+  } catch (err) {
+    next(err)
+  }
+}
+
+/**
+ * requireReauth — destructive admin/manager actions need the password entered
+ * again within the last 10 minutes (POST /api/auth/reauth).
+ */
+export const requireReauth = (req, res, next) => {
+  if (hasValidReauth(req)) return next()
+  return res.status(401).json({ success: false, code: 'REAUTH_REQUIRED', message: 'Please confirm your password to continue' })
 }
 
 export { restrictTo } from './authorize.js'

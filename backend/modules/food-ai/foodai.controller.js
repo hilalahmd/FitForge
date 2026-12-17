@@ -1,11 +1,48 @@
-import { GoogleGenerativeAI } from '@google/generative-ai'
+import mongoose from 'mongoose'
+import { z } from 'zod'
 import User from '../users/user.model.js'
 import { getGenAI } from '../../config/gemini.js'
 import MealLog from './meallog.model.js'
+import FoodScan from './foodscan.model.js'
 import NutritionLog from '../nutrition/nutrition.model.js'
 import { uploadFile } from '../../shared/services/storage.service.js'
+import { decodeImageDataUri } from '../../middleware/upload.js'
+import { consumeQuota, refundQuota, quotaStatus } from '../../shared/security/quota.js'
+import { effectiveTier } from '../../shared/security/plans.js'
+import { dayIn, dayRange, hourIn, DEFAULT_TZ } from '../../shared/time.js'
+import { AppError, notFound } from '../../shared/http/errors.js'
 
-const MONTHLY_LIMIT = 30;
+const T = mongoose.trusted
+
+/** Parses model output as JSON and validates it; returns null when it does not fit. */
+const parseModelJson = (text, schema) => {
+  try {
+    const cleaned = String(text).replace(/```json|```/g, '').trim()
+    const r = schema.safeParse(JSON.parse(cleaned))
+    return r.success ? r.data : null
+  } catch {
+    return null
+  }
+}
+
+const num = (max) => z.coerce.number().min(0).max(max)
+const dietMealSchema = z.object({
+  name: z.string().max(60), time: z.string().max(20).optional().default(''), items: z.string().max(600),
+  calories: num(5000), protein: num(500), carbs: num(1000), fat: num(500)
+})
+const dietPlanSchema = z.object({
+  dailyCalorieTarget: num(10000),
+  macros: z.object({ protein: num(1000), carbs: num(2000), fat: num(1000) }),
+  estimatedBodyFatPercent: z.coerce.number().min(2).max(70).nullable().optional(),
+  bodyFatNote: z.string().max(500).nullable().optional(),
+  days: z.array(z.object({ day: z.string().max(20), meals: z.array(dietMealSchema).min(1).max(8) })).min(1).max(7),
+  closingNote: z.string().max(800).optional().default('')
+})
+const foodAnalysisSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  calories: num(5000).transform(Math.round),
+  macros: z.object({ protein: num(500), carbs: num(1000), fat: num(500) })
+})
 
 function calculateBodyFat({ gender, height, neck, waist, hip }) {
   // us navy formula
@@ -85,33 +122,33 @@ Respond ONLY in this exact JSON format, no markdown, no backticks, no extra text
 Note: the "days" array should contain exactly 7 objects representing Day 1 through Day 7 of meals.`
 }
 
+/**
+ * POST /api/food-ai/generate-diet — body validated in foodai.routes.js.
+ * Falls back to a locally computed plan when the model is unavailable or returns
+ * something that does not fit the schema, so the user still gets a real plan.
+ */
 export const generateFreeDietPlan = async (req, res) => {
+  const user = await User.findById(req.user._id)
+  if (!user) throw notFound('Account not found')
+
+    // Monthly allowance: 3 plans on the free tier, 30 on a paid plan (shared/security/quota.js).
+    const quotaKind = effectiveTier(req.user) === 'free' ? 'diet_free' : 'diet_paid'
+  let quota
   try {
-    const genAI = getGenAI()
-    const user = await User.findById(req.user._id)
-    if (!user) return res.status(404).json({ message: 'User not found' })
-
-    const now = new Date()
-    const resetDate = new Date(user.dietGenerationResetDate)
-    const monthsPassed = (now.getFullYear() - resetDate.getFullYear()) * 12 + (now.getMonth() - resetDate.getMonth())
-
-    if (monthsPassed >= 1) {
-      user.dietGenerationCount = 0
-      user.dietGenerationResetDate = now
-    }
-
-    if (user.dietGenerationCount >= MONTHLY_LIMIT) {
-      return res.status(403).json({ 
-        message: `You've used all ${MONTHLY_LIMIT} free diet plans this month. Upgrade to Wellness for unlimited access.`,
-        limitReached: true
+    quota = await consumeQuota(req.user, quotaKind)
+  } catch (err) {
+    if (err?.status !== 429) throw err
+    return res.status(429).json({
+        success: false,
+        limitReached: true,
+        message: quotaKind === 'diet_free'
+          ? 'You have used your 3 free diet plans this month. A coaching plan raises this to 30 a month.'
+          : 'You have generated 30 diet plans this month. The allowance resets next month.'
       })
     }
 
+  try {
     const { gender, age, height, weight, country, goal, dietPref, measurements } = req.body
-
-    if (!gender || !age || !height || !weight || !country || !goal || !dietPref) {
-      return res.status(400).json({ message: 'Missing required fields' })
-    }
 
     // Input sanitization against prompt injection
     const cleanCountry = String(country).slice(0, 50).replace(/[^\w\s-]/gi, '').trim() || 'Global'
@@ -128,7 +165,7 @@ export const generateFreeDietPlan = async (req, res) => {
       hip: Number(measurements?.hip)
     })
 
-    const isSubscribed = req.user.subscriptionTier === 'wellness' || req.user.subscriptionTier === 'personal_training'
+    const isSubscribed = effectiveTier(req.user) !== 'free'
     const prompt = buildPrompt({
       gender: cleanGender,
       age: Number(age) || 25,
@@ -142,17 +179,11 @@ export const generateFreeDietPlan = async (req, res) => {
 
     let dietPlan
     try {
-      const model = genAI.getGenerativeModel({ model: 'gemini-flash-latest' })
+      if (!process.env.GEMINI_API_KEY) throw new Error('Gemini is not configured')
+      const model = getGenAI().getGenerativeModel({ model: 'gemini-flash-latest' })
       const result = await model.generateContent(prompt)
-      const text = result.response.text()
-      const cleaned = text.replace(/```json|```/g, '').trim()
-      dietPlan = JSON.parse(cleaned)
-      
-      // Legacy compatibility: If AI still returns "meals" instead of "days", wrap it
-      if (dietPlan.meals && !dietPlan.days) {
-        dietPlan.days = [{ day: "Day 1", meals: dietPlan.meals }]
-        delete dietPlan.meals
-      }
+      dietPlan = parseModelJson(result.response.text(), dietPlanSchema)
+      if (!dietPlan) throw new Error('model output did not match the diet plan schema')
     } catch (aiError) {
       console.warn("Gemini API call failed, generating locally computed diet plan:", aiError.message)
       
@@ -332,170 +363,120 @@ export const generateFreeDietPlan = async (req, res) => {
       }
     }
 
-    user.dietGenerationCount += 1
     user.country = cleanCountry
-    user.bodyMetrics = {
-      ...user.bodyMetrics,
-      height, weight, age, gender: cleanGender, goal: cleanGoal,
-      calorieTarget: dietPlan.dailyCalorieTarget
-    }
-    if (measurements) {
-      user.measurements = {
-        neck: Number(measurements.neck) || undefined,
-        waist: Number(measurements.waist) || undefined,
-        navel: Number(measurements.navel) || undefined,
-        arm: Number(measurements.arm) || undefined,
-        wrist: Number(measurements.wrist) || undefined,
-        hip: Number(measurements.hip) || undefined,
-        thigh: Number(measurements.thigh) || undefined
-      }
+    user.set({
+      'bodyMetrics.height': Number(height),
+      'bodyMetrics.weight': Number(weight),
+      'bodyMetrics.age': Number(age),
+      'bodyMetrics.gender': cleanGender.toLowerCase(),
+      'bodyMetrics.goal': cleanGoal,
+      'bodyMetrics.calorieTarget': Math.round(dietPlan.dailyCalorieTarget)
+    })
+    for (const [k, v] of Object.entries(measurements || {})) {
+      if (Number.isFinite(v) && v > 0) user.set(`measurements.${k}`, v)
     }
     await user.save()
 
     res.json({
+      success: true,
       dietPlan,
-      generationsRemaining: MONTHLY_LIMIT - user.dietGenerationCount
+      generationsRemaining: quota.remaining,
+      monthlyLimit: quota.limit
     })
 
   } catch (error) {
-    console.error('Diet generation error:', error)
-    res.status(500).json({ 
-      message: 'Failed to generate diet plan. Please try again.'
-    })
+    await refundQuota(req.user, quotaKind).catch(() => {})
+    throw error
   }
 }
 
+/**
+ * POST /api/food-ai/analyze-image — { imageBase64: data URI }
+ * Paid feature with a daily per-user quota. Only JPEG/PNG/WebP, checked from the bytes.
+ * The analysis is stored as a short-lived scan; logging the meal refers to it by id,
+ * so the client never supplies an image URL or base64 for the meal log.
+ */
 export const analyzeFoodImage = async (req, res) => {
+  const { buffer, mime } = await decodeImageDataUri(req.body.imageBase64, { maxBytes: 4 * 1024 * 1024 })
+  if (!process.env.GEMINI_API_KEY) throw new AppError(503, 'Food AI is not available right now')
+  await consumeQuota(req.user, 'food_scan')
+
+  let analysis
   try {
-    const { imageBase64 } = req.body
-    if (!imageBase64) {
-      return res.status(400).json({ message: 'No image provided.' })
-    }
-
-    const matches = imageBase64.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/)
-    if (!matches || matches.length !== 3) {
-      return res.status(400).json({ message: 'Invalid image format. Expected base64 data URI.' })
-    }
-
-    const mimeType = matches[1]
-    const data = matches[2]
-
-    const buffer = Buffer.from(data, 'base64')
-    const fileObj = { buffer }
-    
-    const uploadResult = await uploadFile(fileObj, 'food-scans')
-    console.log("Image saved in Cloudinary! URL:", uploadResult.url)
-
-    const genAI = getGenAI()
-    const model = genAI.getGenerativeModel({ model: 'gemini-flash-latest' })
-
-    const prompt = `You are an expert nutritionist and food recognition AI.
-Analyze this image and identify the food. Provide an estimation of the nutritional macros.
-Respond ONLY in this exact JSON format, no markdown, no backticks:
-{
-  "name": "Name of the food (e.g., Grilled Chicken Salad)",
-  "calories": 350,
-  "macros": {
-    "protein": 30,
-    "carbs": 10,
-    "fat": 15
+    const model = getGenAI().getGenerativeModel({ model: 'gemini-flash-latest' })
+    const prompt = `You are a nutrition assistant. Identify the main food in this photo and estimate its nutrition for the portion shown.
+Respond ONLY with JSON in exactly this shape, no markdown:
+{"name": "Grilled chicken salad", "calories": 350, "macros": {"protein": 30, "carbs": 10, "fat": 15}}
+If the photo does not show food, respond with {"name": "Not food", "calories": 0, "macros": {"protein": 0, "carbs": 0, "fat": 0}}.`
+    const result = await model.generateContent([prompt, { inlineData: { data: buffer.toString('base64'), mimeType: mime } }])
+    analysis = parseModelJson(result.response.text(), foodAnalysisSchema)
+  } catch (err) {
+    console.error('[food-ai] analysis failed:', err?.message)
   }
-}`
-
-    const result = await model.generateContent([
-      prompt,
-      { inlineData: { data, mimeType } }
-    ])
-
-    const text = result.response.text()
-    const cleaned = text.replace(/```json|```/g, '').trim()
-    const analysis = JSON.parse(cleaned)
-    res.json({ analysis })
-
-  } catch (error) {
-    console.error('Image analysis error:', error)
-    return res.status(503).json({
-      message: 'Food AI is temporarily unavailable. Please try again in a moment.'
-    })
+  if (!analysis) {
+    await refundQuota(req.user, 'food_scan')
+    throw new AppError(503, 'We could not analyse that photo. Please try again with a clearer picture.')
   }
+  if (analysis.name === 'Not food') {
+    return res.json({ success: true, analysis, notFood: true })
+  }
+
+  let imageUrl = null
+  try {
+    imageUrl = (await uploadFile({ buffer, detectedMime: mime }, 'meals')).url
+  } catch (err) {
+    console.error('[food-ai] image upload failed, logging without a photo:', err?.message)
+  }
+  const scan = await FoodScan.create({ userId: req.user._id, imageUrl, analysis })
+  res.json({ success: true, analysis, scanId: scan._id, imageUrl, quota: await quotaStatus(req.user, 'food_scan') })
 }
 
+const SLOTS = ['Breakfast', 'Lunch', 'Dinner', 'Snacks']
+const slotForHour = (h) => (h >= 5 && h < 11 ? 0 : h >= 11 && h < 16 ? 1 : h >= 16 && h < 22 ? 2 : 3)
+
+/**
+ * POST /api/food-ai/log — { name, calories, macros, scanId?, mealSlot? }
+ * The day and default meal slot come from the user's own time zone.
+ */
 export const logMeal = async (req, res) => {
-  try {
-    const { name, calories, macros, imageUrl } = req.body
-
-    const meal = await MealLog.create({
-      userId: req.user._id,
-      name,
-      calories,
-      macros,
-      imageUrl
-    })
-
-    // Seamless sync to Daily Nutrition Tracker (NutritionLog)
-    try {
-      const today = new Date().toISOString().split('T')[0]
-      let nutritionLog = await NutritionLog.findOne({ user: req.user._id, date: today })
-      if (!nutritionLog) {
-        nutritionLog = await NutritionLog.create({
-          user: req.user._id,
-          date: today,
-          meals: [
-            { name: 'Breakfast', items: [] },
-            { name: 'Lunch', items: [] },
-            { name: 'Dinner', items: [] },
-            { name: 'Snacks', items: [] }
-          ]
-        })
-      }
-
-      // Slot by time of day: morning -> Breakfast, mid-day -> Lunch, evening -> Dinner, night -> Snacks
-      const currentHour = new Date().getHours()
-      let slotIndex = 3
-      if (currentHour >= 5 && currentHour < 11) slotIndex = 0
-      else if (currentHour >= 11 && currentHour < 16) slotIndex = 1
-      else if (currentHour >= 16 && currentHour < 22) slotIndex = 2
-
-      if (nutritionLog.meals && nutritionLog.meals[slotIndex]) {
-        nutritionLog.meals[slotIndex].items.push({
-          name: name || 'AI Logged Food',
-          calories: Number(calories) || 0,
-          protein: Number(macros?.protein) || 0,
-          carbs: Number(macros?.carbs) || 0,
-          fat: Number(macros?.fat) || 0
-        })
-        await nutritionLog.save()
-      }
-    } catch (syncErr) {
-      console.warn('Sync to NutritionLog failed silently:', syncErr)
-    }
-
-    res.status(201).json(meal)
-  } catch (error) {
-    console.error('Error logging meal:', error)
-    res.status(500).json({ message: 'Failed to log meal. Please try again.' })
+  const { name, calories, macros, scanId, mealSlot } = req.body
+  const tz = req.user.timezone || DEFAULT_TZ
+  let imageUrl = null
+  if (scanId) {
+    const scan = await FoodScan.findOne({ _id: scanId, userId: req.user._id }).lean()
+    if (!scan) throw notFound('That scan has expired. Please scan the meal again.')
+    imageUrl = scan.imageUrl
   }
+
+  const meal = await MealLog.create({ userId: req.user._id, name, calories, macros, imageUrl })
+
+  const today = dayIn(new Date(), tz)
+  const slotIndex = mealSlot ? SLOTS.indexOf(mealSlot) : slotForHour(hourIn(new Date(), tz))
+  await NutritionLog.updateOne(
+    { user: req.user._id, date: today },
+    { $setOnInsert: { user: req.user._id, date: today, meals: SLOTS.map(n => ({ name: n, items: [] })) } },
+    { upsert: true }
+  )
+  await NutritionLog.updateOne(
+    { user: req.user._id, date: today },
+    { $push: { [`meals.${slotIndex}.items`]: { name, calories, protein: macros.protein, carbs: macros.carbs, fat: macros.fat } } }
+  )
+  res.status(201).json({ success: true, data: meal, slot: SLOTS[slotIndex], date: today })
 }
 
+/** GET /api/food-ai/history?date=YYYY-MM-DD (user's time zone) */
 export const getMealHistory = async (req, res) => {
-  try {
-    const { date } = req.query
-    let query = { userId: req.user._id }
-
-    if (date) {
-      const startDate = new Date(date)
-      startDate.setHours(0, 0, 0, 0)
-      
-      const endDate = new Date(date)
-      endDate.setHours(23, 59, 59, 999)
-
-      query.loggedAt = { $gte: startDate, $lte: endDate }
-    }
-
-    const meals = await MealLog.find(query).sort({ loggedAt: -1 })
-    res.json(meals)
-  } catch (error) {
-    console.error('Error fetching meal history:', error)
-    res.status(500).json({ message: 'Failed to fetch meal history. Please try again.' })
+  const filter = { userId: req.user._id }
+  if (req.query.date) {
+    const { start, end } = dayRange(req.query.date, req.user.timezone || DEFAULT_TZ)
+    filter.loggedAt = T({ $gte: start, $lt: end })
   }
+  const meals = await MealLog.find(filter).sort({ loggedAt: -1 }).limit(200).lean()
+  res.json({ success: true, data: meals })
+}
+
+/** GET /api/food-ai/quota — what the user has left. */
+export const getQuota = async (req, res) => {
+  const dietKind = effectiveTier(req.user) === 'free' ? 'diet_free' : 'diet_paid'
+  res.json({ success: true, foodScan: await quotaStatus(req.user, 'food_scan'), dietPlans: await quotaStatus(req.user, dietKind) })
 }

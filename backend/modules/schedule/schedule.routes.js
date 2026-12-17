@@ -1,64 +1,52 @@
 import express from 'express'
-import { protect } from '../../middleware/authenticate.js'
-import { restrictTo } from '../../middleware/authorize.js'
-
+import { protect, restrictTo, requireApprovedTrainer } from '../../middleware/authenticate.js'
+import { requireFeature } from '../../shared/security/plans.js'
+import { validate, z, objectId, isoDate, text, timeZone } from '../../middleware/validate.js'
+import { bookingLimiter, writeLimiter } from '../../middleware/rateLimits.js'
 import {
-  createSlots,
-  getMySlots,
-  cancelSlot,
-  getOpenSlots,
-  requestBooking,
-  getMyBookings,
-  cancelBooking,
-  getSlotBookings,
-  respondToBooking,
-  getMyTrainerUserId,
-  verifySlotAccess
+  createSlots, getMySlots, cancelSlot, getOpenSlots, requestBooking, getMyBookings, cancelBooking,
+  getSlotBookings, getIncomingBookings, respondToBooking, getMyTrainerUserId, verifySlotAccess
 } from './schedule.controller.js'
 
 const router = express.Router()
-
-// Ella schedule routes-um login cheytathu mathram access
 router.use(protect)
 
-// ── TRAINER ROUTES ──────────────────────────────────────────────────────────
+const slotIdParam = { params: z.object({ slotId: objectId }) }
+const bookingIdParam = { params: z.object({ bookingId: objectId }) }
 
-// POST /api/schedule/slots — Trainer working hours → 1-hour slots auto-generate
-router.post('/slots', restrictTo('trainer', 'wellness_coach'), createSlots)
+// Live sessions are a personal-training feature: wellness coaches never get slots.
+const coach = [restrictTo('trainer'), requireApprovedTrainer]
 
-// GET /api/schedule/slots/my — Trainer swantham slots kaanuunn
-router.get('/slots/my', restrictTo('trainer', 'wellness_coach'), getMySlots)
+router.post('/slots', ...coach, writeLimiter, validate({
+  body: z.object({
+    date: isoDate,
+    workStart: z.coerce.number().int().min(0).max(23),
+    workEnd: z.coerce.number().int().min(1).max(24),
+    capacity: z.coerce.number().int().min(1).max(3),
+    timezone: timeZone.optional()
+  }).refine(v => v.workEnd > v.workStart, { message: 'End hour must be after start hour', path: ['workEnd'] })
+    .refine(v => v.workEnd - v.workStart <= 14, { message: 'Add at most 14 hours at a time', path: ['workEnd'] })
+}), createSlots)
 
-// PATCH /api/schedule/slots/:slotId/cancel — Trainer slot cancel cheyyunnu
-router.patch('/slots/:slotId/cancel', restrictTo('trainer', 'wellness_coach'), cancelSlot)
+router.get('/slots/my', ...coach, validate({ query: z.object({ date: isoDate.optional() }) }), getMySlots)
+router.patch('/slots/:slotId/cancel', ...coach, validate({ ...slotIdParam, body: z.object({ reason: text(300).optional() }) }), cancelSlot)
+router.get('/bookings/slot/:slotId', ...coach, validate(slotIdParam), getSlotBookings)
+router.get('/bookings/incoming', ...coach, validate({ query: z.object({ status: z.enum(['pending', 'accepted', 'rejected', 'cancelled']).optional() }) }), getIncomingBookings)
+router.patch('/bookings/:bookingId/respond', ...coach, validate({
+  ...bookingIdParam,
+  body: z.discriminatedUnion('action', [
+    z.object({ action: z.literal('accept') }),
+    z.object({ action: z.literal('reject'), rejectionReason: text(300, 3) })
+  ])
+}), respondToBooking)
 
-// GET /api/schedule/bookings/slot/:slotId — Trainer oru slot-nte bookings kaanuunn
-router.get('/bookings/slot/:slotId', restrictTo('trainer', 'wellness_coach'), getSlotBookings)
+router.get('/slots/:slotId/verify-access', validate(slotIdParam), verifySlotAccess)
 
-// PATCH /api/schedule/bookings/:bookingId/respond — Trainer accept/reject
-router.patch('/bookings/:bookingId/respond', restrictTo('trainer', 'wellness_coach'), respondToBooking)
-
-// ── SHARED ROUTES (Trainer & Client) ─────────────────────────────────────────
-
-// GET /api/schedule/slots/:slotId/verify-access — Video call room access check
-router.get('/slots/:slotId/verify-access', verifySlotAccess)
-
-// ── CLIENT ROUTES ────────────────────────────────────────────────────────────
-
-// GET /api/schedule/my-trainer-id — Client-nte assigned trainer-nte User ID get cheyyan
+const client = [restrictTo('user'), requireFeature('live_sessions')]
 router.get('/my-trainer-id', restrictTo('user'), getMyTrainerUserId)
-
-// GET /api/schedule/slots?trainerId=xxx&date=xxx — Client open slots browse cheyyunnu
-router.get('/slots', restrictTo('user'), getOpenSlots)
-
-// POST /api/schedule/bookings — Client booking request submit cheyyunnu (atomic)
-router.post('/bookings', restrictTo('user'), requestBooking)
-
-// GET /api/schedule/bookings/my — Client swantham bookings kaanuunn
+router.get('/slots', ...client, validate({ query: z.object({ trainerId: objectId.optional(), date: isoDate.optional() }) }), getOpenSlots)
+router.post('/bookings', ...client, bookingLimiter, validate({ body: z.object({ slotId: objectId, clientNote: text(500).optional() }) }), requestBooking)
 router.get('/bookings/my', restrictTo('user'), getMyBookings)
-
-// PATCH /api/schedule/bookings/:bookingId/cancel — Client cancel cheyyunnu
-router.patch('/bookings/:bookingId/cancel', restrictTo('user'), cancelBooking)
-
+router.patch('/bookings/:bookingId/cancel', restrictTo('user'), validate(bookingIdParam), cancelBooking)
 
 export default router

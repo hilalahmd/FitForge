@@ -1,0 +1,134 @@
+# FitForge upgrade — progress log
+
+Branch: `upgrade/security-ux-hardening` (from `redesign/fitforge-editorial`). Nothing pushed, merged or deployed.
+Baseline commit: `191df43` (snapshot of the uncommitted redesign work; `backend/scripts/seed-demo-accounts.js` held back because it hardcoded a shared password).
+
+## Current phase
+Phase 1 (security, backend) — **done and committed**. Phase 2 (frontend/backend agreement) is next.
+Frontend parts of findings 12, 27 and 29 (apiClient CSRF header, REAUTH and 402 handling, localStorage, redirect param, copy_images.js, TURN config, socket URL) are done in Phase 2 because they need the shared apiClient.
+
+## How to resume
+1. Read this file, then `docs/audit/security-findings.md`, `docs/audit/api-contract.md`, `docs/audit/component-contract.md`.
+2. `cd backend && npm test` (vitest + supertest + in-memory MongoDB; no real DB, email, AI or payment calls).
+3. Continue with the first finding whose status is not `fixed`.
+4. Run the app locally without touching the Atlas DB: `cd backend && SEED_PASSWORD='<choose one>' npm run dev:local`, then `cd frontend && npm run dev`. Seeded logins are `admin@fitforge.local`, `manager@`, `trainer@`, `coach@`, `pending.trainer@`, `client.free@`, `client.wellness@`, `client.pt@` (all `@fitforge.local`, password = SEED_PASSWORD). OTP and reset emails are printed in the API console.
+
+## Environment safety (decided in Phase 0)
+- `backend/.env` points at a MongoDB Atlas cluster (db `FitForge`). It could be production, so **nothing in this upgrade connects to it**. Local runs and tests use `mongodb-memory-server`, started by `backend/scripts/dev-local.js` / the test setup, with `MONGODB_URI` overridden in the process env (dotenv never overrides existing vars).
+- Razorpay keys in `backend/.env` are test keys (`rzp_test_`).
+- Local runs blank the AI, Cloudinary and email credentials and set `EMAIL_TRANSPORT=console`, so no paid API or real email is used.
+- **Secret exposure found:** `backend/.env` was committed in `d65a720`/`af2fc90` (removed in `ef9b6b4`), all on `origin/main`. The current `MONGODB_URI` (which includes the DB password) is identical to the committed one, so it is in public git history if the GitHub repo is public. Owner action O1.
+
+## Baseline (Phase 0)
+| Check | Backend | Frontend |
+|---|---|---|
+| npm audit | 18 (3 critical, 10 high, 5 moderate) | 20 (2 critical, 12 high, 6 moderate) |
+| lint | no linter configured | 0 errors, 319 warnings |
+| build | n/a | passes |
+| tests | none | none |
+
+Backend audit after upgrades (mongoose 9.13.6, nodemailer 10.6.7, zod 4.6.7, multer 2.5.0, express-rate-limit 8, nodemon pinned 3.1.11): **0 vulnerabilities**.
+
+## Audit documents
+- `docs/audit/security-findings.md` — every numbered finding confirmed with file:line, plus new findings N1–N20.
+- `docs/audit/api-contract.md` — 131 call sites (124 raw fetch): 93 OK, 38 mismatches; 12 backend routes with no caller; socket events table.
+- `docs/audit/component-contract.md` — shared component props, undefined CSS classes, missing assets, a11y smells (pending agent).
+
+## Architecture decisions
+- `backend/app.js` builds the Express app (importable by tests); `backend/server.js` only boots (env check, DB, sockets, listen). Socket.IO code moves to `backend/socket/`.
+- `mongoose.set('sanitizeFilter', true)` globally. **Every legitimate operator filter must be wrapped in `mongoose.trusted()`** (imported as `T`), otherwise Mongoose rewrites `{ $gt: x }` to `{ $eq: { $gt: x } }` and the query silently matches nothing.
+- `middleware/validate.js`: `validate({ body, params, query })` with zod 4; parsed values replace raw ones (unknown keys stripped). Express 5: missing body treated as `{}`, parsed query defined as own property. `rejectOperatorKeys` blocks `$`-keys and `__proto__` globally.
+- One password rule (`validate.js#password`): 8–128 chars, upper, lower, digit — used by register, reset and change.
+- `shared/http/errors.js`: `AppError` + helpers; `errorHandler` returns generic text for unexpected errors and logs detail with a request id. Controllers may `throw` (Express 5 forwards async errors).
+- Sessions (`shared/security/session.js`): HS256 pinned; payload `{ sub, kind: 'user'|'manager', role, tv }`; `tv` must equal account `tokenVersion` (bumped on password change/reset, logout-all, and when Google takes over an unverified account). Admin/manager sessions 8h, others 7d. Cookie `SameSite=Lax` (configurable; `none` forces Secure).
+- CSRF (`middleware/csrf.js`): unsafe methods need `X-Requested-With: fetch`; a present Origin must be allowlisted. Razorpay webhook exempt (signature-authenticated). Frontend `apiClient` must send the header.
+- Step-up auth: `POST /api/auth/reauth` sets a 10-minute `ff_reauth` cookie; `requireReauth` guards destructive admin/manager actions (API returns `code: 'REAUTH_REQUIRED'`).
+- OTPs and reset tokens stored as HMAC-SHA256 (keyed with JWT_SECRET), single use, reset token consumed atomically.
+- Plans (`shared/security/plans.js`): free / wellness (coach chat, Food AI, AI assistant) / personal_training (+ bookings, video). `subscriptionExpiresAt` added; expired = free. Legacy paid users without a date keep access until `npm run migrate:subscriptions` runs (owner action O4).
+- Coach sign-up: `POST /api/auth/register-coach` (role trainer|wellness_coach only). Pending/rejected coaches can log in (to see status / resubmit); trainer APIs need `requireApprovedTrainer`. Suspended coaches cannot log in.
+- Email: `EMAIL_TRANSPORT=smtp|console|memory` (console/memory refused in production).
+- Legacy `/api/sessions` (modules/video) **deleted**; My Coach moves to `/api/schedule` in Phase 2.
+- AI quotas (`shared/security/quota.js`, per user, atomic, refunded when the provider fails): food scan 25/day, AI chat 60/day, physique analysis 5/day, projected image 3/day, diet plan 3/month free and 30/month paid.
+- Food AI: the photo analysis is stored as a 24-hour `FoodScan`; logging a meal refers to `scanId`, so clients never send image URLs or base64 to the meal log. Meal date and slot come from the user's time zone.
+- Physique preview (`/api/transformation`): needs `consent: true`; the photo is never stored (the client sends it again for each projected image); prompts are fixed server text; projected images are cached in memory for 30 minutes only; analysis text kept 24 hours.
+- Nutrition: reading a day never creates a document; writes allowed only from 2 years ago to tomorrow (user's time zone); meal index 0–3.
+- Seed (`scripts/seed.js`): password only from `SEED_PASSWORD`; refuses production and any non-localhost database unless `SEED_ALLOW_REMOTE=I_UNDERSTAND`. The old `seed-demo-accounts.js` (hardcoded password, never committed) is deleted.
+- Migrations (`scripts/migrate-*.js`) default to a dry run; writing needs `--apply` and `MIGRATION_CONFIRM=<database name>`.
+- Production wiring (#29): the frontend calls `/api` on its own domain (Vercel rewrite), so the session cookie is first-party and `SameSite=Lax` works without CSRF tokens. Socket.IO goes through a `/socket.io` rewrite (long-polling; Vercel rewrites cannot upgrade to WebSocket). For WebSocket transport, serve the socket from `api.<domain>` and set `COOKIE_DOMAIN=.<domain>` (same site, so Lax still applies).
+
+## Findings status
+Legend: fixed (test) · fixed, frontend in Phase 2 · not reproducible (reason) · deferred (reason). Tests live in `backend/tests/` (89 passing).
+
+| # | Finding | Status |
+|---|---|---|
+| 1 | Reset-token operator injection; validation; sanitizeFilter; hashed single-use secrets | fixed (auth.test: injection, hashed reset/OTP, single use; authz.test: query operators) |
+| 2 | Google sign-in takeover / skipped coach checks | fixed (auth.test: Google cases) |
+| 3 | Trainer approval server-side | fixed (authz.test #3; schedule.test pending coach) |
+| 4 | Socket.IO trusts the client | fixed (socket.test: unauthenticated/suspended refused, stranger video room, no forged chat, malformed payloads) |
+| 5 | Seed script hardcoded password | fixed (new `scripts/seed.js`; old file deleted; owner action O3 for accounts already in the live DB) |
+| 6 | Plan creation without client ownership | fixed (authz.test #6) |
+| 7 | Suspend/delete guards and cleanup | fixed (authz.test #7 #20: reauth, self, admin targets, data cleanup, coach with balance) |
+| 8 | Public trainer endpoints leak whole documents | fixed (authz.test #8) |
+| 9 | Chat history leak, no cap, call-log bypass | fixed (authz.test #9; call-log endpoint removed; history paged with `hasMore`) |
+| 10 | Reviews without relationship, duplicates, rating range | fixed (authz.test #10) |
+| 11 | Scheduling auth, duplicate bookings, hour ranges, timezone | fixed (schedule.test) |
+| 12 | Paid features UI-only; subscriptions never expire | fixed on the server (authz.test #12); frontend 402 handling in Phase 2 |
+| 13 | Manager least privilege, revenue, password-hash leak | fixed (authz.test #13, N2/N5) |
+| 14 | Payment read-then-write races; verify tied to creator | fixed (payment.test: verify+webhook race credits once, owner check) |
+| 15 | createOrder accepts unapproved coaches / wrong plan; client-set price | fixed (payment.test #15, minimum price) |
+| 16 | Payout race, clear-text bank numbers, audit | fixed (authz.test #16); existing rows need `npm run migrate:bank-details` (O4) |
+| 17 | OTP/reset hashing, resend-OTP, re-registration, enumeration, password rule, token version, algorithm, throttling | fixed (auth.test) |
+| 18 | Change-password endpoint | fixed (auth.test #18) |
+| 19 | Coach registration path | fixed (auth.test #19) |
+| 20 | Shorter staff sessions; re-auth before destructive actions; TOTP | fixed (8h staff sessions, `requireReauth`; authz.test). TOTP proposed, not built (O6) |
+| 21 | multer 2, real file-type checks, Food AI image validation, smaller JSON limit | fixed (authz.test uploads + Food AI; 100kb default, 10mb only on 3 image routes) |
+| 22 | Regex in createCustomExercise; size/range limits | fixed (authz.test #22; zod limits on every write route) |
+| 23 | AI: server prompts, image cache, quotas, zod on output, no body photos, consent, no raw errors | fixed (authz.test #23 diet quota + consent; Food AI quota refund). Consent wording shown in the UI in Phase 3 |
+| 24 | One error handler | fixed (authz.test #24) |
+| 25 | Rate limits, helmet, vercel.json headers, CORS from env, startup env check, trimmed health | fixed (authz.test health; `config/env.js`; `frontend/vercel.json` CSP/HSTS/frame/permissions headers) |
+| 26 | Audit log actor and action names | fixed (authz.test checks actor id and role on SUSPEND_USER, VIEW_BANK_DETAILS) |
+| 27 | Frontend storage, redirect validation, leftovers, `fs.strict`, TURN config | partly: `fs.strict: true` done; the rest in Phase 2 |
+| 28 | npm audit | backend fixed (0 vulnerabilities); frontend in Phase 4 |
+| 29 | Production cookie and socket wiring; CSRF | fixed on the server (auth.test #29 CSRF; Lax cookie, `/socket.io` rewrite); frontend socket URL in Phase 2 |
+| N1 | Bad-signature verify downgraded a paid order, then re-credited | fixed (payment.test N1) |
+| N2 | Manager could read otp/reset hashes via ?role=admin | fixed (authz.test N2/N5) |
+| N3 | Malformed socket payload crashed the process | fixed (socket.test malformed payloads) |
+| N4 | Body operator injection in workout/payment/schedule | fixed (global `rejectOperatorKeys` + sanitizeFilter + zod) |
+| N5 | Password hashes returned | fixed (`select:false`; authz.test N2/N5) |
+| N6 | env read before dotenv | fixed (`import 'dotenv/config'` first) |
+| N7 | trust proxy; in-memory limiters | fixed (`TRUST_PROXY_HOPS`, default 1). In-memory limiters are fine for one instance; a shared store is needed if the API is scaled out (O7) |
+| N8 | Stack traces and insecure defaults outside production | fixed (generic errors in every environment; detail only in server logs) |
+| N9 | Legacy sessions module | fixed (deleted) |
+| N10 | Unbounded lists | fixed (limits/pagination on every list) |
+| N11 | Profile upsert bypassed registration; unbounded prices | fixed (no upsert; price floor and ceiling) |
+| N12 | populate of a non-existent `adminId` | fixed (removed) |
+| N13 | Manager notifications to anyone | fixed (clients and coaches only, audited) |
+| N14 | Unlimited reports | fixed (one open report per coach, 10/hour) |
+| N15 | Nutrition document per date; NaN index | fixed (authz.test N15) |
+| N16 | Enumeration on login/register | fixed (auth.test) |
+| N17 | createManager password/email rules | fixed (shared password rule, email validation) |
+| N18 | Express 5 undefined `req.body` → 500 | fixed (validate treats a missing body as `{}`) |
+| N19 | Mass assignment | fixed (zod strips unknown keys; explicit field lists) |
+| N20 | Clean areas (no missing auth, SSRF, path traversal, webhook issues, tracked secrets in current tree) | not reproducible — confirmed clean |
+
+## Half-built features (decisions)
+- Removed: chat call-log endpoint (no caller; bypassed chat rules), legacy `/api/sessions` video module (replaced by `/api/schedule`), `POST /api/users/assign-trainer` (assignment happens only through a verified payment), the free-plan path in `createOrder`, the booking "rebook" flag (never enforced).
+- Finished: resend-OTP, change-password, coach registration, re-auth, payout bank-number reveal, meal-log from a scan, AI quota status (`GET /api/food-ai/quota`), nutrition item delete.
+
+## Owner actions (need you, outside the repo)
+- O1. Rotate the MongoDB Atlas database user password (it is in git history on `origin/main`); consider rewriting history or making the repo private. Also rotate the old Gmail app password from that commit if still valid.
+- O2. Add to the production API env: `BANK_ENCRYPTION_KEY` (32 bytes, `openssl rand -hex 32`), `RAZORPAY_WEBHOOK_SECRET`, `CORS_ORIGINS`. Startup now fails without them. Local `backend/.env` also needs `BANK_ENCRYPTION_KEY`.
+- O3. The live database still has the old demo accounts (`alex.member@`, `sarah.coach@`, `marcus.admin@` on fitforge.dev) with the shared password that was in the deleted seed script. Delete them or reset their passwords. The demo admin especially.
+- O4. After deploying, run both migrations against production (dry run first): `npm run migrate:subscriptions` and `npm run migrate:bank-details`, each with `MIGRATION_CONFIRM=<db name> ... -- --apply`.
+- O5. Razorpay dashboard: add the webhook `https://<api host>/api/payment/webhook` with the events `payment.captured`, `order.paid` and `payment.failed`, and put its secret in `RAZORPAY_WEBHOOK_SECRET`.
+- O6. Decide on TOTP two-factor for admin and manager accounts (proposal: authenticator app, enforced for staff; a library such as `otplib`, about a day of work).
+- O7. If the API is ever run on more than one instance, move rate limits and the Socket.IO adapter to Redis.
+- O8. The video calls use the public "openrelay" TURN server. For reliable calls, get your own TURN credentials (e.g. Metered, Twilio) and set them in the frontend env (Phase 2 moves them to config).
+- O9. Privacy notice: say in the privacy policy that physique photos are analysed by Google Gemini and Stability AI and not stored, and that meal photos are stored with the meal log.
+- O10. Certificates are uploaded to Cloudinary as public raw files. Consider signed or authenticated delivery (deferred: needs Cloudinary account settings).
+
+## Decisions log
+- 2026-12-17: Did not connect to the Atlas DB in `.env` at all, rather than stopping — all runs are local in-memory, so there is no risk to production data.
+- 2026-12-17: The physique preview stays available to every signed-in client (it was public in the UI), protected by tight daily quotas rather than put behind a plan.
+- 2026-12-17: Booking history (`GET /api/schedule/bookings/my`) stays readable after a plan lapses; making new bookings needs the personal-training plan.
+- 2026-12-17: Only active admins can act on admin accounts and nobody can act on their own account, so the "last admin" case cannot occur through the API; the guard stays as a safety net.

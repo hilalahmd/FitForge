@@ -1,30 +1,42 @@
 import express from 'express'
-import rateLimit from 'express-rate-limit'
-import { 
-  generateFreeDietPlan, 
-  analyzeFoodImage, 
-  logMeal,
-  getMealHistory 
-} from './foodai.controller.js'
-import { protect } from '../../middleware/authenticate.js'
+import { generateFreeDietPlan, analyzeFoodImage, logMeal, getMealHistory, getQuota } from './foodai.controller.js'
+import { protect, restrictTo } from '../../middleware/authenticate.js'
+import { requireFeature } from '../../shared/security/plans.js'
+import { validate, z, objectId, text, isoDate } from '../../middleware/validate.js'
+import { aiLimiter, writeLimiter } from '../../middleware/rateLimits.js'
 
 const router = express.Router()
+router.use(protect, restrictTo('user'))
 
-// SEC-04 FIX: Rate-limit expensive AI & Cloudinary calls to prevent
-// quota exhaustion and abuse (15 requests per 15 min per IP)
-const foodAiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 15,
-  message: { success: false, message: 'Too many food AI requests. Please try again in 15 minutes.' },
-  standardHeaders: true,
-  legacyHeaders: false,
-})
+const n = (min, max) => z.coerce.number().min(min).max(max)
 
-router.post('/generate-diet', protect, foodAiLimiter, generateFreeDietPlan)
-router.post('/analyze-image', protect, foodAiLimiter, analyzeFoodImage)
+// Free diet plan generator: available to every client, with a monthly allowance.
+router.post('/generate-diet', aiLimiter, validate({
+  body: z.object({
+    gender: z.enum(['Male', 'Female', 'Other']),
+    age: n(13, 100),
+    height: n(100, 250),
+    weight: n(25, 300),
+    country: text(50, 2),
+    goal: z.enum(['gain', 'loss', 'maintain']),
+    dietPref: text(40, 2),
+    measurements: z.object({ neck: n(20, 70).optional(), waist: n(40, 200).optional(), navel: n(40, 200).optional(), arm: n(15, 70).optional(), wrist: n(10, 30).optional(), hip: n(50, 200).optional(), thigh: n(25, 110).optional() }).partial().optional()
+  })
+}), generateFreeDietPlan)
 
-// Meal Logging routes (no heavy AI cost, standard rate limit is sufficient)
-router.post('/log', protect, logMeal)
-router.get('/history', protect, getMealHistory)
+router.get('/quota', getQuota)
+
+// Food AI (photo analysis and meal log): paid plans.
+router.post('/analyze-image', requireFeature('food_ai'), aiLimiter, validate({ body: z.object({ imageBase64: z.string().max(6 * 1024 * 1024) }) }), analyzeFoodImage)
+router.post('/log', requireFeature('food_ai'), writeLimiter, validate({
+  body: z.object({
+    name: text(100, 1),
+    calories: n(0, 5000),
+    macros: z.object({ protein: n(0, 500), carbs: n(0, 1000), fat: n(0, 500) }),
+    scanId: objectId.optional(),
+    mealSlot: z.enum(['Breakfast', 'Lunch', 'Dinner', 'Snacks']).optional()
+  })
+}), logMeal)
+router.get('/history', requireFeature('food_ai'), validate({ query: z.object({ date: isoDate.optional() }) }), getMealHistory)
 
 export default router

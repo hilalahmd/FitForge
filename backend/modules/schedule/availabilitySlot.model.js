@@ -48,6 +48,9 @@ const availabilitySlotSchema = new mongoose.Schema(
       min: 0
     },
 
+    // IANA time zone the coach created the slot in (wall-clock times are shown in it)
+    timezone: { type: String, default: 'Asia/Kolkata', maxlength: 64 },
+
     // ⑦ Slot-nte overall status
     status: {
       type: String,

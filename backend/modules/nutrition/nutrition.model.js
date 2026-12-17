@@ -1,7 +1,9 @@
 import mongoose from 'mongoose';
 
+export const MEAL_SLOTS = ['Breakfast', 'Lunch', 'Dinner', 'Snacks'];
+
 const MealItemSchema = new mongoose.Schema({
-  name: { type: String, required: true },
+  name: { type: String, required: true, maxlength: 100 },
   calories: { type: Number, required: true },
   protein: { type: Number, required: true },
   carbs: { type: Number, required: true },
@@ -28,6 +30,6 @@ const NutritionLogSchema = new mongoose.Schema({
 // Ensure one log per user per date
 NutritionLogSchema.index({ user: 1, date: 1 }, { unique: true });
 
-const NutritionLog = mongoose.model('NutritionLog', NutritionLogSchema);
+const NutritionLog = mongoose.models.NutritionLog || mongoose.model('NutritionLog', NutritionLogSchema);
 
 export default NutritionLog;

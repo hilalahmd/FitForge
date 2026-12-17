@@ -4,537 +4,269 @@ import mongoose from 'mongoose'
 import Payment from './payment.model.js'
 import User from '../users/user.model.js'
 import Trainer from '../trainers/trainer.model.js'
+import { sessionUser } from '../auth/auth.controller.js'
+import { nextExpiry, effectiveTier } from '../../shared/security/plans.js'
+import { AppError, badRequest, notFound, conflict, forbidden } from '../../shared/http/errors.js'
 
-// Helper function to initialize Razorpay instance
-const getRazorpayInstance = () => {
-  return new Razorpay({
-    key_id: process.env.RAZORPAY_KEY_ID,
-    key_secret: process.env.RAZORPAY_KEY_SECRET
+const T = mongoose.trusted
+
+/**
+ * Pricing is decided here and only here. The UI shows what /quote returns.
+ * A coach's price can never go below the platform minimum.
+ */
+export const PLAN_MINIMUM_INR = { wellness: 999, personal_training: 2499 }
+export const TRAINER_PLATFORM_FEE_INR = 399
+export const PLATFORM_COMMISSION = 0.05
+
+/** Which plans each kind of coach can sell. Wellness coaches never sell live-video training. */
+const PLANS_FOR_ROLE = { trainer: ['wellness', 'personal_training'], wellness_coach: ['wellness'] }
+
+const round2 = (n) => Math.round(n * 100) / 100
+
+let razorpayClient = null
+const razorpay = () => (razorpayClient ||= new Razorpay({ key_id: process.env.RAZORPAY_KEY_ID, key_secret: process.env.RAZORPAY_KEY_SECRET }))
+/** Test hook. */
+export const __setRazorpay = (fake) => { razorpayClient = fake }
+
+const signatureOk = (orderId, paymentId, signature) => {
+  if (typeof signature !== 'string' || !/^[0-9a-f]{64}$/i.test(signature)) return false
+  const expected = crypto.createHmac('sha256', process.env.RAZORPAY_KEY_SECRET).update(`${orderId}|${paymentId}`).digest('hex')
+  return crypto.timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(signature, 'hex'))
+}
+
+/** Price (INR) of `plan` with `trainer`, or throws if the combination is not sellable. */
+export const priceFor = (trainer, plan) => {
+  if (!trainer || trainer.status !== 'approved') throw notFound('This coach is not available')
+  if (!PLANS_FOR_ROLE[trainer.role]?.includes(plan)) {
+    throw badRequest(plan === 'personal_training' ? 'This coach offers the Wellness plan only' : 'This coach does not offer that plan')
+  }
+  const set = plan === 'wellness' ? trainer.pricing?.wellnessMonthly : trainer.pricing?.personalTrainingMonthly
+  return Math.max(Number(set) || 0, PLAN_MINIMUM_INR[plan])
+}
+
+// ── Client plans ─────────────────────────────────────────────────────────
+
+/** GET /api/payment/quote?trainerId&plan — the price the server will charge. */
+export const getQuote = async (req, res) => {
+  const trainer = await Trainer.findById(req.query.trainerId).populate('userId', 'name').lean()
+  const amount = priceFor(trainer, req.query.plan)
+  res.json({
+    success: true,
+    quote: {
+      plan: req.query.plan,
+      amount,
+      currency: 'INR',
+      periodDays: 30,
+      trainer: { _id: trainer._id, name: trainer.userId?.name || trainer.name, role: trainer.role, profilePhoto: trainer.profilePhoto || '' }
+    }
   })
 }
 
+/** POST /api/payment/create-order — { trainerId, plan } */
 export const createOrder = async (req, res) => {
-  try {
-    const { plan, trainerId } = req.body
-    
-    if (!plan || !trainerId) {
-      return res.status(400).json({ success: false, message: 'Plan and Trainer ID are required' })
-    }
-
-    const trainer = await Trainer.findById(trainerId)
-    if (!trainer) {
-      return res.status(404).json({ success: false, message: 'Trainer not found' })
-    }
-
-    let amount = 0
-    if (plan === 'wellness') {
-      amount = Math.max(trainer.pricing?.wellnessMonthly || 0, 999) * 100
-    } else if (plan === 'personal_training') {
-      amount = Math.max(trainer.pricing?.personalTrainingMonthly || 0, 2499) * 100
-    } else if (plan !== 'free') {
-      return res.status(400).json({ success: false, message: 'Invalid plan selected' })
-    }
-
-    // If free plan, bypass Razorpay
-    if (amount === 0) {
-      const payment = await Payment.create({
-        user: req.user._id,
-        trainer: trainerId,
-        planTier: plan,
-        amount: 0,
-        razorpayOrderId: `free_${Date.now()}`,
-        status: 'successful'
-      })
-      
-      const user = await User.findByIdAndUpdate(
-        req.user._id,
-        { 
-          subscriptionTier: plan,
-          assignedTrainer: trainerId
-        },
-        { new: true }
-      ).populate({
-        path: 'assignedTrainer',
-        populate: {
-          path: 'userId',
-          select: 'name email avatar'
-        }
-      })
-
-      return res.json({ 
-        success: true, 
-        message: 'Free plan activated',
-        user 
-      })
-    }
-
-    const razorpay = getRazorpayInstance()
-
-    const shortId = req.user._id.toString().slice(-6)
-    const options = {
-      amount,
-      currency: 'INR',
-      receipt: `rcpt_${Date.now().toString().slice(-8)}_${shortId}`
-    }
-
-    const order = await razorpay.orders.create(options)
-
-    // Save pending payment record
-    await Payment.create({
-      user: req.user._id,
-      trainer: trainerId,
-      planTier: plan,
-      amount: amount / 100, // Store in INR, not paise
-      razorpayOrderId: order.id,
-      status: 'pending'
-    })
-
-    res.json({
-      success: true,
-      orderId: order.id,
-      amount: order.amount,
-      currency: order.currency
-    })
-
-  } catch (error) {
-    console.error('Error creating Razorpay order:', error)
-    res.status(500).json({ success: false, message: error.message || 'Failed to create payment order' })
-  }
-}
-
-export const verifyPayment = async (req, res) => {
-  try {
-    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body
-
-    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
-      return res.status(400).json({ success: false, message: 'Payment verification parameters are required' })
-    }
-
-    const body = razorpay_order_id + "|" + razorpay_payment_id
-
-    const expectedSignature = crypto
-      .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
-      .update(body.toString())
-      .digest('hex')
-
-    const generatedBuf = Buffer.from(expectedSignature, 'utf8')
-    const razorpayBuf = Buffer.from(razorpay_signature, 'utf8')
-
-    const isAuthentic = generatedBuf.length === razorpayBuf.length && 
-      crypto.timingSafeEqual(generatedBuf, razorpayBuf)
-
-    if (isAuthentic) {
-      // Find the pending payment
-      const payment = await Payment.findOne({ razorpayOrderId: razorpay_order_id })
-      
-      if (!payment) {
-        return res.status(404).json({ success: false, message: 'Payment record not found' })
-      }
-
-      // Idempotency check: If payment was already verified, don't double-credit earnings or send duplicate notifications
-      if (payment.status === 'successful') {
-        const user = await User.findById(payment.user).populate({
-          path: 'assignedTrainer',
-          populate: { path: 'userId', select: 'name email avatar' }
-        })
-        return res.json({
-          success: true,
-          message: 'Payment already verified',
-          user
-        })
-      }
-
-      // BUG-BE-04 FIX: Wrap all three writes in a transaction — if trainer earnings
-      // credit fails, the user subscription update is also rolled back atomically.
-      const session = await mongoose.startSession()
-      session.startTransaction()
-      try {
-        payment.razorpayPaymentId = razorpay_payment_id
-        payment.razorpaySignature = razorpay_signature
-        payment.status = 'successful'
-        await payment.save({ session })
-
-        // Update user subscription and assign trainer
-        const user = await User.findByIdAndUpdate(
-          payment.user,
-          { 
-            subscriptionTier: payment.planTier,
-            assignedTrainer: payment.trainer
-          },
-          { new: true, session }
-        ).populate({
-          path: 'assignedTrainer',
-          populate: {
-            path: 'userId',
-            select: 'name email avatar'
-          }
-        })
-
-        // Revenue & Commission Logic: 5% platform cut, 95% trainer earning
-        const totalAmountPaid = payment.amount
-        const adminCommissionPercentage = 5
-        const adminCut = (totalAmountPaid * adminCommissionPercentage) / 100
-        const trainerEarning = totalAmountPaid - adminCut
-
-        await Trainer.findByIdAndUpdate(
-          payment.trainer,
-          {
-            $inc: {
-              'earnings.balance': trainerEarning,
-              'earnings.totalEarned': trainerEarning
-            }
-          },
-          { session }
-        )
-
-        await session.commitTransaction()
-        session.endSession()
-
-        // Send Notification to Trainer (outside transaction — non-critical)
-        try {
-          const { default: Notification } = await import('../notifications/notification.model.js')
-          const trainerDoc = await Trainer.findById(payment.trainer)
-          
-          if (trainerDoc) {
-            const msgText = `🎉 Congratulations! ${user.name} just purchased your ${payment.planTier.replace('_', ' ')} plan for ₹${totalAmountPaid.toLocaleString()}.\nNote: A ${adminCommissionPercentage}% platform fee (₹${adminCut.toLocaleString()}) was deducted. Your net earning of ₹${trainerEarning.toLocaleString()} has been added to your balance. Keep up the great work! 💪`
-            
-            await Notification.create({
-              user: trainerDoc.userId,
-              title: 'New Client Payment',
-              message: msgText,
-              type: 'payment',
-              link: '/trainer/earnings'
-            })
-          }
-        } catch (notifError) {
-          console.error("Failed to create automated notification:", notifError)
-        }
-
-        res.json({
-          success: true,
-          message: 'Payment successful',
-          user
-        })
-      } catch (txnError) {
-        await session.abortTransaction()
-        session.endSession()
-        throw txnError
-      }
-    } else {
-      await Payment.findOneAndUpdate(
-        { razorpayOrderId: razorpay_order_id },
-        { status: 'failed' }
-      )
-      res.status(400).json({ success: false, message: 'Invalid payment signature' })
-    }
-  } catch (error) {
-    console.error('Error verifying payment:', error)
-    res.status(500).json({ success: false, message: 'Failed to verify payment' })
-  }
-}
-
-export const getRazorpayKey = (req, res) => {
-  res.json({ key: process.env.RAZORPAY_KEY_ID })
-}
-
-// ==========================================
-// TRAINER PLATFORM SUBSCRIPTION (Rs 399) APIs
-// ==========================================
-
-export const createTrainerSubscriptionOrder = async (req, res) => {
-  try {
-    const trainer = await Trainer.findOne({ userId: req.user._id })
-    if (!trainer) return res.status(404).json({ success: false, message: 'Trainer profile not found' })
-    
-    // Admin approval must be completed
-    if (trainer.status !== 'approved') {
-      return res.status(403).json({ success: false, message: 'Your profile is not approved yet' })
-    }
-
-    const amount = 399 * 100 // Rs 399 in paise
-
-    const razorpay = getRazorpayInstance()
-    const shortId = req.user._id.toString().slice(-6)
-    const options = {
-      amount: amount,
-      currency: 'INR',
-      receipt: `rcpt_trainersub_${Date.now().toString().slice(-8)}_${shortId}`
-    }
-
-    const order = await razorpay.orders.create(options)
-
-    // Save pending payment record in database
-    await Payment.create({
-      user: req.user._id,
-      planTier: 'platform_subscription',
-      amount: 399, // Store in INR
-      razorpayOrderId: order.id,
-      status: 'pending'
-    })
-
-    res.json({
-      success: true,
-      orderId: order.id,
-      amount: amount,
-      currency: 'INR'
-    })
-
-  } catch (error) {
-    console.error('Error creating trainer subscription order:', error)
-    res.status(500).json({ success: false, message: error.message || 'Failed to create payment order' })
-  }
-}
-
-export const verifyTrainerSubscription = async (req, res) => {
-  try {
-    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body
-
-    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
-      return res.status(400).json({ success: false, message: 'Payment verification parameters are required' })
-    }
-
-    const body = razorpay_order_id + "|" + razorpay_payment_id
-
-    const expectedSignature = crypto
-      .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
-      .update(body.toString())
-      .digest('hex')
-
-    const generatedBuf = Buffer.from(expectedSignature, 'utf8')
-    const razorpayBuf = Buffer.from(razorpay_signature, 'utf8')
-
-    const isAuthentic = generatedBuf.length === razorpayBuf.length && 
-      crypto.timingSafeEqual(generatedBuf, razorpayBuf)
-
-    if (isAuthentic) {
-      const payment = await Payment.findOne({ razorpayOrderId: razorpay_order_id })
-      if (!payment) return res.status(404).json({ success: false, message: 'Payment record not found' })
-
-      // Idempotency check: prevent duplicate expiry extensions
-      if (payment.status === 'successful') {
-        const trainer = await Trainer.findOne({ userId: req.user._id })
-        return res.json({
-          success: true,
-          message: 'Platform subscription already verified',
-          expiresAt: trainer?.subscriptionExpiresAt
-        })
-      }
-
-      // Update payment status
-      payment.razorpayPaymentId = razorpay_payment_id
-      payment.razorpaySignature = razorpay_signature
-      payment.status = 'successful'
-      await payment.save()
-
-      // Extend Trainer Subscription by 30 Days
-      const trainer = await Trainer.findOne({ userId: req.user._id })
-      
-      const currentExpiry = trainer.subscriptionExpiresAt ? new Date(trainer.subscriptionExpiresAt) : new Date()
-      const baseDate = currentExpiry > new Date() ? currentExpiry : new Date()
-      baseDate.setDate(baseDate.getDate() + 30)
-      
-      trainer.subscriptionExpiresAt = baseDate
-      await trainer.save()
-
-      res.json({
-        success: true,
-        message: 'Platform subscription activated successfully!',
-        expiresAt: trainer.subscriptionExpiresAt
-      })
-    } else {
-      await Payment.findOneAndUpdate(
-        { razorpayOrderId: razorpay_order_id },
-        { status: 'failed' }
-      )
-      res.status(400).json({ success: false, message: 'Invalid payment signature' })
-    }
-  } catch (error) {
-    console.error('Error verifying trainer subscription:', error)
-    res.status(500).json({ success: false, message: 'Failed to verify payment' })
-  }
-}
-
-export const getTrainerTransactions = async (req, res) => {
-  try {
-    const trainer = await Trainer.findOne({ userId: req.user._id })
-    if (!trainer) return res.status(404).json({ success: false, message: 'Trainer not found' })
-    
-    const payments = await Payment.find({ 
-      trainer: trainer._id,
-      status: 'successful',
-      planTier: { $ne: 'platform_subscription' } 
-    })
-    .populate('user', 'name email avatar')
-    .sort({ createdAt: -1 })
-    .lean()
-
-    const uniquePayments = []
-    const seenKeys = new Set()
-
-    for (const p of payments) {
-      const key = p.razorpayPaymentId || p.razorpayOrderId || p._id.toString()
-      if (!seenKeys.has(key)) {
-        seenKeys.add(key)
-        uniquePayments.push(p)
-      }
-    }
-
-    res.json(uniquePayments)
-  } catch (error) {
-    console.error('Error fetching trainer transactions:', error)
-    res.status(500).json({ success: false, message: 'Failed to fetch transactions' })
-  }
-}
-
-// ==========================================
-// PRODUCTION RAZORPAY WEBHOOK HANDLER
-// ==========================================
-export const handleRazorpayWebhook = async (req, res) => {
-  try {
-    const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET
-    if (!webhookSecret) {
-      console.warn('⚠️ RAZORPAY_WEBHOOK_SECRET not configured on server')
-      return res.status(500).json({ success: false, message: 'Webhook secret not configured' })
-    }
-
-    const signature = req.headers['x-razorpay-signature']
-    if (!signature) {
-      return res.status(400).json({ success: false, message: 'Missing Razorpay webhook signature' })
-    }
-
-    // Get raw payload buffer
-    let rawPayload = req.rawBody
-    if (!rawPayload && Buffer.isBuffer(req.body)) {
-      rawPayload = req.body
-    } else if (!rawPayload && typeof req.body === 'string') {
-      rawPayload = Buffer.from(req.body, 'utf8')
-    } else if (!rawPayload) {
-      rawPayload = Buffer.from(JSON.stringify(req.body), 'utf8')
-    }
-
-    const expectedSignature = crypto
-      .createHmac('sha256', webhookSecret)
-      .update(rawPayload)
-      .digest('hex')
-
-    const expectedBuf = Buffer.from(expectedSignature, 'utf8')
-    const signatureBuf = Buffer.from(signature, 'utf8')
-
-    const isAuthentic = expectedBuf.length === signatureBuf.length && 
-      crypto.timingSafeEqual(expectedBuf, signatureBuf)
-
-    if (!isAuthentic) {
-      console.warn('❌ Invalid Razorpay webhook signature received')
-      return res.status(400).json({ success: false, message: 'Invalid webhook signature' })
-    }
-
-    const eventData = typeof req.body === 'object' && !Buffer.isBuffer(req.body)
-      ? req.body 
-      : JSON.parse(rawPayload.toString('utf8'))
-
-    const event = eventData.event
-
-    if (event === 'order.paid' || event === 'payment.captured') {
-      const paymentEntity = eventData.payload?.payment?.entity
-      const orderEntity = eventData.payload?.order?.entity
-      const razorpayOrderId = paymentEntity?.order_id || orderEntity?.id
-      const razorpayPaymentId = paymentEntity?.id
-
-      if (razorpayOrderId) {
-        const payment = await Payment.findOne({ razorpayOrderId })
-        if (payment && payment.status !== 'successful') {
-          payment.status = 'successful'
-          if (razorpayPaymentId) payment.razorpayPaymentId = razorpayPaymentId
-          await payment.save()
-
-          if (payment.planTier === 'platform_subscription') {
-            const trainer = await Trainer.findOne({ userId: payment.user })
-            if (trainer) {
-              const currentExpiry = trainer.subscriptionExpiresAt ? new Date(trainer.subscriptionExpiresAt) : new Date()
-              const baseDate = currentExpiry > new Date() ? currentExpiry : new Date()
-              baseDate.setDate(baseDate.getDate() + 30)
-              trainer.subscriptionExpiresAt = baseDate
-              await trainer.save()
-            }
-          } else {
-            // Client plan: wellness or personal_training
-            await User.findByIdAndUpdate(payment.user, {
-              subscriptionTier: payment.planTier,
-              assignedTrainer: payment.trainer
-            })
-
-            // Credit trainer earnings
-            const adminCommissionPercentage = 5
-            const adminCut = (payment.amount * adminCommissionPercentage) / 100
-            const trainerEarning = payment.amount - adminCut
-
-            await Trainer.findByIdAndUpdate(payment.trainer, {
-              $inc: {
-                'earnings.balance': trainerEarning,
-                'earnings.totalEarned': trainerEarning
-              }
-            })
-          }
-        }
-      }
-    } else if (event === 'payment.failed') {
-      const paymentEntity = eventData.payload?.payment?.entity
-      const razorpayOrderId = paymentEntity?.order_id
-      if (razorpayOrderId) {
-        await Payment.findOneAndUpdate(
-          { razorpayOrderId, status: 'pending' },
-          { status: 'failed' }
-        )
-      }
-    }
-
-    res.status(200).json({ status: 'ok' })
-  } catch (error) {
-    console.error('Razorpay webhook processing error:', error)
-    res.status(500).json({ success: false, message: 'Webhook processing error' })
-  }
+  const { trainerId, plan } = req.body
+  const trainer = await Trainer.findById(trainerId).lean()
+  const amount = priceFor(trainer, plan)
+
+  const order = await razorpay().orders.create({
+    amount: amount * 100,
+    currency: 'INR',
+    receipt: `c_${Date.now().toString(36)}_${String(req.user._id).slice(-6)}`,
+    notes: { kind: 'client_plan', plan, userId: String(req.user._id), trainerId: String(trainer._id) }
+  })
+
+  await Payment.create({ user: req.user._id, trainer: trainer._id, planTier: plan, amount, razorpayOrderId: order.id, status: 'pending' })
+  res.json({ success: true, orderId: order.id, amount: order.amount, currency: order.currency, key: process.env.RAZORPAY_KEY_ID })
 }
 
 /**
- * getAllSubscriptions — admin view of all successful subscriptions
+ * Moves a payment to 'successful' exactly once and applies its effects exactly once.
+ * `owner` limits the update to the user who created the order (verify endpoints).
+ * Returns the payment (settled now or earlier), or null when no such order exists.
  */
-export const getAllSubscriptions = async (req, res) => {
-  try {
-    const payments = await Payment.find({ status: 'successful' })
-      .populate('user', 'name email subscriptionTier')
-      .populate({
-        path: 'trainer',
-        populate: { path: 'userId', select: 'name email' }
-      })
-      .sort({ createdAt: -1 })
-      .lean()
-
-    const activeCount = await User.countDocuments({
-      subscriptionTier: { $in: ['wellness', 'personal_training'] }
-    })
-
-    const formatted = payments.map(p => {
-      const termEnd = new Date(new Date(p.createdAt).getTime() + 30 * 24 * 60 * 60 * 1000)
-      const isActive = termEnd > new Date()
-      return {
-        id: p._id,
-        client: p.user?.name || 'Client',
-        email: p.user?.email || '',
-        trainer: p.trainer?.userId?.name || p.trainer?.name || 'FitForge Team',
-        plan: p.planTier === 'wellness' ? 'Wellness' : p.planTier === 'personal_training' ? 'Personal Training' : 'Platform Sub',
-        start: new Date(p.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-        end: termEnd.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-        amt: `₹${(p.amount || 0).toLocaleString()}`,
-        status: isActive ? 'Active' : 'Expired'
-      }
-    })
-
-    res.json({
-      success: true,
-      subscriptions: formatted,
-      activeMembers: activeCount || formatted.filter(s => s.status === 'Active').length
-    })
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message || 'Server error' })
+export const settlePayment = async ({ orderId, paymentId, via, owner, amountPaise }) => {
+  const scope = { razorpayOrderId: orderId, ...(owner ? { user: owner } : {}) }
+  const existing = await Payment.findOne(scope).lean()
+  if (!existing) return null
+  if (amountPaise != null && Math.round(existing.amount * 100) !== Number(amountPaise)) {
+    console.error(`[payment] amount mismatch for order ${orderId}: expected ${existing.amount * 100}, got ${amountPaise}`)
+    return null
   }
+
+  // 1. The one transition that counts.
+  await Payment.updateOne(
+    { ...scope, status: T({ $in: ['pending', 'failed'] }) },
+    { $set: { status: 'successful', razorpayPaymentId: paymentId, settledAt: new Date(), settledVia: via } }
+  )
+  const payment = await Payment.findOne(scope)
+  if (payment.status !== 'successful') return payment
+
+  // 2. Subscription / access, claimed once.
+  const claimSub = await Payment.updateOne({ _id: payment._id, subscriptionApplied: false }, { $set: { subscriptionApplied: true } })
+  if (claimSub.modifiedCount) {
+    if (payment.planTier === 'platform_subscription') {
+      const trainer = await Trainer.findOne({ userId: payment.user })
+      if (trainer) {
+        trainer.subscriptionExpiresAt = nextExpiry({ subscriptionExpiresAt: trainer.subscriptionExpiresAt })
+        await trainer.save()
+        await Payment.updateOne({ _id: payment._id }, { $set: { periodEnd: trainer.subscriptionExpiresAt } })
+      }
+    } else {
+      const user = await User.findById(payment.user)
+      if (user) {
+        // Changing plan or coach starts a fresh period; renewing the same one extends it.
+        const same = user.subscriptionTier === payment.planTier && String(user.assignedTrainer) === String(payment.trainer) && effectiveTier(user) !== 'free'
+        user.subscriptionExpiresAt = nextExpiry(same ? user : {})
+        user.subscriptionTier = payment.planTier
+        user.assignedTrainer = payment.trainer
+        await user.save()
+        await Payment.updateOne({ _id: payment._id }, { $set: { periodEnd: user.subscriptionExpiresAt } })
+      }
+    }
+  }
+
+  // 3. Coach earnings, claimed once.
+  if (payment.trainer && payment.planTier !== 'platform_subscription') {
+    const fee = round2(payment.amount * PLATFORM_COMMISSION)
+    const earning = round2(payment.amount - fee)
+    const claimEarn = await Payment.updateOne({ _id: payment._id, earningsCredited: false }, { $set: { earningsCredited: true, platformFee: fee, trainerEarning: earning } })
+    if (claimEarn.modifiedCount) {
+      await Trainer.updateOne({ _id: payment.trainer }, { $inc: { 'earnings.balance': earning, 'earnings.totalEarned': earning } })
+      try {
+        const { default: Notification } = await import('../notifications/notification.model.js')
+        const trainer = await Trainer.findById(payment.trainer).select('userId').lean()
+        if (trainer) {
+          await Notification.create({
+            user: trainer.userId,
+            title: 'New client payment',
+            message: `A client bought your ${payment.planTier.replace('_', ' ')} plan for ₹${payment.amount.toLocaleString('en-IN')}. After the ${PLATFORM_COMMISSION * 100}% platform fee, ₹${earning.toLocaleString('en-IN')} was added to your balance.`,
+            type: 'payment',
+            link: '/trainer/earnings'
+          })
+        }
+      } catch (err) {
+        console.error('[payment] notification failed:', err?.message)
+      }
+    }
+  }
+  return Payment.findById(payment._id).lean()
 }
+
+/** POST /api/payment/verify — checkout success callback from the browser. */
+export const verifyPayment = async (req, res) => {
+  const { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } = req.body
+  // A bad signature changes nothing (it used to mark the order failed, which let a
+  // later valid verify credit the coach a second time).
+  if (!signatureOk(orderId, paymentId, signature)) throw badRequest('Payment could not be verified')
+
+  const payment = await settlePayment({ orderId, paymentId, via: 'verify', owner: req.user._id })
+  if (!payment || payment.planTier === 'platform_subscription') throw notFound('Payment not found')
+
+  const user = await User.findById(req.user._id).lean()
+  res.json({ success: true, message: 'Payment successful', user: await sessionUser(user, 'user') })
+}
+
+export const getRazorpayKey = (req, res) => res.json({ success: true, key: process.env.RAZORPAY_KEY_ID })
+
+// ── Coach platform subscription ─────────────────────────────────────────
+
+export const createTrainerSubscriptionOrder = async (req, res) => {
+  const order = await razorpay().orders.create({
+    amount: TRAINER_PLATFORM_FEE_INR * 100,
+    currency: 'INR',
+    receipt: `t_${Date.now().toString(36)}_${String(req.user._id).slice(-6)}`,
+    notes: { kind: 'platform_subscription', userId: String(req.user._id) }
+  })
+  await Payment.create({ user: req.user._id, planTier: 'platform_subscription', amount: TRAINER_PLATFORM_FEE_INR, razorpayOrderId: order.id, status: 'pending' })
+  res.json({ success: true, orderId: order.id, amount: order.amount, currency: 'INR', key: process.env.RAZORPAY_KEY_ID })
+}
+
+export const verifyTrainerSubscription = async (req, res) => {
+  const { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } = req.body
+  if (!signatureOk(orderId, paymentId, signature)) throw badRequest('Payment could not be verified')
+  const payment = await settlePayment({ orderId, paymentId, via: 'verify', owner: req.user._id })
+  if (!payment || payment.planTier !== 'platform_subscription') throw notFound('Payment not found')
+  const trainer = await Trainer.findOne({ userId: req.user._id }).select('subscriptionExpiresAt').lean()
+  res.json({ success: true, message: 'Platform subscription active', expiresAt: trainer?.subscriptionExpiresAt })
+}
+
+/** GET /api/payment/trainer-transactions — the coach's own client payments. */
+export const getTrainerTransactions = async (req, res) => {
+  const payments = await Payment.find({ trainer: req.trainer._id, status: 'successful', planTier: T({ $ne: 'platform_subscription' }) })
+    .select('user planTier amount platformFee trainerEarning createdAt settledAt periodEnd')
+    .populate('user', 'name avatar')
+    .sort({ createdAt: -1 })
+    .limit(500)
+    .lean()
+  res.json({ success: true, data: payments })
+}
+
+// ── Razorpay webhook ─────────────────────────────────────────────────────
+
+export const handleRazorpayWebhook = async (req, res) => {
+  const secret = process.env.RAZORPAY_WEBHOOK_SECRET
+  if (!secret) {
+    console.error('[payment] RAZORPAY_WEBHOOK_SECRET is not set; webhook ignored')
+    return res.status(503).json({ success: false })
+  }
+  const signature = req.get('x-razorpay-signature') || ''
+  const raw = req.rawBody
+  if (!raw || !/^[0-9a-f]{64}$/i.test(signature)) return res.status(400).json({ success: false })
+  const expected = crypto.createHmac('sha256', secret).update(raw).digest('hex')
+  if (!crypto.timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(signature, 'hex'))) {
+    return res.status(400).json({ success: false })
+  }
+
+  const event = req.body?.event
+  const entity = req.body?.payload?.payment?.entity
+  const orderId = entity?.order_id || req.body?.payload?.order?.entity?.id
+  if (typeof orderId !== 'string') return res.json({ status: 'ignored' })
+
+  if (event === 'order.paid' || event === 'payment.captured') {
+    await settlePayment({ orderId, paymentId: entity?.id, via: 'webhook', amountPaise: entity?.amount })
+  } else if (event === 'payment.failed') {
+    await Payment.updateOne({ razorpayOrderId: orderId, status: 'pending' }, { $set: { status: 'failed' } })
+  }
+  res.json({ status: 'ok' })
+}
+
+// ── Admin ────────────────────────────────────────────────────────────────
+
+/** GET /api/payment/admin/subscriptions */
+export const getAllSubscriptions = async (req, res) => {
+  const { page, limit } = req.query
+  const filter = { status: 'successful' }
+  const [payments, total, activeMembers] = await Promise.all([
+    Payment.find(filter)
+      .populate('user', 'name email subscriptionTier subscriptionExpiresAt')
+      .populate({ path: 'trainer', select: 'userId name role', populate: { path: 'userId', select: 'name' } })
+      .sort({ createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+    Payment.countDocuments(filter),
+    User.countDocuments({ role: 'user', subscriptionTier: T({ $in: ['wellness', 'personal_training'] }), $or: [{ subscriptionExpiresAt: T({ $gt: new Date() }) }, { subscriptionExpiresAt: T({ $exists: false }) }] })
+  ])
+
+  const now = new Date()
+  const subscriptions = payments.map(p => {
+    const end = p.periodEnd || new Date(new Date(p.createdAt).getTime() + 30 * 86400000)
+    return {
+      id: p._id,
+      client: p.user?.name || 'Deleted account',
+      email: p.user?.email || '',
+      trainer: p.planTier === 'platform_subscription' ? 'Platform fee' : (p.trainer?.userId?.name || p.trainer?.name || '—'),
+      plan: p.planTier,
+      amount: p.amount,
+      platformFee: p.platformFee || 0,
+      start: p.settledAt || p.createdAt,
+      end,
+      status: end > now ? 'active' : 'expired'
+    }
+  })
+  res.json({ success: true, subscriptions, total, page, pages: Math.ceil(total / limit), activeMembers })
+}
+
+/** Guard used by routes: a coach cannot buy a client plan, and staff never can. */
+export const clientOnly = (req, res, next) => (req.user.role === 'user' ? next() : next(forbidden('Only client accounts can buy a coaching plan')))
+export { conflict, AppError }

@@ -1,31 +1,34 @@
 import express from 'express'
-import { 
-  createOrder, 
-  verifyPayment, 
-  getRazorpayKey,
-  createTrainerSubscriptionOrder,
-  verifyTrainerSubscription,
-  getTrainerTransactions,
-  handleRazorpayWebhook,
-  getAllSubscriptions
+import {
+  getQuote, createOrder, verifyPayment, getRazorpayKey, createTrainerSubscriptionOrder,
+  verifyTrainerSubscription, getTrainerTransactions, handleRazorpayWebhook, getAllSubscriptions, clientOnly
 } from './payment.controller.js'
-import { protect, restrictTo } from '../../middleware/authenticate.js'
+import { protect, restrictTo, requireApprovedTrainer } from '../../middleware/authenticate.js'
+import { validate, z, objectId, pagination } from '../../middleware/validate.js'
+import { paymentLimiter } from '../../middleware/rateLimits.js'
 
 const router = express.Router()
 
-// Webhook endpoint (Raw body parsing required for HMAC signature verification)
-router.post('/webhook', express.raw({ type: 'application/json' }), handleRazorpayWebhook)
+// Server-to-server; authenticated by the Razorpay signature over the raw body (app.js keeps req.rawBody).
+router.post('/webhook', handleRazorpayWebhook)
 
-router.post('/create-order', protect, createOrder)
-router.post('/verify', protect, verifyPayment)
+const plan = z.enum(['wellness', 'personal_training'])
+const verifyBody = z.object({
+  razorpay_order_id: z.string().regex(/^order_[A-Za-z0-9]{6,40}$/),
+  razorpay_payment_id: z.string().regex(/^pay_[A-Za-z0-9]{6,40}$/),
+  razorpay_signature: z.string().regex(/^[0-9a-f]{64}$/i)
+})
+
+router.get('/quote', protect, validate({ query: z.object({ trainerId: objectId, plan }) }), getQuote)
+router.post('/create-order', protect, clientOnly, paymentLimiter, validate({ body: z.object({ trainerId: objectId, plan }) }), createOrder)
+router.post('/verify', protect, clientOnly, paymentLimiter, validate({ body: verifyBody }), verifyPayment)
 router.get('/key', protect, getRazorpayKey)
 
-// Admin Subscriptions API
-router.get('/admin/subscriptions', protect, restrictTo('admin'), getAllSubscriptions)
+router.get('/admin/subscriptions', protect, restrictTo('admin'), validate({ query: z.object(pagination) }), getAllSubscriptions)
 
-// Trainer Platform Subscription Routes
-router.post('/trainer-subscription/create-order', protect, restrictTo('trainer', 'wellness_coach'), createTrainerSubscriptionOrder)
-router.post('/trainer-subscription/verify', protect, restrictTo('trainer', 'wellness_coach'), verifyTrainerSubscription)
-router.get('/trainer-transactions', protect, restrictTo('trainer', 'wellness_coach'), getTrainerTransactions)
+const coach = [protect, restrictTo('trainer', 'wellness_coach'), requireApprovedTrainer]
+router.post('/trainer-subscription/create-order', ...coach, paymentLimiter, createTrainerSubscriptionOrder)
+router.post('/trainer-subscription/verify', ...coach, paymentLimiter, validate({ body: verifyBody }), verifyTrainerSubscription)
+router.get('/trainer-transactions', ...coach, getTrainerTransactions)
 
 export default router

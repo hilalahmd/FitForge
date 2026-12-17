@@ -13,7 +13,7 @@ export default defineConfig({
       },
     },
     fs: {
-      strict: false,
+      strict: true,
     },
   },
 })

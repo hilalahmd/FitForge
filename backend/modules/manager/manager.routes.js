@@ -1,27 +1,28 @@
 import express from 'express'
-import { protect } from '../../middleware/authenticate.js'
-import { restrictTo } from '../../middleware/authorize.js'
-import { 
-  getAllManagers, 
-  createManager, 
-  updateManagerStatus, 
-  deleteManager,
-  getManagerDashboardStats,
-  sendNotification,
-  getMonitoredTrainers,
-  getTrainerMonitorDetails
+import { protect, restrictTo, requireReauth } from '../../middleware/authenticate.js'
+import { validate, z, idParam, objectId, text, email, password } from '../../middleware/validate.js'
+import {
+  getAllManagers, createManager, updateManager, deleteManager, getManagerDashboardStats,
+  sendNotification, getMonitoredTrainers, getTrainerMonitorDetails
 } from './manager.controller.js'
 
 const router = express.Router()
+router.use(protect)
 
-router.get('/dashboard', protect, restrictTo('admin', 'manager'), getManagerDashboardStats)
-router.post('/notify', protect, restrictTo('admin', 'manager'), sendNotification)
-router.get('/trainers', protect, restrictTo('admin', 'manager'), getMonitoredTrainers)
-router.get('/trainers/:id/monitor', protect, restrictTo('admin', 'manager'), getTrainerMonitorDetails)
+const staff = restrictTo('admin', 'manager')
+const adminOnly = restrictTo('admin')
 
-router.get('/', protect, restrictTo('admin'), getAllManagers)
-router.post('/', protect, restrictTo('admin'), createManager)
-router.put('/:id', protect, restrictTo('admin'), updateManagerStatus)
-router.delete('/:id', protect, restrictTo('admin'), deleteManager)
+router.get('/dashboard', staff, getManagerDashboardStats)
+router.post('/notify', staff, validate({ body: z.object({ userId: objectId, title: text(100, 2), body: text(1000, 2) }) }), sendNotification)
+router.get('/trainers', staff, getMonitoredTrainers)
+router.get('/trainers/:id/monitor', staff, validate({ params: idParam }), getTrainerMonitorDetails)
+
+router.get('/', adminOnly, getAllManagers)
+router.post('/', adminOnly, requireReauth, validate({ body: z.object({ name: text(80, 2), email, password }) }), createManager)
+router.put('/:id', adminOnly, requireReauth, validate({
+  params: idParam,
+  body: z.object({ name: text(80, 2).optional(), status: z.enum(['active', 'suspended']).optional(), reason: text(500).optional() })
+}), updateManager)
+router.delete('/:id', adminOnly, requireReauth, validate({ params: idParam, body: z.object({ reason: text(500).optional() }) }), deleteManager)
 
 export default router

@@ -19,9 +19,11 @@ const mealLogSchema = new mongoose.Schema({
     carbs: { type: Number, default: 0 },
     fat: { type: Number, default: 0 }
   },
+  // URL produced by the server's own upload (never client-supplied, never base64).
   imageUrl: {
     type: String,
-    default: null
+    default: null,
+    maxlength: 2048
   },
   loggedAt: {
     type: Date,

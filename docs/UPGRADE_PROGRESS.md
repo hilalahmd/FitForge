@@ -7,7 +7,7 @@ Baseline commit: `191df43` (snapshot of the uncommitted redesign work; `backend/
 Phase 1 (security, backend) — **done and committed** (`66e7154`).
 Phase 2 (frontend/backend agreement) — **done and committed**. Every page uses the shared `apiClient`; all 62 undefined classes are defined; missing assets replaced; every page was opened as every role at 1440px and 390px against the local API with no failed calls, crashes or horizontal overflow.
 Phase 3 (UI/UX per role) — **done and committed**. Every page scanned with axe-core (WCAG 2.0/2.1/2.2 A+AA rules) at 360, 390, 768, 1024 and 1440 px as every role; scripted journeys pass for visitor (sign-up, OTP, onboarding), client (book, cancel at limit, chat, log food, see coach plan), free client (locked feature → plans → coach checkout), trainer (accept booking, reply, build and assign a plan), admin (approve coach with re-auth; confirm dialog keeps focus on Cancel and Enter does not confirm) and manager.
-Phase 4 (full check, docs, frontend audit) is next.
+Phase 4 (full check, docs, frontend audit) — **done and committed**. Results in `docs/verification/README.md`. The upgrade is complete; what remains is the owner actions below.
 
 ## How to resume
 1. Read this file, then `docs/audit/security-findings.md`, `docs/audit/api-contract.md`, `docs/audit/component-contract.md`.
@@ -90,7 +90,7 @@ Legend: fixed (test) · fixed, frontend in Phase 2 · not reproducible (reason) 
 | 25 | Rate limits, helmet, vercel.json headers, CORS from env, startup env check, trimmed health | fixed (authz.test health; `config/env.js`; `frontend/vercel.json` CSP/HSTS/frame/permissions headers) |
 | 26 | Audit log actor and action names | fixed (authz.test checks actor id and role on SUSPEND_USER, VIEW_BANK_DETAILS) |
 | 27 | Frontend storage, redirect validation, leftovers, `fs.strict`, TURN config | fixed: `fs.strict`; user kept in memory only (old `fitforge_user` key removed); workout draft keyed per account and cleared on sign-out; `safeRedirect` for `?redirect=`; `copy_images.js`, repomix output and scratch scripts removed; TURN from `VITE_TURN_*` |
-| 28 | npm audit | backend fixed (0 vulnerabilities); frontend in Phase 4 |
+| 28 | npm audit | fixed: backend and frontend both 0 vulnerabilities (frontend `npm audit fix`, lockfile only); `e2e/` 0 |
 | 29 | Production cookie and socket wiring; CSRF | fixed (auth.test #29 CSRF; Lax cookie, `/socket.io` rewrite); `apiClient` sends `X-Requested-With`, socket URL from `VITE_SOCKET_URL` or same origin |
 | N1 | Bad-signature verify downgraded a paid order, then re-credited | fixed (payment.test N1) |
 | N2 | Manager could read otp/reset hashes via ?role=admin | fixed (authz.test N2/N5) |
@@ -128,9 +128,28 @@ Legend: fixed (test) · fixed, frontend in Phase 2 · not reproducible (reason) 
 - Responsive: overflow fixed on the coach listing at 360 px (grid `grid-cols-1` base).
 - Renamed `HevyWorkoutSection` → `WorkoutLogSection` (third-party product name).
 
+## Phase 4 changes (full check)
+- Frontend `npm audit fix`: 0 vulnerabilities (package-lock only, no version range changes).
+- `e2e/` (own `package.json`, uses the installed Chrome or Edge through `playwright-core`):
+  - `attacks.mjs` replays the Phase 1 attacks against the running API: 41/41 refused on a fresh local database. Output in `docs/verification/attack-replay.txt`.
+  - `journeys.mjs` covers the role journeys: 24/24 steps pass.
+  - `smoke.mjs` opens every page as every role at 1440 and 390 px: 120 page views, no failed calls, console errors or overflow. With `--axe` it also runs an axe-core scan.
+- Screenshots of each role's main screens are in `docs/verification/screenshots/`.
+- Docs:
+  - README rewritten (no 1:1 calls, `dev:local` setup, checks, security model).
+  - Both `.env.example` files completed.
+  - `DESIGN_SYSTEM.md` gained a components and accessibility section.
+  - `REDESIGN_CHECKLIST.md` replaced with the real status.
+- Final numbers:
+  - Backend tests: 97/97.
+  - Frontend lint: 0 errors and 6 warnings (react-refresh "only export components" in context files), down from 319 warnings at baseline.
+  - Build passes.
+  - npm audit: 0 / 0 / 0 (backend, frontend, e2e).
+- Known leftover: axe flags the footer's giant decorative "FITFORGE" word for contrast. It is `aria-hidden` decoration and is kept as a design choice.
+
 ## Owner actions (need you, outside the repo)
 - O1. Rotate the MongoDB Atlas database user password (it is in git history on `origin/main`); consider rewriting history or making the repo private. Also rotate the old Gmail app password from that commit if still valid.
-- O2. Add to the production API env: `BANK_ENCRYPTION_KEY` (32 bytes, `openssl rand -hex 32`), `RAZORPAY_WEBHOOK_SECRET`, `CORS_ORIGINS`. Startup now fails without them. Local `backend/.env` also needs `BANK_ENCRYPTION_KEY`.
+- O2. Add to the production API env: `BANK_ENCRYPTION_KEY` (32 bytes, `openssl rand -hex 32`), `RAZORPAY_WEBHOOK_SECRET`, `CORS_ORIGINS`, and check `JWT_SECRET` is 32+ random characters and `EMAIL_USER`/`EMAIL_PASS` are set. Startup now fails without them (`config/env.js`). Local `backend/.env` also needs `BANK_ENCRYPTION_KEY`.
 - O3. The live database still has the old demo accounts (`alex.member@`, `sarah.coach@`, `marcus.admin@` on fitforge.dev) with the shared password that was in the deleted seed script. Delete them or reset their passwords. The demo admin especially.
 - O4. After deploying, run both migrations against production (dry run first): `npm run migrate:subscriptions` and `npm run migrate:bank-details`, each with `MIGRATION_CONFIRM=<db name> ... -- --apply`.
 - O5. Razorpay dashboard: add the webhook `https://<api host>/api/payment/webhook` with the events `payment.captured`, `order.paid` and `payment.failed`, and put its secret in `RAZORPAY_WEBHOOK_SECRET`.

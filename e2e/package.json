@@ -1,0 +1,17 @@
+{
+  "name": "fitforge-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Browser walkthroughs, accessibility scan, role journeys and attack replay against a local FitForge (npm run dev:local + vite).",
+  "scripts": {
+    "attacks": "node attacks.mjs",
+    "pages": "node smoke.mjs out/pages 1440 && node smoke.mjs out/pages 390",
+    "a11y": "node smoke.mjs out/a11y 1440 --axe && node smoke.mjs out/a11y 390 --axe",
+    "journeys": "node journeys.mjs"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1",
+    "playwright-core": "^1.66.0",
+    "socket.io-client": "^4.8.3"
+  }
+}

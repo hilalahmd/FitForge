@@ -85,3 +85,46 @@ Strictly two font voices across the product:
 - Easing: `cubic-bezier(0.22, 1, 0.36, 1)`
 - Durations: Fast UI feedback `160ms`, Standard transitions `240ms`, Smooth reveals `600ms`.
 - Respects `prefers-reduced-motion: reduce` globally.
+
+---
+
+## 6. Usage Rules (added in the 2026-12 upgrade)
+
+### Fonts in code
+- Use `font-sans` (Inter Tight, then Inter and system-ui) and `font-syne` / `font-display` (Syne). Do not write arbitrary font classes such as `font-['Inter']`, because their fallback is a serif.
+
+### Text on the grey canvas
+- Small text placed directly on the studio gradient uses `#3F4247` or darker. `--ink-500` meets AA only on white or dense surfaces.
+- Do not reduce text contrast with `opacity-*`. Pick a darker ink instead.
+
+### Buttons and links
+- `Button` (`src/shared/components/Button.jsx`) supports the variants `primary`, `secondary`, `ghost`, `tertiary`, `danger` and `glass`, and the sizes `xs` to `xl`.
+  - Navigation uses `<Button to="/path">`, which renders a router link.
+  - `onClick` is for actions only.
+- Icon-only buttons need an `aria-label`. If a button's visible text is hidden on small screens, keep it in an `sr-only` span.
+
+### Confirm dialog
+- Use `useConfirm()` from `ToastContext`. Every destructive action goes through it.
+- Appearance:
+  - a white L3 card;
+  - one danger colour, `#B42318` on `#FEF3F2`;
+  - neutral for non-destructive confirmations.
+- Keyboard:
+  - Cancel has focus when the dialog opens.
+  - Escape cancels.
+  - Enter never confirms.
+
+### Accessibility baseline (checked with axe-core, WCAG 2.2 AA)
+- Every layout starts with a "Skip to content" link that targets `#main-content`. A scrollable `<main>` gets `tabIndex={0}`.
+- Every input has a label, including file inputs, which use a visually hidden label.
+- Progress bars take an `ariaLabel`. Status dots that carry meaning get `role="img"` and an `aria-label`.
+- Purely decorative type, such as the giant footer wordmark, gets `aria-hidden="true"`.
+- Grids start with `grid-cols-1` and add columns at breakpoints, so nothing overflows at 360 px.
+
+### Floating AI button
+- The floating AI button (`z-110`) is hidden on the chat, AI assistant and video pages, where it would cover their controls.
+
+### Honest data
+- Never show sample numbers, statuses or badges as if they were real.
+- When data is missing, show an empty state that says what to do next.
+- When a value is an estimate, label it as one. For example, the dashboard names the source of the calorie target.

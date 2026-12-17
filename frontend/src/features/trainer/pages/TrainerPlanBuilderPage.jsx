@@ -54,12 +54,12 @@ export default function TrainerPlanBuilderPage() {
           if (workouts && workouts.length > 0) {
             const formattedWorkouts = workouts.map(wDay => {
               const parsedExs = wDay.exercises.map(ex => {
-                const match = ex.sets?.match(/(d+)s*Setss*xs*(d+)s*Repss*(Rest:s*(d+)s)/i)
+                const match = ex.sets?.match(/(\d+)\s*Sets?\s*x\s*(\d+)\s*Reps?(?:\s*\(Rest:\s*(\d+)s\))?/i)
                 return {
                   name: ex.name,
                   sets: match ? parseInt(match[1]) : 3,
                   reps: match ? parseInt(match[2]) : 10,
-                  rest: match ? parseInt(match[3]) : 60
+                  rest: match && match[3] ? parseInt(match[3]) : 60
                 }
               })
               return { dayNumber: wDay.dayNumber, title: wDay.title, isCompleted: wDay.isCompleted, exercises: parsedExs }

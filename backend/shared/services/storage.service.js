@@ -16,12 +16,7 @@ cloudinary.config({
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
-// Abstracted Cloud Storage Layer
-// This mimics a cloud provider like Cloudinary or AWS S3.
-// Right now it stores files locally in a secure directory, but 
-// it returns a structure that makes switching to Cloudinary trivial.
-
-const UPLOAD_DIR = path.join(__dirname, '../../uploads')
+const UPLOAD_DIR = path.resolve(__dirname, '../../uploads')
 
 // Ensure upload directory exists
 if (!fs.existsSync(UPLOAD_DIR)) {
@@ -29,22 +24,26 @@ if (!fs.existsSync(UPLOAD_DIR)) {
 }
 
 /**
- * Uploads a file to the storage provider
- * @param {Object} file - The file object from Multer
+ * Uploads a file buffer or Multer file to Cloudinary
+ * @param {Object} file - The file object from Multer (with buffer)
  * @param {String} folder - The folder name (e.g. 'certifications')
  * @returns {Promise<Object>} - Contains secure URL and publicId
  */
-   export const uploadFile = async (file, folder = 'misc') => {
+export const uploadFile = async (file, folder = 'misc') => {
   try {
+    const fileBuffer = Buffer.isBuffer(file) ? file : file?.buffer;
+    if (!fileBuffer) {
+      throw new Error('Invalid file buffer provided for upload')
+    }
+
     return new Promise((resolve, reject) => {
-      // Memory-il ninnulla file cloudinary-lekku stream cheyyunnu
       const uploadStream = cloudinary.uploader.upload_stream(
         { folder: folder, resource_type: 'auto' },
         (error, result) => {
           if (error) return reject(error);
           
           resolve({
-            url: result.secure_url, // Ithanu namukku vendathu!
+            url: result.secure_url,
             public_id: result.public_id,
             format: result.format,
             bytes: result.bytes
@@ -52,7 +51,7 @@ if (!fs.existsSync(UPLOAD_DIR)) {
         }
       );
       
-      uploadStream.end(file.buffer);
+      uploadStream.end(fileBuffer);
     });
   } catch (error) {
     console.error('Cloudinary Upload Error:', error)
@@ -60,18 +59,31 @@ if (!fs.existsSync(UPLOAD_DIR)) {
   }
 }
 
-
 /**
- * Deletes a file from the storage provider
- * @param {String} publicId - The public ID (filename in this local setup)
+ * Deletes a file from Cloudinary (or local storage fallback)
+ * @param {String} publicId - The public ID in Cloudinary or filename
  */
 export const deleteFile = async (publicId) => {
   try {
-    const targetPath = path.join(UPLOAD_DIR, publicId)
-    if (fs.existsSync(targetPath)) {
-      fs.unlinkSync(targetPath)
+    if (!publicId) return false;
+
+    // Attempt deletion from Cloudinary first
+    try {
+      const result = await cloudinary.uploader.destroy(publicId)
+      if (result.result === 'ok') return true
+    } catch (cErr) {
+      // Fallback to local check if not a Cloudinary publicId
     }
-    return true
+
+    // Path traversal guard for local files
+    const safeFilename = path.basename(publicId)
+    const targetPath = path.resolve(UPLOAD_DIR, safeFilename)
+
+    if (targetPath.startsWith(UPLOAD_DIR) && fs.existsSync(targetPath)) {
+      fs.unlinkSync(targetPath)
+      return true
+    }
+    return false
   } catch (error) {
     console.error('Storage Delete Error:', error)
     return false
@@ -79,12 +91,15 @@ export const deleteFile = async (publicId) => {
 }
 
 /**
- * Securely streams a file back if authorized
+ * Securely streams a file back if authorized with strict Path Traversal prevention
  */
 export const getSecureFileStream = (filename) => {
-  const targetPath = path.join(UPLOAD_DIR, filename)
-  if (!fs.existsSync(targetPath)) {
-    throw new Error('File not found')
+  if (!filename) throw new Error('Filename required');
+  const safeFilename = path.basename(filename)
+  const targetPath = path.resolve(UPLOAD_DIR, safeFilename)
+
+  if (!targetPath.startsWith(UPLOAD_DIR) || !fs.existsSync(targetPath)) {
+    throw new Error('File not found or access denied')
   }
   return fs.createReadStream(targetPath)
 }

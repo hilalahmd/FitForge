@@ -101,29 +101,55 @@ export const getAdminDashboardStats = async (req, res) => {
     const totalUsers = await User.countDocuments({ role: 'user' })
     const activeTrainers = await Trainer.countDocuments({ status: 'approved' })
     
-    // Calculate Monthly Revenue from Payments
+    // Calculate Monthly Revenue from Payments via aggregation
     const startOfMonth = new Date();
     startOfMonth.setDate(1);
     startOfMonth.setHours(0, 0, 0, 0);
 
-    const payments = await Payment.find({
-      status: 'successful',
-      createdAt: { $gte: startOfMonth }
-    });
-
-    let monthlyRevenue = 0;
-    let subscriptionRevenue = 0;
-    let commissionRevenue = 0;
-
-    payments.forEach(p => {
-      if (p.planTier === 'platform_subscription') {
-        monthlyRevenue += p.amount;
-        subscriptionRevenue += p.amount;
-      } else {
-        monthlyRevenue += p.amount * 0.05;
-        commissionRevenue += p.amount * 0.05;
+    const [revenueStats] = await Payment.aggregate([
+      {
+        $match: {
+          status: 'successful',
+          createdAt: { $gte: startOfMonth }
+        }
+      },
+      {
+        $group: {
+          _id: null,
+          monthlyRevenue: {
+            $sum: {
+              $cond: [
+                { $eq: ['$planTier', 'platform_subscription'] },
+                '$amount',
+                { $multiply: ['$amount', 0.05] }
+              ]
+            }
+          },
+          subscriptionRevenue: {
+            $sum: {
+              $cond: [
+                { $eq: ['$planTier', 'platform_subscription'] },
+                '$amount',
+                0
+              ]
+            }
+          },
+          commissionRevenue: {
+            $sum: {
+              $cond: [
+                { $eq: ['$planTier', 'platform_subscription'] },
+                0,
+                { $multiply: ['$amount', 0.05] }
+              ]
+            }
+          }
+        }
       }
-    });
+    ]);
+
+    const monthlyRevenue = revenueStats?.monthlyRevenue || 0;
+    const subscriptionRevenue = revenueStats?.subscriptionRevenue || 0;
+    const commissionRevenue = revenueStats?.commissionRevenue || 0;
 
     const recentRegistrations = await User.find()
       .sort({ createdAt: -1 })

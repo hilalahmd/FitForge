@@ -34,10 +34,18 @@ export default function EmailVerifyPage() {
     }
   }
 
+  // Auto-redirect on successful verification
+  useEffect(() => {
+    if (verified) {
+      const timer = setTimeout(() => navigate('/dashboard'), 2200)
+      return () => clearTimeout(timer)
+    }
+  }, [verified, navigate])
+
   if (verified) {
     return (
-      <div className="text-center space-y-5 py-4">
-        <div className="w-16 h-16 rounded-full bg-ink-950 text-white flex items-center justify-center mx-auto shadow-md">
+      <div className="text-center space-y-5 py-4 animate-in fade-in duration-300">
+        <div className="w-16 h-16 rounded-full bg-ink-950 text-white flex items-center justify-center mx-auto shadow-elevated animate-bounce">
           <Check size={28} />
         </div>
         <div>
@@ -48,11 +56,11 @@ export default function EmailVerifyPage() {
             Email Verified!
           </h2>
           <p className="text-xs text-ink-500 mt-2 font-medium">
-            Your credentials have been authenticated. Proceed to your training headquarters.
+            Your credentials have been authenticated. Redirecting to your headquarters shortly...
           </p>
         </div>
         <Button variant="primary" fullWidth onClick={() => navigate('/dashboard')}>
-          Go to Dashboard
+          Go to Dashboard Now
         </Button>
       </div>
     )

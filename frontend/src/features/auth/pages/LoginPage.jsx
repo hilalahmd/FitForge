@@ -1,14 +1,13 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, Target, Dumbbell, Activity, Heart, ShieldCheck } from 'lucide-react'
+import { ArrowRight, Target, Dumbbell, Activity, Heart, ShieldCheck, AlertCircle } from 'lucide-react'
 import { useAuth } from '../../../shared/context/AuthContext'
 import { GoogleLogin } from '@react-oauth/google'
 import { z } from 'zod'
 import Button from '../../../shared/components/Button'
 import Card from '../../../shared/components/Card'
 import { Input, PasswordInput } from '../../../shared/components/Input'
-import { EditorialHeadline, LabelBox, LabelStack, MetaCorner, PlusChip } from '../../../shared/components/EditorialPrimitives'
-import QuickDemoBar from '../components/QuickDemoBar'
+import { EditorialHeadline, LabelBox, MetaCorner, PlusChip } from '../../../shared/components/EditorialPrimitives'
 
 // Zod login schema — mirrors backend loginSchema
 const loginSchema = z.object({
@@ -26,12 +25,13 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [fieldErrors, setFieldErrors] = useState({})
-  const [selectedDemoRole, setSelectedDemoRole] = useState(null)
+  const [generalError, setGeneralError] = useState('')
   const { login, googleAuth } = useAuth()
   const navigate = useNavigate()
 
   const executeLogin = async (loginEmail, loginPass) => {
     setLoading(true)
+    setGeneralError('')
     try {
       const data = await login(loginEmail, loginPass)
       if (data.user) {
@@ -41,25 +41,18 @@ export default function LoginPage() {
         else if (role === 'manager') navigate('/manager/dashboard')
         else navigate('/dashboard')
       } else {
-        alert(data.message || 'Login failed')
+        setGeneralError(data.message || 'Login failed. Please verify credentials.')
       }
     } catch {
-      alert('Login failed. Please verify credentials.')
+      setGeneralError('Invalid email or password. Please try again.')
     } finally {
       setLoading(false)
     }
   }
 
-  const handleDemoSelect = (preset) => {
-    setSelectedDemoRole(preset.role)
-    setEmail(preset.email)
-    setPassword(preset.pass)
-    setFieldErrors({})
-    executeLogin(preset.email, preset.pass)
-  }
-
   const handleLogin = async (e) => {
     e?.preventDefault()
+    setGeneralError('')
 
     const result = loginSchema.safeParse({ email, password })
     if (!result.success) {
@@ -83,7 +76,7 @@ export default function LoginPage() {
           <span className="text-2xl font-black tracking-tight text-ink-950 font-syne group-hover:opacity-80 transition-opacity">
             FITFORGE
           </span>
-          <span className="text-ink-950 font-bold text-[10px] tracking-widest uppercase ml-2 border border-line px-2.5 py-0.5 rounded-full bg-white/70 hidden sm:block shadow-sm">
+          <span className="text-ink-950 font-bold text-[10px] tracking-widest uppercase ml-2 border border-line px-2.5 py-0.5 rounded-full bg-white/70 hidden sm:block shadow-subtle">
             MEMBER PORTAL
           </span>
         </Link>
@@ -97,7 +90,6 @@ export default function LoginPage() {
 
       {/* ── Main Layout ── */}
       <main className="flex-1 flex flex-col lg:flex-row items-center justify-center px-4 sm:px-8 py-10 z-10 relative max-w-7xl mx-auto w-full gap-12 lg:gap-16">
-        
         {/* Left Column: Editorial Presentation */}
         <div className="w-full lg:w-1/2 flex flex-col items-center lg:items-start text-center lg:text-left">
           <div className="w-full max-w-lg mb-4">
@@ -131,7 +123,7 @@ export default function LoginPage() {
               return (
                 <div
                   key={i}
-                  className="inline-flex items-center gap-2 px-3.5 py-2 bg-white/70 backdrop-blur-md border border-line rounded-full shadow-sm text-xs font-bold text-ink-700"
+                  className="inline-flex items-center gap-2 px-3.5 py-2 bg-white/70 backdrop-blur-md border border-line rounded-full shadow-subtle text-xs font-bold text-ink-700"
                 >
                   <PlusChip />
                   <Icon size={14} className="text-ink-950" />
@@ -144,14 +136,7 @@ export default function LoginPage() {
 
         {/* Right Column: Frosted Glass Form Card */}
         <div className="w-full lg:w-5/12 max-w-md relative z-10">
-          {/* Recruiter Fast-Pass Demo Bar */}
-          <QuickDemoBar
-            onSelectRole={handleDemoSelect}
-            loading={loading}
-            activeRole={selectedDemoRole}
-          />
-
-          <Card variant="glass-l3" className="p-6 sm:p-10 shadow-2xl">
+          <Card variant="glass-l3" className="p-6 sm:p-10 shadow-elevated">
             <div className="mb-6">
               <span className="text-[10px] font-mono uppercase tracking-widest text-ink-500 block mb-1">
                 SECURE CREDENTIALS
@@ -164,6 +149,13 @@ export default function LoginPage() {
               </p>
             </div>
 
+            {generalError && (
+              <div className="mb-4 p-3.5 rounded-[16px] bg-[#B42318]/10 border border-[#B42318]/25 text-[#B42318] text-xs font-semibold flex items-center gap-2 animate-shake">
+                <AlertCircle size={16} className="shrink-0" />
+                <span>{generalError}</span>
+              </div>
+            )}
+
             <form onSubmit={handleLogin} className="space-y-4">
               <Input
                 label="Email Address"
@@ -174,6 +166,7 @@ export default function LoginPage() {
                 onChange={e => {
                   setEmail(e.target.value)
                   setFieldErrors(p => ({ ...p, email: '' }))
+                  setGeneralError('')
                 }}
                 error={fieldErrors.email}
                 required
@@ -188,6 +181,7 @@ export default function LoginPage() {
                   onChange={e => {
                     setPassword(e.target.value)
                     setFieldErrors(p => ({ ...p, password: '' }))
+                    setGeneralError('')
                   }}
                   error={fieldErrors.password}
                   required
@@ -202,20 +196,16 @@ export default function LoginPage() {
                 </div>
               </div>
 
-              <div className="pt-2">
-                <Button
-                  type="submit"
-                  variant="primary"
-                  fullWidth
-                  loading={loading}
-                  disabled={loading}
-                >
-                  <span>Sign In</span>
-                  <ArrowRight size={15} />
-                </Button>
-              </div>
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                fullWidth
+                loading={loading}
+              >
+                Sign In <ArrowRight size={15} className="ml-1.5" />
+              </Button>
 
-              {/* Divider */}
               <div className="flex items-center gap-3 py-2">
                 <div className="flex-1 h-px bg-line" />
                 <span className="text-[10px] font-bold text-ink-500 uppercase tracking-widest">
@@ -230,20 +220,21 @@ export default function LoginPage() {
                   onSuccess={async (credentialResponse) => {
                     try {
                       setLoading(true)
+                      setGeneralError('')
                       const data = await googleAuth(credentialResponse.credential)
                       if (data.user) {
                         navigate('/dashboard')
                       } else {
-                        alert(data.message || 'Google login failed')
+                        setGeneralError(data.message || 'Google authentication was not recognized.')
                       }
                     } catch {
-                      alert('Google login failed. Please try again.')
+                      setGeneralError('Google login failed. Please try standard sign in.')
                     } finally {
                       setLoading(false)
                     }
                   }}
                   onError={() => {
-                    alert('Google login was cancelled or failed.')
+                    setGeneralError('Google login was cancelled or failed.')
                   }}
                   theme="outline"
                   shape="pill"
@@ -278,7 +269,7 @@ export default function LoginPage() {
       </main>
 
       {/* Footer Meta */}
-      <footer className="relative z-10 py-6 px-6 text-center text-[11px] text-ink-500">
+      <footer className="relative z-10 py-6 px-6 text-center text-[11px] text-ink-500 font-semibold tracking-wider">
         FITFORGE ATHLETIC PERFORMANCE · ALL RIGHTS RESERVED
       </footer>
     </div>

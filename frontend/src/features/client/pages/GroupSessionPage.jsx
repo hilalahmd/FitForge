@@ -33,11 +33,21 @@ export default function GroupSessionPage() {
   const peersRef = useRef({}) // Persistent reference to avoid render closures
   const streamRef = useRef()
 
-  // ICE configuration
+  // ICE configuration (STUN + free TURN relay for cross-network / symmetric NAT calls)
   const iceServers = {
     iceServers: [
       { urls: 'stun:stun.l.google.com:19302' },
-      { urls: 'stun:stun1.l.google.com:19302' }
+      { urls: 'stun:stun1.l.google.com:19302' },
+      {
+        urls: 'turn:openrelay.metered.ca:80',
+        username: 'openrelayproject',
+        credential: 'openrelayproject',
+      },
+      {
+        urls: 'turn:openrelay.metered.ca:443',
+        username: 'openrelayproject',
+        credential: 'openrelayproject',
+      },
     ]
   }
 

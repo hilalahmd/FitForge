@@ -1,5 +1,6 @@
 import { Outlet, Link, useLocation } from 'react-router-dom'
 import { Bot } from 'lucide-react'
+import { motion } from 'framer-motion'
 import Navbar from '../components/Navbar'
 
 export default function ClientAppLayout() {
@@ -11,26 +12,42 @@ export default function ClientAppLayout() {
       {/* ── Athlete Hero Image — Only on /dashboard hero per Hard Rule 5 ── */}
       {isDashboardHero && (
         <div 
-          className="fixed inset-0 z-0 pointer-events-none overflow-hidden select-none" 
+          className="fixed inset-0 z-0 pointer-events-none overflow-hidden select-none flex items-end justify-end" 
           aria-hidden="true"
         >
-          <img 
-            src="/images/hero/hero-athlete-cutout.png" 
-            alt="" 
-            loading="eager"
-            decoding="async"
-            className="w-full h-full object-cover scale-105 origin-center pointer-events-none"
-            style={{ objectPosition: '60% center' }}
+          {/* Directional contrast scrim so text on left has 100% readability */}
+          <div 
+            className="absolute inset-0 pointer-events-none z-10"
+            style={{
+              background: 'linear-gradient(to right, #c9c9cd 0%, rgba(201,201,205,0.92) 44%, rgba(201,201,205,0.3) 78%, rgba(201,201,205,0.6) 100%)'
+            }}
           />
+          <div className="h-[75%] sm:h-[85%] lg:h-[92%] w-auto max-w-[56%] flex items-end justify-end pr-2 md:pr-8 pointer-events-none">
+            <img 
+              src="/images/hero/hero-athlete-cutout.png" 
+              alt="Athlete" 
+              loading="eager"
+              decoding="async"
+              className="h-full w-auto object-contain object-bottom pointer-events-none select-none opacity-50 lg:opacity-75"
+            />
+          </div>
         </div>
       )}
 
       {/* ── Top Editorial Navigation ── */}
       <Navbar />
 
-      {/* ── Main Dashboard & Client Pages Container (Plan, Coach, Nutrition, Food AI, Progress) ── */}
+      {/* ── Main Dashboard & Client Pages Container ── */}
       <main className="flex-1 overflow-y-auto relative w-full pt-20 z-10">
-        <Outlet />
+        <motion.div
+          key={location.pathname}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, ease: [0.25, 0.1, 0.25, 1] }}
+          className="w-full"
+        >
+          <Outlet />
+        </motion.div>
       </main>
 
       {/* ── Floating AI Robot FAB ── */}

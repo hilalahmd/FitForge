@@ -3,7 +3,7 @@ export default function Skeleton({ className = '', rounded = 'rounded-xl' }) {
     <div
       aria-hidden="true"
       className={`
-        bg-black/[0.06] border border-black/[0.04] animate-pulse
+        shimmer-bg border border-white/50 relative overflow-hidden
         ${rounded} ${className}
       `}
     />
@@ -20,6 +20,29 @@ export function SkeletonCard({ lines = 3, className = '' }) {
         ))}
       </div>
     </div>
+  )
+}
+
+export function SkeletonStat({ className = '' }) {
+  return (
+    <div className={`glass-l2 p-6 rounded-[24px] space-y-3 ${className}`} aria-hidden="true">
+      <div className="flex justify-between items-center">
+        <Skeleton className="h-3 w-20 rounded-md" />
+        <Skeleton className="h-4 w-4 rounded-full" />
+      </div>
+      <Skeleton className="h-9 w-28 rounded-lg" />
+      <Skeleton className="h-2.5 w-16 rounded-md" />
+    </div>
+  )
+}
+
+export function SkeletonAvatar({ size = 48, className = '' }) {
+  return (
+    <Skeleton
+      rounded="rounded-full"
+      className={`shrink-0 ${className}`}
+      style={{ width: `${size}px`, height: `${size}px` }}
+    />
   )
 }
 

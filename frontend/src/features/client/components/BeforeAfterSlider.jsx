@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react'
+import React, { useState, useRef, useCallback } from 'react'
 
 export default function BeforeAfterSlider({
   beforeImage = '/images/athlete-chubby.png',
@@ -26,7 +26,8 @@ export default function BeforeAfterSlider({
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-[460px] md:h-[520px] bg-black rounded-[24px] overflow-hidden group shadow-[0_20px_48px_rgba(11,11,12,0.18)] select-none cursor-ew-resize border border-white/20"
+      className="relative w-full h-[390px] sm:h-[440px] md:h-[480px] bg-black rounded-[22px] sm:rounded-[24px] overflow-hidden group shadow-elevated select-none cursor-ew-resize border border-white/20"
+      onClick={(e) => handleMove(e.clientX)}
       onMouseMove={onMouseMove}
       onTouchMove={onTouchMove}
       onTouchStart={(e) => {
@@ -40,7 +41,7 @@ export default function BeforeAfterSlider({
           alt="After Workout Transformation"
           className="w-full h-full object-cover object-top filter grayscale contrast-115"
         />
-        <div className="absolute top-4 right-4 bg-black/70 backdrop-blur-md px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider text-white border border-white/20">
+        <div className="absolute top-4 right-4 glass-l3 px-3.5 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-[0.16em] text-[#0B0B0C] border border-white/80 shadow-subtle">
           Target
         </div>
       </div>
@@ -55,17 +56,17 @@ export default function BeforeAfterSlider({
           alt="Before Workout Transformation"
           className="w-full h-full object-cover object-top filter grayscale contrast-105"
         />
-        <div className="absolute top-4 left-4 bg-black/70 backdrop-blur-md px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider text-white border border-white/20">
+        <div className="absolute top-4 left-4 glass-l3 px-3.5 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-[0.16em] text-[#0B0B0C] border border-white/80 shadow-subtle">
           Initial
         </div>
       </div>
 
-      {/* 3. Divider Line & Handle */}
+      {/* 3. Divider Line & Glowing Handle */}
       <div
-        className="absolute top-0 bottom-0 z-20 w-0.5 bg-white/90 pointer-events-none"
+        className="absolute top-0 bottom-0 z-20 w-0.5 bg-white pointer-events-none shadow-[0_0_12px_rgba(255,255,255,0.7)]"
         style={{ left: `${position}%` }}
       >
-        <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-[#0B0B0C] border-2 border-white flex items-center justify-center shadow-lg text-white text-[10px] font-bold">
+        <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-9 h-9 rounded-full bg-[#0B0B0C] border-2 border-white flex items-center justify-center shadow-[0_0_24px_rgba(255,255,255,0.9)] text-white text-xs font-bold transition-transform group-hover:scale-110">
           ⇄
         </div>
       </div>

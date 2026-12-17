@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Check, ArrowRight, ArrowLeft, Users, TrendingUp, Trophy, Shield, FileText, X } from 'lucide-react'
 import { useAuth } from '../../../shared/context/AuthContext'
+import { useToast } from '../../../shared/context/ToastContext'
 import API from '../../../shared/utils/api'
 import Button from '../../../shared/components/Button'
 import Card from '../../../shared/components/Card'
@@ -51,6 +52,7 @@ function StepIndicator({ current, total }) {
 
 export default function TrainerRegisterPage() {
   const { register, verifyOTP, login, user, logout } = useAuth()
+  const toast = useToast()
   const [step, setStep] = useState(1)
   const [done, setDone] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -117,7 +119,7 @@ export default function TrainerRegisterPage() {
     } else if (data.errors) {
       setFormErrors(data.errors)
     } else {
-      alert(data.message)
+      toast.error(data.message || 'Registration failed. Please check the form.')
     }
   }
 
@@ -163,7 +165,7 @@ export default function TrainerRegisterPage() {
       await logout()
       setDone(true)
     } catch (error) {
-      alert(error.message)
+      toast.error(error.message || 'Failed to submit application')
     } finally {
       setSubmitting(false)
     }

@@ -42,5 +42,10 @@ const planSchema = new mongoose.Schema({
   }
 }, { timestamps: true }) // createdAt and updatedAt automatic aayi varum
 
+// BUG-BE-03 FIX: Add compound indexes for the most common query patterns
+// to avoid full collection scans on client dashboard and trainer plan loads.
+planSchema.index({ clientId: 1, isActive: 1 })      // Client dashboard: active plan lookup
+planSchema.index({ trainerId: 1, type: 1 })           // Trainer: plan list by type
+
 const Plan = mongoose.model('Plan', planSchema)
 export default Plan

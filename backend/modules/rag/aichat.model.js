@@ -12,4 +12,7 @@ const aiChatSchema = new mongoose.Schema({
   messages: [messageSchema]
 }, { timestamps: true })
 
+// Production Compound Index
+aiChatSchema.index({ userId: 1, updatedAt: -1 })
+
 export default mongoose.model('AIChat', aiChatSchema)

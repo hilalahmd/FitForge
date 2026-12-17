@@ -28,20 +28,33 @@ class ErrorBoundary extends React.Component {
                 Something went wrong.
               </h1>
               <p className="text-sm text-[#55595F] mt-2 font-['Inter_Tight'] leading-relaxed">
-                An unexpected error occurred. Please refresh the page to continue.
+                An unexpected error occurred. You can reload this view or navigate back to the home page.
               </p>
             </div>
-            <Button
-              onClick={() => {
-                this.setState({ hasError: false })
-                window.location.reload()
-              }}
-              variant="primary"
-              size="md"
-              fullWidth
-            >
-              Try Again
-            </Button>
+            <div className="flex flex-col sm:flex-row gap-3 pt-2">
+              <Button
+                onClick={() => {
+                  this.setState({ hasError: false })
+                  window.location.reload()
+                }}
+                variant="primary"
+                size="md"
+                fullWidth
+              >
+                Try Again
+              </Button>
+              <Button
+                onClick={() => {
+                  this.setState({ hasError: false })
+                  window.location.href = '/'
+                }}
+                variant="secondary"
+                size="md"
+                fullWidth
+              >
+                Return Home
+              </Button>
+            </div>
           </div>
         </div>
       )

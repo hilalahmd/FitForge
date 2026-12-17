@@ -3,7 +3,8 @@ import Trainer from '../trainers/trainer.model.js'
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import crypto from 'crypto'
-import { generateOTP, sendOTPEmail } from './auth.service.js'
+import { OAuth2Client } from 'google-auth-library'
+import { generateOTP, sendOTPEmail, sendPasswordResetEmail } from './auth.service.js'
 
 /**
  * register — creates a new user account and sends an OTP email for verification.
@@ -11,23 +12,25 @@ import { generateOTP, sendOTPEmail } from './auth.service.js'
  */
 export const register = async (req, res) => {
   try {
-    const { name, email, password, role } = req.body
+    const { name, email, password } = req.body
 
     // Validate required fields with clean 400 errors
-    // WHY: Mongoose 'required' throws raw 500 errors without this check
     if (!name || !email || !password) {
-      return res.status(400).json({ message: 'name, email, and password are required.' })
+      return res.status(400).json({ success: false, message: 'name, email, and password are required.' })
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return res.status(400).json({ message: 'Invalid email format.' })
+      return res.status(400).json({ success: false, message: 'Invalid email format.' })
     }
-    if (password.length < 6) {
-      return res.status(400).json({ message: 'Password must be at least 6 characters.' })
+    if (password.length < 8) {
+      return res.status(400).json({ success: false, message: 'Password must be at least 8 characters.' })
     }
 
-    const existingUser = await User.findOne({ email })
+    // SECURITY: Public registration always creates a 'user' role.
+    const role = 'user'
+
+    const existingUser = await User.findOne({ email: email.toLowerCase().trim() })
     if (existingUser) {
-      return res.status(400).json({ message: 'Email already exists' })
+      return res.status(400).json({ success: false, message: 'Email already exists' })
     }
 
     const otp = generateOTP()
@@ -36,18 +39,31 @@ export const register = async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, 10)
 
     const user = await User.create({
-      name, email, password: hashedPassword, role, otp, otpExpiry
+      name: name.trim(),
+      email: email.toLowerCase().trim(),
+      password: hashedPassword,
+      role,
+      otp,
+      otpExpiry
     })
 
-    await sendOTPEmail(email, otp)
+    try {
+      await sendOTPEmail(user.email, otp)
+    } catch (emailErr) {
+      console.error('Failed to send verification email:', emailErr)
+      // Clean up newly created unverified user so they are not permanently locked out
+      await User.findByIdAndDelete(user._id)
+      return res.status(500).json({ success: false, message: 'Failed to send OTP verification email. Please try again.' })
+    }
 
     res.status(201).json({ 
+      success: true,
       message: 'OTP sent to your email',
       userId: user._id
     })
 
   } catch (error) {
-    res.status(500).json({ message: error.message })
+    res.status(500).json({ success: false, message: error.message || 'Internal server error' })
   }
 }
 
@@ -55,13 +71,21 @@ export const resetPassword = async (req, res) => {
   try {
     const { token, password } = req.body
 
+    if (!token || !password) {
+      return res.status(400).json({ success: false, message: 'Token and new password are required' })
+    }
+
+    if (password.length < 8) {
+      return res.status(400).json({ success: false, message: 'Password must be at least 8 characters' })
+    }
+
     const user = await User.findOne({
       resetPasswordToken: token,
       resetPasswordExpiry: { $gt: new Date() }
     })
 
     if (!user) {
-      return res.status(400).json({ message: 'Invalid or expired reset token' })
+      return res.status(400).json({ success: false, message: 'Invalid or expired reset token' })
     }
 
     user.password = await bcrypt.hash(password, 10)
@@ -69,20 +93,23 @@ export const resetPassword = async (req, res) => {
     user.resetPasswordExpiry = undefined
     await user.save()
 
-    res.json({ message: 'Password reset successful' })
+    res.json({ success: true, message: 'Password reset successful' })
 
   } catch (error) {
-    res.status(500).json({ message: error.message })
+    res.status(500).json({ success: false, message: error.message || 'Internal server error' })
   }
 }
 
 export const forgotPassword = async (req, res) => {
   try {
     const { email } = req.body
+    if (!email) {
+      return res.status(400).json({ success: false, message: 'Email is required' })
+    }
 
-    const user = await User.findOne({ email })
+    const user = await User.findOne({ email: email.toLowerCase().trim() })
     if (!user) {
-      return res.status(404).json({ message: 'No account found with this email' })
+      return res.status(404).json({ success: false, message: 'No account found with this email' })
     }
 
     const resetToken = crypto.randomBytes(32).toString('hex')
@@ -92,42 +119,61 @@ export const forgotPassword = async (req, res) => {
 
     const resetLink = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/auth/reset-password?token=${resetToken}`
 
-    await sendOTPEmail(email, `Reset your password by clicking this link: ${resetLink}`)
+    await sendPasswordResetEmail(user.email, resetLink)
 
-    res.json({ message: 'Password reset link sent to your email' })
+    res.json({ success: true, message: 'Password reset link sent to your email' })
 
   } catch (error) {
-    res.status(500).json({ message: error.message })
+    res.status(500).json({ success: false, message: error.message || 'Internal server error' })
   }
 }
-
 
 export const verifyOTP = async (req, res) => {
   try {
     const { userId, otp } = req.body
 
+    if (!userId || !otp) {
+      return res.status(400).json({ success: false, message: 'userId and otp are required' })
+    }
+
     const user = await User.findById(userId)
     if (!user) {
-      return res.status(404).json({ message: 'User not found' })
+      return res.status(404).json({ success: false, message: 'User not found' })
+    }
+
+    if (user.otpLockUntil && user.otpLockUntil > new Date()) {
+      const waitMinutes = Math.ceil((user.otpLockUntil - new Date()) / (60 * 1000))
+      return res.status(429).json({ success: false, message: `Too many failed attempts. Please try again in ${waitMinutes} minute(s).` })
     }
 
     if (user.otp !== otp) {
-      return res.status(400).json({ message: 'Invalid OTP' })
+      user.otpAttempts = (user.otpAttempts || 0) + 1
+      if (user.otpAttempts >= 5) {
+        user.otpLockUntil = new Date(Date.now() + 15 * 60 * 1000) // Lock for 15 mins
+        user.otpAttempts = 0
+        await user.save()
+        return res.status(429).json({ success: false, message: 'Too many incorrect attempts. Account locked for 15 minutes.' })
+      }
+      await user.save()
+      const remaining = 5 - user.otpAttempts
+      return res.status(400).json({ success: false, message: `Invalid OTP. ${remaining} attempt(s) remaining.` })
     }
 
     if (user.otpExpiry < new Date()) {
-      return res.status(400).json({ message: 'OTP expired' })
+      return res.status(400).json({ success: false, message: 'OTP expired' })
     }
 
     user.isVerified = true
     user.otp = undefined
     user.otpExpiry = undefined
+    user.otpAttempts = 0
+    user.otpLockUntil = undefined
     await user.save()
 
-    res.json({ message: 'Email verified successfully' })
+    res.json({ success: true, message: 'Email verified successfully' })
 
   } catch (error) {
-    res.status(500).json({ message: error.message })
+    res.status(500).json({ success: false, message: error.message || 'Internal server error' })
   }
 }
 
@@ -135,25 +181,26 @@ export const login = async (req, res) => {
   try {
     const { email, password } = req.body
 
-    let user = await User.findOne({ email })
+    const normalizedEmail = (email || '').toLowerCase().trim()
+    let user = await User.findOne({ email: normalizedEmail })
     let isManagerUser = false
     
     if (!user) {
       const Manager = (await import('../manager/manager.model.js')).default
-      user = await Manager.findOne({ email })
+      user = await Manager.findOne({ email: normalizedEmail })
       if (!user) {
-        return res.status(401).json({ message: 'Invalid credentials' })
+        return res.status(401).json({ success: false, message: 'Invalid credentials' })
       }
       isManagerUser = true
     }
 
     if (!isManagerUser && !user.isVerified) {
-      return res.status(401).json({ message: 'Please verify your email first' })
+      return res.status(401).json({ success: false, message: 'Please verify your email first' })
     }
 
     const isMatch = await bcrypt.compare(password, user.password)
     if (!isMatch) {
-      return res.status(401).json({ message: 'Invalid credentials' })
+      return res.status(401).json({ success: false, message: 'Invalid credentials' })
     }
 
     let trainerData = null
@@ -161,94 +208,97 @@ export const login = async (req, res) => {
     if (user.role === 'trainer' || user.role === 'wellness_coach') {
       const trainer = await Trainer.findOne({ userId: user._id }).sort({ createdAt: -1 })
       trainerData = trainer
-      
-      if (!trainer) {
-        // If a trainer has registered a User but hasn't completed Trainer Registration yet,
-        // we DO NOT block them. We need to issue a JWT so they can call /complete-registration.
-        // We will just let them pass. Their trainerStatus will be 'incomplete'.
-      }
 
       if (trainer && trainer.status === 'pending') {
-        return res.status(403).json({ message: 'Admin approval is pending', status: 'pending' })
+        return res.status(403).json({ success: false, message: 'Admin approval is pending', status: 'pending' })
       }
       
       if (trainer && trainer.status === 'suspended') {
-        return res.status(403).json({ message: 'Your trainer account has been suspended.', status: 'suspended' })
+        return res.status(403).json({ success: false, message: 'Your trainer account has been suspended.', status: 'suspended' })
       }
-      
-      // If status === 'rejected', we DO NOT block them! 
-      // We allow them to login so the frontend can redirect them to the resubmit page.
-      // (The frontend TrainerLoginPage will check the status and handle the redirect).
     }
-    // -------------------------------------
 
     const token = jwt.sign(
-  { userId: user._id, role: user.role },
-  process.env.JWT_SECRET,
-  { expiresIn: '7d' }
-)
+      { userId: user._id, role: user.role },
+      process.env.JWT_SECRET,
+      { expiresIn: '7d' }
+    )
 
-res.cookie('jwt', token, {
-  httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
-  sameSite: 'strict',
-  maxAge: 7 * 24 * 60 * 60 * 1000
-})
+    res.cookie('jwt', token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      path: '/',
+      maxAge: 7 * 24 * 60 * 60 * 1000
+    })
 
-// Build assignedTrainer data if exists
-let assignedTrainerData = null
-if (user.assignedTrainer) {
-  const trainer = await Trainer.findById(user.assignedTrainer).populate('userId', 'name email avatar')
-  if (trainer) {
-    assignedTrainerData = {
-      _id: trainer._id,
-      name: trainer.userId?.name || 'Coach',
-      trainerUserId: trainer.userId?._id,
-      profilePhoto: trainer.profilePhoto || trainer.userId?.avatar || null
+    // Build assignedTrainer data if exists
+    let assignedTrainerData = null
+    if (user.assignedTrainer) {
+      const trainer = await Trainer.findById(user.assignedTrainer).populate('userId', 'name email avatar')
+      if (trainer) {
+        assignedTrainerData = {
+          _id: trainer._id,
+          name: trainer.userId?.name || 'Coach',
+          trainerUserId: trainer.userId?._id,
+          profilePhoto: trainer.profilePhoto || trainer.userId?.avatar || null
+        }
+      }
     }
-  }
-}
 
-res.json({ 
-  message: 'Login successful',
-  user: {
-    _id: user._id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    subscriptionTier: user.subscriptionTier,
-    assignedTrainer: assignedTrainerData,
-    trainerStatus: trainerData ? trainerData.status : null,
-    rejectionReason: trainerData ? trainerData.rejectionReason : null
-  } 
-})
+    res.json({ 
+      success: true,
+      message: 'Login successful',
+      user: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        subscriptionTier: user.subscriptionTier,
+        assignedTrainer: assignedTrainerData,
+        trainerStatus: trainerData ? trainerData.status : null,
+        rejectionReason: trainerData ? trainerData.rejectionReason : null
+      } 
+    })
 
   } catch (error) {
-    res.status(500).json({ message: error.message })
+    res.status(500).json({ success: false, message: error.message || 'Internal server error' })
   }
 }
 
 export const logout = (req, res) => {
-  res.clearCookie('jwt')
-  res.json({ message: 'Logged out successfully' })
+  res.clearCookie('jwt', {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'strict',
+    path: '/'
+  })
+  res.json({ success: true, message: 'Logged out successfully' })
 }
 
 export const getMe = async (req, res) => {
   try {
-    let user = await User.findById(req.user._id).select('-password -otp -otpExpiry')
+    let user = await User.findById(req.user._id).select('-password -otp -otpExpiry -resetPasswordToken -resetPasswordExpiry')
     
     if (!user) {
       const Manager = (await import('../manager/manager.model.js')).default
       user = await Manager.findById(req.user._id).select('-password')
-      if (!user) return res.status(404).json({ message: 'User not found' })
+      if (!user) return res.status(404).json({ success: false, message: 'User not found' })
     }
     
-    // Convert to plain object to attach custom assignedTrainerData
     const userObj = user.toObject()
 
     if (user.role && user.role !== 'manager' && user.role !== 'admin') {
       user.lastActive = new Date()
       await user.save({ validateModifiedOnly: true }).catch(err => console.error('Failed to update lastActive:', err))
+    }
+
+    // BUG-FE-02 FIX: Rehydrate trainerStatus on every refresh so ProtectedRoute
+    // approval check is consistent whether user just logged in or refreshed.
+    if (user.role === 'trainer' || user.role === 'wellness_coach') {
+      const trainerDoc = await Trainer.findOne({ userId: user._id }).select('status rejectionReason').lean()
+      userObj.trainerStatus = trainerDoc?.status || null
+      userObj.rejectionReason = trainerDoc?.rejectionReason || null
     }
 
     if (user.assignedTrainer) {
@@ -265,6 +315,114 @@ export const getMe = async (req, res) => {
 
     res.json(userObj)
   } catch (error) {
-    res.status(500).json({ message: error.message })
+    res.status(500).json({ success: false, message: error.message || 'Internal server error' })
+  }
+}
+
+// Module-level Google OAuth2Client
+const googleOAuthClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID)
+
+// ==========================================
+// GOOGLE OAUTH 2.0 LOGIN / REGISTER
+// ==========================================
+export const googleLogin = async (req, res) => {
+  try {
+    const { credential } = req.body
+    if (!credential) {
+      return res.status(400).json({ success: false, message: 'Google credential token is required' })
+    }
+
+    if (!process.env.GOOGLE_CLIENT_ID) {
+      return res.status(500).json({ success: false, message: 'Google OAuth is not configured on the server' })
+    }
+
+    let payload
+    try {
+      const ticket = await googleOAuthClient.verifyIdToken({
+        idToken: credential,
+        audience: process.env.GOOGLE_CLIENT_ID
+      })
+      payload = ticket.getPayload()
+      if (!payload || !payload.email || !payload.email_verified) {
+        return res.status(401).json({ success: false, message: 'Google account email not verified' })
+      }
+    } catch (verifyError) {
+      console.error('Google token verification error:', verifyError.message)
+      return res.status(401).json({ success: false, message: 'Google token verification failed' })
+    }
+
+    const { email, name, picture } = payload
+
+    // Check if user already exists
+    let user = await User.findOne({ email: email.toLowerCase() })
+
+    if (!user) {
+      // Create user with a secure random password since auth is handled by Google
+      const randomPassword = crypto.randomBytes(32).toString('hex')
+      const hashedPassword = await bcrypt.hash(randomPassword, 10)
+
+      user = await User.create({
+        name: name || 'Google User',
+        email: email.toLowerCase(),
+        password: hashedPassword,
+        avatar: picture || '',
+        role: 'user',
+        isVerified: true
+      })
+    } else {
+      if (!user.isVerified) {
+        user.isVerified = true
+        await user.save()
+      }
+      if (!user.avatar && picture) {
+        user.avatar = picture
+        await user.save()
+      }
+    }
+
+    const token = jwt.sign(
+      { userId: user._id, role: user.role },
+      process.env.JWT_SECRET,
+      { expiresIn: '7d' }
+    )
+
+    res.cookie('jwt', token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      path: '/',
+      maxAge: 7 * 24 * 60 * 60 * 1000
+    })
+
+    let assignedTrainerData = null
+    if (user.assignedTrainer) {
+      const trainer = await Trainer.findById(user.assignedTrainer).populate('userId', 'name email avatar')
+      if (trainer) {
+        assignedTrainerData = {
+          _id: trainer._id,
+          name: trainer.userId?.name || 'Coach',
+          trainerUserId: trainer.userId?._id,
+          profilePhoto: trainer.profilePhoto || trainer.userId?.avatar || null
+        }
+      }
+    }
+
+    res.json({
+      success: true,
+      message: 'Google login successful',
+      user: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        avatar: user.avatar,
+        role: user.role,
+        subscriptionTier: user.subscriptionTier,
+        assignedTrainer: assignedTrainerData,
+        trainerStatus: null
+      }
+    })
+  } catch (error) {
+    console.error('Google login error:', error)
+    res.status(500).json({ success: false, message: error.message || 'Google authentication failed' })
   }
 }

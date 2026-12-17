@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
+import { motion } from 'framer-motion'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 
@@ -11,7 +12,6 @@ export default function MainLayout() {
     window.scrollTo({ top: 0, behavior: 'instant' })
   }, [location.pathname])
 
-  // On the home page, trainers page, and plans page, content flows under the transparent navbar
   const isHome = location.pathname === '/' || location.pathname === '/trainers' || location.pathname === '/plans'
 
   return (
@@ -27,7 +27,21 @@ export default function MainLayout() {
       <Navbar />
 
       <main id="main-content" className={`flex-1 ${!isHome ? 'pt-20' : ''}`}>
-        <Outlet />
+        {isHome ? (
+          <div className="w-full">
+            <Outlet />
+          </div>
+        ) : (
+          <motion.div
+            key={location.pathname}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, ease: [0.25, 0.1, 0.25, 1] }}
+            className="w-full"
+          >
+            <Outlet />
+          </motion.div>
+        )}
       </main>
 
       {!isHome && <Footer />}

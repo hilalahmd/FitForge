@@ -3,6 +3,7 @@ import { Plus, Lock, Loader2, MessageSquare, Menu, Bot, Trash2, ArrowUp, Sparkle
 import { useAuth } from '../../../shared/context/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
+import { useConfirm } from '../../../shared/context/ToastContext'
 import API from '../../../shared/utils/api'
 
 // Clean Markdown Parser for AI output
@@ -44,6 +45,7 @@ const renderFormattedText = (text) => {
 export default function AIAssistantPage() {
   const navigate = useNavigate()
   const { subscriptionTier } = useAuth()
+  const confirm = useConfirm()
   const [input, setInput] = useState('')
   const [started, setStarted] = useState(false)
   const [messages, setMessages] = useState([])
@@ -103,7 +105,14 @@ export default function AIAssistantPage() {
 
   const deleteChat = async (chatId, e) => {
     e.stopPropagation()
-    if (!window.confirm('Are you sure you want to delete this chat?')) return
+    const ok = await confirm({
+      title: 'Delete Chat Thread?',
+      message: 'Are you sure you want to permanently delete this chat thread and its messages?',
+      confirmText: 'Delete Thread',
+      cancelText: 'Cancel',
+      type: 'danger'
+    })
+    if (!ok) return
 
     try {
       const res = await fetch(`${API}/ai/chat/history/${chatId}`, {

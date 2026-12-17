@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react'
-import { Users, UserCheck, IndianRupee, Clock, ChevronRight, X, Loader2, ArrowUpRight } from 'lucide-react'
+import { ChevronRight, Loader2, ArrowUpRight } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import API from '../../../shared/utils/api'
-import { PageHeader, LabelBox, MetaCorner, StatTile } from '../../../shared/components/EditorialPrimitives'
+import { PageHeader, LabelBox, StatTile } from '../../../shared/components/EditorialPrimitives'
 import Card from '../../../shared/components/Card'
 import Modal from '../../../shared/components/Modal'
 import Button from '../../../shared/components/Button'
+import { SkeletonStat } from '../../../shared/components/Skeleton'
 
 export default function AdminDashboardPage() {
   const navigate = useNavigate()
@@ -97,26 +98,37 @@ export default function AdminDashboardPage() {
 
       {/* 4 Stat Tiles */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-        <StatTile
-          label="Total Registered Users"
-          value={loading ? '...' : dashboardStats.totalUsers}
-          meta="PLATFORM"
-        />
-        <StatTile
-          label="Active Trainers"
-          value={loading ? '...' : dashboardStats.activeTrainers}
-          meta="COACHES"
-        />
-        <StatTile
-          label="Monthly Revenue"
-          value={loading ? '...' : `₹${(dashboardStats.monthlyRevenue || 0).toLocaleString()}`}
-          meta="CURRENT CYCLE"
-        />
-        <StatTile
-          label="Pending Approvals"
-          value={loading ? '...' : pendingTrainers.length}
-          meta="ACTION REQUIRED"
-        />
+        {loading ? (
+          <>
+            <SkeletonStat />
+            <SkeletonStat />
+            <SkeletonStat />
+            <SkeletonStat />
+          </>
+        ) : (
+          <>
+            <StatTile
+              label="Total Registered Users"
+              value={dashboardStats.totalUsers}
+              meta="PLATFORM"
+            />
+            <StatTile
+              label="Active Trainers"
+              value={dashboardStats.activeTrainers}
+              meta="COACHES"
+            />
+            <StatTile
+              label="Monthly Revenue"
+              value={`₹${(dashboardStats.monthlyRevenue || 0).toLocaleString()}`}
+              meta="CURRENT CYCLE"
+            />
+            <StatTile
+              label="Pending Approvals"
+              value={pendingTrainers.length}
+              meta="ACTION REQUIRED"
+            />
+          </>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8">

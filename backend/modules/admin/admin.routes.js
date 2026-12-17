@@ -1,7 +1,7 @@
 import express from 'express'
 import { 
   getAllTrainers, approveTrainer, rejectTrainer, suspendTrainer, 
-  getAdminDashboardStats, getAllUsers, getPendingPayouts, suspendUser, deleteUser,
+  getAdminDashboardStats, getAllUsers, suspendUser, deleteUser,
   getAdminRevenueStats
 } from './admin.controller.js'
 import { getAuditLogs } from './audit.controller.js'
@@ -18,7 +18,8 @@ router.get('/dashboard', protect, restrictTo('admin'), getAdminDashboardStats)
 router.get('/users', protect, restrictTo('admin', 'manager'), getAllUsers)
 router.put('/users/:id/suspend', protect, restrictTo('admin', 'manager'), suspendUser)
 router.delete('/users/:id', protect, restrictTo('admin'), deleteUser)
-router.get('/payouts', protect, restrictTo('admin'), getPendingPayouts)
+// BUG-BE-02 FIX: Removed dead /payouts route that returned fabricated mock data.
+// All payout operations are handled by /api/payouts (modules/payouts/payout.controller.js)
 router.get('/audit-logs', protect, restrictTo('admin', 'manager'), getAuditLogs)
 router.get('/revenue', protect, restrictTo('admin', 'manager'), getAdminRevenueStats)
 

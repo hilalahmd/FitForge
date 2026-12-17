@@ -24,8 +24,12 @@ const notificationSchema = new mongoose.Schema({
     default: false
   },
   link: {
-    type: String // Optional link to redirect when clicked
+    type: String
   }
 }, { timestamps: true })
+
+// Production Compound Indexes
+notificationSchema.index({ user: 1, isRead: 1, createdAt: -1 })
+notificationSchema.index({ user: 1, createdAt: -1 })
 
 export default mongoose.model('Notification', notificationSchema)

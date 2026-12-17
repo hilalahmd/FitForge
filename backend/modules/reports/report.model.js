@@ -33,5 +33,10 @@ const reportSchema = new mongoose.Schema({
   }
 }, { timestamps: true })
 
+// Compound indexes for rapid lookup by admin review queue, trainer moderation, and reporter history
+reportSchema.index({ status: 1, createdAt: -1 })
+reportSchema.index({ reportedTrainer: 1, createdAt: -1 })
+reportSchema.index({ reporter: 1, createdAt: -1 })
+
 const Report = mongoose.model('Report', reportSchema)
 export default Report

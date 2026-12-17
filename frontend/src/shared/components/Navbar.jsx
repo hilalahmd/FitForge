@@ -86,6 +86,7 @@ export default function Navbar() {
   }, [])
 
   const isHome = location.pathname === '/' || location.pathname === '/trainers' || location.pathname === '/plans'
+  const isDashboard = location.pathname.startsWith('/dashboard') || location.pathname.startsWith('/admin') || location.pathname.startsWith('/trainer') || location.pathname.startsWith('/manager')
   const navLinks = getNavLinks(user, role)
 
   return (
@@ -93,8 +94,8 @@ export default function Navbar() {
       className={`fixed top-0 w-full z-nav transition-all duration-300 ease-editorial ${
         hidden ? '-translate-y-full' : 'translate-y-0'
       } ${
-        scrolled
-          ? 'bg-white/80 backdrop-blur-xl border-b border-black/10 shadow-[0_4px_20px_rgba(11,11,12,0.04)]'
+        scrolled || isDashboard
+          ? 'bg-white/85 backdrop-blur-xl border-b border-black/10 shadow-[0_4px_20px_rgba(11,11,12,0.04)]'
           : 'bg-transparent border-transparent'
       }`}
     >
@@ -123,8 +124,8 @@ export default function Navbar() {
                     to={to}
                     end={to === '/dashboard' || to === '/'}
                     className={({ isActive }) =>
-                      `text-[10px] tracking-[0.2em] font-['Inter_Tight'] uppercase transition-colors font-bold ${
-                        isActive ? 'text-[#0B0B0C]' : 'text-[#55595F] hover:text-[#0B0B0C]'
+                      `text-[10px] tracking-[0.15em] font-['Inter_Tight'] uppercase transition-colors font-bold ${
+                        isActive ? 'text-[#111111]' : 'text-[#111111]/70 hover:text-[#111111]'
                       }`
                     }
                   >
@@ -154,7 +155,7 @@ export default function Navbar() {
                         : '/trainer/dashboard'
                     navigate(dashboardUrl)
                   }}
-                  className="text-[11px] font-bold uppercase tracking-[0.16em] font-['Inter_Tight'] text-[#111111] hover:opacity-75 transition-opacity cursor-pointer"
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[11px] font-bold uppercase tracking-[0.15em] font-['Inter_Tight'] text-[#111111] hover:opacity-75 transition-opacity cursor-pointer"
                 >
                   Dashboard
                 </button>
@@ -164,13 +165,13 @@ export default function Navbar() {
                   <button
                     onClick={() => setProfileOpen(!profileOpen)}
                     aria-label="User profile menu"
-                    className={`flex items-center justify-center w-9 h-9 rounded-full transition-colors cursor-pointer ${
+                    className={`flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-full transition-colors cursor-pointer ${
                       !scrolled
-                        ? 'bg-white/20 hover:bg-white/30 border border-white/40 text-white'
-                        : 'bg-black/5 hover:bg-black/10 border border-black/10 text-[#0B0B0C]'
+                        ? 'bg-black/5 hover:bg-black/10 border border-black/10 text-[#111111]'
+                        : 'bg-black/5 hover:bg-black/10 border border-black/10 text-[#111111]'
                     }`}
                   >
-                    <User size={16} />
+                    <User size={18} />
                   </button>
 
                   {profileOpen && (
@@ -218,7 +219,7 @@ export default function Navbar() {
               <div className="flex items-center gap-4">
                 <Link
                   to="/auth/login"
-                  className="text-[11px] font-bold uppercase tracking-[0.16em] font-['Inter_Tight'] text-[#111111] hover:opacity-75 transition-colors"
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[11px] font-bold uppercase tracking-[0.15em] font-['Inter_Tight'] text-[#111111] hover:opacity-75 transition-colors"
                 >
                   Log In
                 </Link>

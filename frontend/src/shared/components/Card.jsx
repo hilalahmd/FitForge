@@ -3,6 +3,7 @@ export default function Card({
   className = '',
   padding = 'md',
   variant = 'l2',
+  hover = false,
   as: Component = 'div',
   ...props
 }) {
@@ -17,18 +18,23 @@ export default function Card({
 
   const variants = {
     l1: 'glass-l1 rounded-[24px]',
-    l2: 'glass-l2 rounded-[24px] shadow-[0_8px_24px_rgba(11,11,12,0.04)]',
+    l2: 'glass-l2 rounded-[24px] shadow-card',
     l3: 'glass-l3 rounded-[28px]',
-    dense: 'bg-white/80 border border-black/10 rounded-[20px] shadow-sm',
+    dark: 'glass-dark rounded-[24px]',
+    dense: 'bg-white/85 border border-black/10 rounded-[20px] shadow-sm',
     flat: 'bg-white/50 border border-white/60 rounded-[20px]'
   }
+
+  const hoverClass = hover
+    ? 'card-hover-lift cursor-pointer'
+    : 'transition-all duration-200'
 
   return (
     <Component
       className={`
         ${variants[variant] || variants.l2}
         ${paddings[padding] || paddings.md}
-        transition-colors duration-150
+        ${hoverClass}
         ${className}
       `}
       {...props}

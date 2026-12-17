@@ -45,13 +45,4 @@ export const protect = async (req, res, next) => {
   }
 }
 
-/**
- * restrictTo — role-based access control.
- * Called after protect, so req.user is guaranteed to exist.
- */
-export const restrictTo = (...roles) => (req, res, next) => {
-  if (!req.user || !roles.includes(req.user.role)) {
-    return res.status(403).json({ success: false, message: 'Access denied: insufficient permissions' })
-  }
-  next()
-}
+export { restrictTo } from './authorize.js'

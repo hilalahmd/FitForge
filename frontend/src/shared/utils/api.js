@@ -6,7 +6,7 @@ export default API
 // ─────────────────────────────────────────────────────────────────────────────
 // Axios-like fetch wrapper — named export
 // Used by pages as: import { apiClient } from '...'  →  apiClient.get/post(...)
-// Supports: JSON body, cookies, multipart/form-data
+// Supports: JSON body, cookies, multipart/form-data, non-JSON error handling
 // ─────────────────────────────────────────────────────────────────────────────
 const createApiClient = (baseURL) => {
   const request = async (method, path, data = null, options = {}) => {
@@ -26,16 +26,35 @@ const createApiClient = (baseURL) => {
     }
 
     const res = await fetch(url, config)
-    const json = await res.json()
+    const contentType = res.headers.get('content-type') || ''
+
+    let responseData
+    if (contentType.includes('application/json')) {
+      try {
+        responseData = await res.json()
+      } catch {
+        responseData = null
+      }
+    } else {
+      const text = await res.text().catch(() => '')
+      responseData = {
+        message: res.status >= 500
+          ? 'Service is temporarily unavailable. Please try again shortly.'
+          : (text || 'Unexpected server response')
+      }
+    }
 
     if (!res.ok) {
-      const error = new Error(json?.message || 'Request failed')
-      error.response = { data: json, status: res.status }
+      const errorMsg = responseData?.message || (res.status >= 500
+        ? 'Service is temporarily unavailable. Please try again shortly.'
+        : 'Request failed')
+      const error = new Error(errorMsg)
+      error.response = { data: responseData, status: res.status }
       throw error
     }
 
     // Axios-compatible response shape
-    return { data: json, status: res.status }
+    return { data: responseData, status: res.status }
   }
 
   return {

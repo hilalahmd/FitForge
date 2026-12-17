@@ -1,4 +1,4 @@
-  import mongoose from 'mongoose'
+import mongoose from 'mongoose'
 
 const userSchema = new mongoose.Schema({
   name: { type: String, required: true },
@@ -32,6 +32,7 @@ const userSchema = new mongoose.Schema({
   bodyMetrics: {
     height: Number,
     weight: Number,
+    goalWeight: Number,
     age: Number,
     gender: String,
     activityLevel: String,
@@ -66,6 +67,8 @@ const userSchema = new mongoose.Schema({
   isVerified: { type: Boolean, default: false },
   otp: { type: String },
   otpExpiry: { type: Date },
+  otpAttempts: { type: Number, default: 0 },
+  otpLockUntil: { type: Date },
   resetPasswordToken: { type: String },
   resetPasswordExpiry: { type: Date }
 }, { timestamps: true })
@@ -77,4 +80,4 @@ userSchema.index({ assignedTrainer: 1 })
 // Index on role — used in admin getAllUsers, countDocuments by role, etc.
 userSchema.index({ role: 1 })
 
-export default mongoose.model('User', userSchema)
+export default mongoose.model('User', userSchema)

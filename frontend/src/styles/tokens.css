@@ -17,10 +17,8 @@
   --ink-950: #0B0B0C;
   --headline: #3A3B3D;
   --ink-700: #2A2D31;
-  --ink-500: #55595F;
-  /* ≥4.5:1 text-safe contrast */
-  --ink-300: #9EA3A9;
-  /* decorative borders/dividers */
+  --ink-500: #55595F; /* ≥4.5:1 text-safe contrast */
+  --ink-300: #9EA3A9; /* decorative borders/dividers */
   --ink-100: #E5E7EB;
 
   --label-bg: #FFFFFF;
@@ -41,8 +39,8 @@
   --glass-line: rgba(11, 11, 12, 0.10);
 
   /* Full screen / Video call takeover dark glass */
-  --glass-dark-bg: rgba(11, 11, 12, 0.82);
-  --glass-dark-border: rgba(255, 255, 255, 0.12);
+  --glass-dark-bg: rgba(11, 11, 12, 0.85);
+  --glass-dark-border: rgba(255, 255, 255, 0.14);
 
   /* ── Functional Text-Safe Status (Fills at 10-12% alpha) ── */
   --status-success: #067647;
@@ -51,6 +49,13 @@
   --status-warning-bg: rgba(147, 55, 13, 0.10);
   --status-danger: #B42318;
   --status-danger-bg: rgba(180, 35, 24, 0.10);
+
+  /* ── Shadows Hierarchy ── */
+  --shadow-subtle: 0 2px 8px rgba(11, 11, 12, 0.04);
+  --shadow-card: 0 4px 20px -2px rgba(11, 11, 12, 0.06);
+  --shadow-hover: 0 14px 32px -4px rgba(11, 11, 12, 0.12);
+  --shadow-elevated: 0 16px 36px -10px rgba(11, 11, 12, 0.10);
+  --shadow-hero: 0 24px 48px -12px rgba(11, 11, 12, 0.18);
 
   /* ── Z-Index Hierarchy (Replaces ad-hoc z-99999) ── */
   --z-bg: 0;
@@ -65,22 +70,59 @@
 
   /* ── Radii ── */
   --radius-label: 3px;
+  --radius-sm: 8px;
   --radius-control: 12px;
   --radius-input: 16px;
   --radius-tile: 20px;
   --radius-panel: 28px;
   --radius-pill: 9999px;
 
-  /* ── Motion ── */
+  /* ── Motion & Animation Timing ── */
   --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
-  --duration-fast: 160ms;
-  --duration-normal: 240ms;
+  --ease-smooth: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --duration-micro: 150ms;
+  --duration-fast: 200ms;
+  --duration-normal: 280ms;
   --duration-reveal: 600ms;
+}
+
+/* ── Dark Mode Architecture Scaffolding ── */
+[data-theme="dark"],
+.dark {
+  --bg-top: #111214;
+  --bg-mid: #18191C;
+  --bg-bottom: #1E2023;
+  --bg-canvas: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 50%, var(--bg-bottom) 100%);
+  --bg-dense-top: #151618;
+  --bg-dense-bottom: #1C1D20;
+  --bg-dense: linear-gradient(180deg, var(--bg-dense-top) 0%, var(--bg-dense-bottom) 100%);
+
+  --ink-950: #F3F4F6;
+  --headline: #E5E7EB;
+  --ink-700: #D1D5DB;
+  --ink-500: #9CA3AF;
+  --ink-300: #4B5563;
+  --ink-100: #374151;
+
+  --label-bg: #1F2937;
+  --inverse-surface: #F9FAFB;
+  --inverse-text: #0B0B0C;
+
+  --glass-l1-bg: rgba(22, 23, 26, 0.65);
+  --glass-l2-bg: rgba(28, 29, 33, 0.80);
+  --glass-l3-bg: rgba(34, 36, 40, 0.94);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-line: rgba(255, 255, 255, 0.08);
+
+  --shadow-subtle: 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-card: 0 4px 20px -2px rgba(0, 0, 0, 0.4);
+  --shadow-hover: 0 14px 32px -4px rgba(0, 0, 0, 0.55);
+  --shadow-elevated: 0 16px 36px -10px rgba(0, 0, 0, 0.5);
+  --shadow-hero: 0 24px 48px -12px rgba(0, 0, 0, 0.65);
 }
 
 /* ── Fallbacks for Reduced Transparency or Non-supporting Browsers ── */
 @supports not (backdrop-filter: blur(10px)) {
-
   .glass-l1,
   .glass-l2,
   .glass-l3 {
@@ -90,7 +132,6 @@
 }
 
 @media (prefers-reduced-transparency: reduce) {
-
   .glass-l1,
   .glass-l2,
   .glass-l3 {
@@ -133,10 +174,10 @@
   backdrop-filter: blur(var(--glass-l3-blur));
   -webkit-backdrop-filter: blur(var(--glass-l3-blur));
   border: 1px solid var(--glass-border);
-  box-shadow: 0 16px 36px -10px rgba(11, 11, 12, 0.08);
+  box-shadow: var(--shadow-elevated);
 }
 
-/* HARD RULE 4: Nested glass surfaces must use translucent fill only (NO nested backdrop-filter) */
+/* HARD RULE: Nested glass surfaces must use translucent fill only (NO nested backdrop-filter) */
 .glass-l1 .glass-l1,
 .glass-l1 .glass-l2,
 .glass-l2 .glass-l1,
@@ -149,12 +190,49 @@
   background: rgba(255, 255, 255, 0.75) !important;
 }
 
+.dark .glass-l1 .glass-l1,
+.dark .glass-l1 .glass-l2,
+.dark .glass-l2 .glass-l1,
+.dark .glass-l2 .glass-l2,
+.dark .glass-l3 .glass-l1,
+.dark .glass-l3 .glass-l2,
+.dark .glass-l3 .glass-l3 {
+  background: rgba(30, 32, 36, 0.85) !important;
+}
+
 .glass-dark {
   background: var(--glass-dark-bg);
   backdrop-filter: blur(28px);
   -webkit-backdrop-filter: blur(28px);
   border: 1px solid var(--glass-dark-border);
   color: #FFFFFF;
+}
+
+/* Interactive Card Hover Utilities */
+.card-hover-lift {
+  transition: transform var(--duration-fast) var(--ease-smooth),
+              box-shadow var(--duration-fast) var(--ease-smooth),
+              border-color var(--duration-fast) var(--ease-smooth);
+}
+.card-hover-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-hover);
+  border-color: rgba(255, 255, 255, 0.95);
+}
+.card-hover-lift:active {
+  transform: translateY(0);
+}
+
+/* Button Tactile Feedback */
+.btn-tactile {
+  transition: transform var(--duration-micro) var(--ease-smooth),
+              box-shadow var(--duration-micro) var(--ease-smooth);
+}
+.btn-tactile:hover {
+  transform: scale(1.02);
+}
+.btn-tactile:active {
+  transform: scale(0.98);
 }
 
 /* Label Boxes: solid white rectangles hugging text */
@@ -171,7 +249,7 @@
   text-transform: uppercase;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
-  box-shadow: 0 2px 6px rgba(11, 11, 12, 0.06);
+  box-shadow: var(--shadow-subtle);
 }
 
 /* Plus Chips: small black circle with white '+' */
@@ -199,7 +277,34 @@
   color: var(--ink-500);
 }
 
-/* Editorial Headline Typography */
+/* Editorial Typography Scales */
+.editorial-display-xl {
+  font-family: 'Inter Tight', sans-serif;
+  font-size: clamp(38px, 5.5vw, 76px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 0.92;
+  color: var(--headline);
+}
+
+.editorial-display-l {
+  font-family: 'Inter Tight', sans-serif;
+  font-size: clamp(28px, 4vw, 52px);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 0.96;
+  color: var(--headline);
+}
+
+.editorial-display-m {
+  font-family: 'Inter Tight', sans-serif;
+  font-size: clamp(22px, 2.8vw, 36px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  color: var(--headline);
+}
+
 .editorial-headline {
   font-family: 'Inter Tight', sans-serif;
   font-weight: 700;

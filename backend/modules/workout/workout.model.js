@@ -33,5 +33,9 @@ const workoutSchema = new mongoose.Schema({
   }
 }, { timestamps: true })
 
+// BUG-BE-03 FIX: Indexes for plan-level and client-level workout queries
+workoutSchema.index({ planId: 1, dayNumber: 1 })  // Fetch day-by-day workout under a plan
+workoutSchema.index({ clientId: 1 })               // Client: list all assigned workouts
+
 const Workout = mongoose.model('Workout', workoutSchema)
 export default Workout

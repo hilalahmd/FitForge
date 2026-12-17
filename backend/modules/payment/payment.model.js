@@ -41,4 +41,10 @@ const paymentSchema = new mongoose.Schema({
   }
 }, { timestamps: true })
 
+// Production Indexes
+paymentSchema.index({ razorpayOrderId: 1 }, { unique: true })
+paymentSchema.index({ user: 1, createdAt: -1 })
+paymentSchema.index({ trainer: 1, status: 1, createdAt: -1 })
+paymentSchema.index({ status: 1, createdAt: -1 })
+
 export default mongoose.model('Payment', paymentSchema)

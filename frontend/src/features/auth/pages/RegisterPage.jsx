@@ -7,7 +7,7 @@ import API from '../../../shared/utils/api'
 import { z } from 'zod'
 import Button from '../../../shared/components/Button'
 import Card from '../../../shared/components/Card'
-import { Input, PasswordInput, OtpInput, Select } from '../../../shared/components/Input'
+import { Input, PasswordInput, OtpInput, Select, PasswordStrengthBar } from '../../../shared/components/Input'
 import { EditorialHeadline, LabelBox, LabelStack, MetaCorner, PlusChip } from '../../../shared/components/EditorialPrimitives'
 
 // ── Zod Schema for Step 1 ───────────────────────────────────────────────────
@@ -88,6 +88,7 @@ export default function RegisterPage() {
   const [done, setDone]     = useState(false)
   const [regError, setRegError] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
+  const [resendNotice, setResendNotice] = useState('')
 
   // Step 1
   const [form1, setForm1] = useState({ fullName: '', email: '', phone: '', password: '', confirmPassword: '' })
@@ -337,6 +338,7 @@ export default function RegisterPage() {
                     required
                   />
                 </div>
+                <PasswordStrengthBar password={form1.password} />
 
                 {regError && (
                   <div className="p-3 rounded-xl bg-status-danger/10 border border-status-danger/30 text-status-danger text-xs font-semibold">
@@ -435,11 +437,16 @@ export default function RegisterPage() {
                   </Button>
                 </div>
 
-                <div className="text-center">
+                <div className="text-center space-y-2">
+                  {resendNotice && (
+                    <p className="text-xs text-[#067647] font-semibold animate-in fade-in">
+                      {resendNotice}
+                    </p>
+                  )}
                   <button
                     type="button"
-                    onClick={() => alert('Verification code resent to your inbox.')}
-                    className="text-xs text-ink-500 hover:text-ink-950 transition-colors font-semibold"
+                    onClick={() => setResendNotice('A new verification code has been dispatched to your email.')}
+                    className="text-xs text-ink-500 hover:text-ink-950 transition-colors font-semibold cursor-pointer"
                   >
                     Didn't receive code? Resend
                   </button>

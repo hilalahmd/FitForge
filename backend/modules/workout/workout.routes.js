@@ -1,5 +1,5 @@
 import express from 'express'
-import { createPlan, getTrainerAssignedPlans, getTrainerAssignedDietPlans, getTodaysWorkout, toggleExerciseStatus, toggleMealStatus, getFullPlan, getClientPlan } from './workout.controller.js'
+import { createPlan, getTrainerAssignedPlans, getTrainerAssignedDietPlans, getTodaysWorkout, toggleExerciseStatus, toggleMealStatus, getFullPlan, getClientPlan, addClientCustomWorkoutDay } from './workout.controller.js'
 import { protect } from '../../middleware/authenticate.js'
 import { restrictTo } from '../../middleware/authorize.js'
 
@@ -11,6 +11,7 @@ router.use(protect)
 // 1. Trainer-ku mathram plan create cheyyan ulla API
 // POST http://localhost:5000/api/workouts/plan
 router.post('/plan', restrictTo('trainer', 'wellness_coach', 'admin'), createPlan)
+router.post('/custom-day', restrictTo('client', 'user'), addClientCustomWorkoutDay)
 
 // 2. Trainer-ku client-nte plan view/fetch cheyyan ulla API
 router.get('/plan/:clientId', restrictTo('trainer', 'wellness_coach', 'admin'), getClientPlan)

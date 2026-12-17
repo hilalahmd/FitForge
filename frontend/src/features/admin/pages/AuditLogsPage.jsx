@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react'
-import { History, Search, Filter } from 'lucide-react'
 import API from '../../../shared/utils/api'
-import { PageHeader, LabelBox, StatusPill } from '../../../shared/components/EditorialPrimitives'
+import { PageHeader, StatusPill } from '../../../shared/components/EditorialPrimitives'
 import { Input } from '../../../shared/components/Input'
 import Table from '../../../shared/components/Table'
 

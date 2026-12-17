@@ -56,7 +56,7 @@ export default function ManagerDashboardPage() {
     e.preventDefault()
     setIsSending(true)
     try {
-      const res = await fetch(`${API}/manager/notify`, {
+      const res = await fetch(`${API}/managers/notify`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',

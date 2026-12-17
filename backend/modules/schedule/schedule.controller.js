@@ -490,7 +490,7 @@ export const respondToBooking = async (req, res) => {
       booking.rejectionReason = rejectionReason || 'Trainer did not provide a reason'
       await AvailabilitySlot.findByIdAndUpdate(booking.slotId, {
         $inc: { bookedCount: -1 },
-        status: 'open'
+        $set: { status: 'open' }
       })
 
       const clientIdStr = booking.clientId.toString()

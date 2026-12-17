@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
-import { Outlet, NavLink, Link, useNavigate } from 'react-router-dom'
+import { Outlet, NavLink, Link, useNavigate, useLocation } from 'react-router-dom'
+import { motion } from 'framer-motion'
 import {
   LayoutDashboard,
   Users,
@@ -8,7 +9,6 @@ import {
   Cpu,
   MessageSquare,
   Bot,
-  Video,
   CalendarDays,
   Settings,
   CheckSquare,
@@ -94,6 +94,7 @@ export default function DashboardLayout() {
   const { role, logout, user } = useAuth()
   const navItems = useNavItems(role)
   const navigate = useNavigate()
+  const location = useLocation()
 
   const [collapsed, setCollapsed] = useState(false)
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false)
@@ -327,9 +328,17 @@ export default function DashboardLayout() {
           </div>
         </header>
 
-        {/* Scrollable Work Area */}
+        {/* Scrollable Work Area with Smooth Page Transition */}
         <main className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-8 pb-24 md:pb-8 relative z-panels">
-          <Outlet />
+          <motion.div
+            key={location.pathname}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, ease: [0.25, 0.1, 0.25, 1] }}
+            className="w-full"
+          >
+            <Outlet />
+          </motion.div>
         </main>
       </div>
 

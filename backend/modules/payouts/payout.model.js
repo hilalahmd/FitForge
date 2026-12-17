@@ -30,4 +30,8 @@ const payoutSchema = new mongoose.Schema({
   }
 }, { timestamps: true })
 
+// BUG-BE-03 FIX: Indexes for the two most common admin & trainer queries
+payoutSchema.index({ trainer: 1, createdAt: -1 })  // Trainer earnings history
+payoutSchema.index({ status: 1 })                   // Admin: filter pending payouts
+
 export default mongoose.model('Payout', payoutSchema)

@@ -55,7 +55,7 @@ export const Input = forwardRef(function Input(
           className={`
             w-full h-[52px] px-4 rounded-[16px]
             bg-white/80 hover:bg-white text-[#0B0B0C] placeholder-[#9EA3A9]
-            border ${error ? 'border-[#B42318]' : 'border-black/15 hover:border-black/30'}
+            border ${error ? 'border-[#B42318] ring-1 ring-[#B42318]/20 animate-shake' : 'border-black/15 hover:border-black/30'}
             focus:border-[#0B0B0C] focus:ring-[3px] focus:ring-black/10 focus:outline-none
             text-[16px] md:text-sm font-['Inter_Tight'] transition-all duration-200
             disabled:opacity-50 disabled:cursor-not-allowed
@@ -377,6 +377,46 @@ export function FileDrop({
           <span>{error}</span>
         </p>
       )}
+    </div>
+  )
+}
+
+// ── Password Strength Bar ─────────────────────────────────────────────────────
+export function PasswordStrengthBar({ password = '' }) {
+  if (!password) return null
+
+  let score = 0
+  if (password.length >= 8) score++
+  if (/[A-Z]/.test(password)) score++
+  if (/[0-9]/.test(password)) score++
+  if (/[^A-Za-z0-9]/.test(password)) score++
+
+  const levels = [
+    { label: 'Very Weak', color: 'bg-[#B42318]' },
+    { label: 'Weak', color: 'bg-[#93370D]' },
+    { label: 'Fair', color: 'bg-[#55595F]' },
+    { label: 'Strong', color: 'bg-[#067647]' },
+  ]
+  const current = levels[Math.min(score, 3)]
+
+  return (
+    <div className="w-full mt-2 space-y-1.5 animate-in fade-in duration-200" aria-live="polite">
+      <div className="flex gap-1.5 h-1.5 w-full">
+        {[0, 1, 2, 3].map((idx) => (
+          <div
+            key={idx}
+            className={`h-full flex-1 rounded-full transition-all duration-300 ${
+              idx <= score - 1 ? current.color : 'bg-black/10'
+            }`}
+          />
+        ))}
+      </div>
+      <div className="flex justify-between items-center text-[10px] uppercase tracking-wider font-bold text-[#55595F]">
+        <span>Security</span>
+        <span className={score >= 3 ? 'text-[#067647]' : score <= 1 ? 'text-[#B42318]' : 'text-[#93370D]'}>
+          {current.label}
+        </span>
+      </div>
     </div>
   )
 }

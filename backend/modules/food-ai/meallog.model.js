@@ -20,7 +20,7 @@ const mealLogSchema = new mongoose.Schema({
     fat: { type: Number, default: 0 }
   },
   imageUrl: {
-    type: String, // Base64 image vangan vendi
+    type: String,
     default: null
   },
   loggedAt: {
@@ -28,6 +28,9 @@ const mealLogSchema = new mongoose.Schema({
     default: Date.now
   }
 }, { timestamps: true })
+
+// Production Compound Index
+mealLogSchema.index({ userId: 1, loggedAt: -1 })
 
 const MealLog = mongoose.model('MealLog', mealLogSchema)
 

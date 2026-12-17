@@ -1,5 +1,5 @@
 /* Fonts: Inter Tight is self-hosted via /fonts/fonts.css (loaded in tokens.css) */
-/* Syne is loaded from Google Fonts CDN (display/wordmark only — acceptable network request) */
+/* Syne is loaded from Google Fonts CDN (display/wordmark only) */
 @import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800;900&display=swap');
 @import './styles/tokens.css';
 
@@ -59,91 +59,64 @@ body {
   outline-offset: 2px;
 }
 
-/* Subtle Film Grain (Disabled for 60fps GPU performance) */
-.grain-overlay {
-  position: relative;
-}
-
 /* ── Animation Keyframes (Monochrome Editorial) ── */
 @keyframes slideUpFade {
   from {
     opacity: 0;
     transform: translateY(16px);
   }
-
   to {
     opacity: 1;
     transform: translateY(0);
   }
 }
 
-@keyframes ringFill {
-  from {
-    stroke-dashoffset: 527;
-  }
+@keyframes inputShake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-4px); }
+  40%, 80% { transform: translateX(4px); }
 }
 
-@keyframes barGrow {
-  from {
-    width: 0 !important;
-  }
-}
-
-@keyframes waveFloat {
-
-  0%,
-  100% {
-    transform: translateX(0) scaleX(1);
-  }
-
-  50% {
-    transform: translateX(-8px) scaleX(1.03);
-  }
-}
-
-@keyframes zoneBreathe {
-
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(11, 11, 12, 0);
-    border-color: rgba(11, 11, 12, 0.15);
-  }
-
-  50% {
-    box-shadow: 0 0 16px 2px rgba(11, 11, 12, 0.08);
-    border-color: rgba(11, 11, 12, 0.35);
-  }
-}
-
-@keyframes cameraFloat {
-
-  0%,
-  100% {
-    transform: translateY(0px);
-  }
-
-  50% {
-    transform: translateY(-5px);
-  }
+@keyframes pulseGlow {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(1.08); }
 }
 
 @keyframes shimmerSlide {
   0% {
     background-position: -200% 0;
   }
-
   100% {
     background-position: 200% 0;
   }
 }
 
-@keyframes analyzeRing {
+@keyframes marquee {
   0% {
-    transform: rotate(0deg);
+    transform: translateX(0%);
   }
-
   100% {
-    transform: rotate(360deg);
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes cameraFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes zoneBreathe {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(11, 11, 12, 0);
+    border-color: rgba(11, 11, 12, 0.15);
+  }
+  50% {
+    box-shadow: 0 0 16px 2px rgba(11, 11, 12, 0.08);
+    border-color: rgba(11, 11, 12, 0.35);
   }
 }
 
@@ -152,26 +125,23 @@ body {
     opacity: 0;
     transform: scale(0.97) translateY(8px);
   }
-
   100% {
     opacity: 1;
     transform: scale(1) translateY(0);
   }
 }
 
-@keyframes marquee {
-  0% {
-    transform: translateX(0%);
-  }
-
-  100% {
-    transform: translateX(-50%);
-  }
-}
-
 /* Animation utility classes */
 .animate-slide-up {
-  animation: slideUpFade 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: slideUpFade 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-shake {
+  animation: inputShake 0.35s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.animate-pulse-glow {
+  animation: pulseGlow 2s ease-in-out infinite;
 }
 
 .animate-marquee {
@@ -193,7 +163,7 @@ body {
 }
 
 .shimmer-bg {
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.2) 25%, rgba(255, 255, 255, 0.5) 37%, rgba(255, 255, 255, 0.2) 63%);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.25) 25%, rgba(255, 255, 255, 0.6) 37%, rgba(255, 255, 255, 0.25) 63%);
   background-size: 400% 100%;
   animation: shimmerSlide 1.8s ease-in-out infinite;
 }
@@ -204,7 +174,6 @@ body {
 
 /* ── Accessibility: Prefers Reduced Motion ── */
 @media (prefers-reduced-motion: reduce) {
-
   *,
   ::before,
   ::after {

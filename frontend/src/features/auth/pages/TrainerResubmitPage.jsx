@@ -15,6 +15,7 @@ export default function TrainerResubmitPage() {
   const [experience, setExperience] = useState('')
   const [files, setFiles] = useState([])
   
+  const [errorMsg, setErrorMsg] = useState('')
   const [rejectionReason, setRejectionReason] = useState('')
 
   useEffect(() => {
@@ -54,7 +55,7 @@ export default function TrainerResubmitPage() {
       
       setDone(true)
     } catch (error) {
-      alert(error.message)
+      setErrorMsg(error.message || 'Failed to resubmit application. Please try again.')
     } finally {
       setSubmitting(false)
     }
@@ -121,6 +122,13 @@ export default function TrainerResubmitPage() {
                 <h2 className="text-xs font-bold uppercase tracking-wider mb-1">Admissions Feedback</h2>
                 <p className="text-xs font-medium leading-relaxed">{rejectionReason}</p>
               </div>
+            </div>
+          )}
+
+          {errorMsg && (
+            <div className="bg-[#B42318]/10 border border-[#B42318]/25 text-[#B42318] p-4 rounded-xl flex items-center gap-3 shadow-sm text-xs font-semibold animate-shake">
+              <AlertCircle size={18} className="shrink-0" />
+              <span>{errorMsg}</span>
             </div>
           )}
 

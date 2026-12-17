@@ -1,5 +1,5 @@
 import express from 'express'
-import { register, verifyOTP, login, logout, getMe, forgotPassword, resetPassword } from './auth.controller.js'
+import { register, verifyOTP, login, logout, getMe, forgotPassword, resetPassword, googleLogin } from './auth.controller.js'
 import { protect } from '../../middleware/authenticate.js'
 import rateLimit from 'express-rate-limit'
 import validateRequest from '../../validators/validateRequest.js'
@@ -26,6 +26,7 @@ const router = express.Router()
 router.post('/register', authLimiter, validateRequest(registerSchema), register)
 router.post('/verify-otp', authLimiter, verifyOTP)
 router.post('/login', authLimiter, validateRequest(loginSchema), login)
+router.post('/google', authLimiter, googleLogin)
 router.post('/logout', logout)
 router.get('/me', protect, getMe)
 router.post('/forgot-password', passwordLimiter, forgotPassword)

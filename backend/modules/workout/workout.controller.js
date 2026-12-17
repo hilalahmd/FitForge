@@ -13,7 +13,7 @@ export const createPlan = async (req, res) => {
     const { clientId, title, description, type, startDate, workouts, nutritionTargets } = req.body
     const trainerId = req.user._id
 
-    // Validate required fields — Mongoose 'required' returns raw 500 without this
+    // Validate required fields
     if (!clientId || !title || !type || !startDate) {
       return res.status(400).json({ success: false, message: 'clientId, title, type, and startDate are required.' })
     }
@@ -55,23 +55,20 @@ export const createPlan = async (req, res) => {
 
     res.status(201).json({ success: true, message: 'Plan created successfully', planId: newPlan._id })
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message })
+    res.status(500).json({ success: false, message: error.message || 'Server error' })
   }
 }
 
-// 2. Get today's workout for a client (Client Dashboard-il kanikkan)
+// 2. Get today's workout for a client (Client Dashboard)
 export const getTodaysWorkout = async (req, res) => {
   try {
     const clientId = req.user._id
     
-    // Client-nte active aayulla plan edukka
     const plan = await Plan.findOne({ clientId, isActive: true })
     if (!plan) return res.status(404).json({ success: false, message: 'No active plan found' })
 
-    // Ee plan-il complete aavatha adhyathe workout edukka (Day 1, Day 2 order-il)
     const workout = await Workout.findOne({ planId: plan._id, isCompleted: false }).sort({ dayNumber: 1 })
     
-    // Find the corresponding diet day (same dayNumber)
     let diet = null
     if (workout) {
       diet = await Diet.findOne({ planId: plan._id, dayNumber: workout.dayNumber })
@@ -79,11 +76,11 @@ export const getTodaysWorkout = async (req, res) => {
     
     res.status(200).json({ success: true, data: workout, diet: diet, plan: plan })
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message })
+    res.status(500).json({ success: false, message: error.message || 'Server error' })
   }
 }
 
-// 3. Toggle exercise done status (Client tick mark kodukkumbol)
+// 3. Toggle exercise done status (Client tick mark)
 export const toggleExerciseStatus = async (req, res) => {
   try {
     const { workoutId, exerciseId } = req.body
@@ -91,21 +88,21 @@ export const toggleExerciseStatus = async (req, res) => {
     const workout = await Workout.findById(workoutId)
     if (!workout) return res.status(404).json({ success: false, message: 'Workout not found' })
 
-    // Aa specific exercise kandupidichu athinte status matti save cheyyunnu
+    // SECURITY: Only the client this workout belongs to can toggle exercises
+    if (workout.clientId.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ success: false, message: 'Access denied: this workout does not belong to you.' })
+    }
+
     const exercise = workout.exercises.id(exerciseId)
     if (exercise) {
       exercise.isCompleted = !exercise.isCompleted
-      
-      // Update workout overall completion status
-      const allCompleted = workout.exercises.every(ex => ex.isCompleted)
-      workout.isCompleted = allCompleted
-      
+      workout.isCompleted = workout.exercises.every(ex => ex.isCompleted)
       await workout.save()
     }
 
     res.status(200).json({ success: true, data: workout })
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message })
+    res.status(500).json({ success: false, message: error.message || 'Server error' })
   }
 }
 
@@ -117,23 +114,25 @@ export const toggleMealStatus = async (req, res) => {
     const diet = await Diet.findById(dietId)
     if (!diet) return res.status(404).json({ success: false, message: 'Diet not found' })
 
-    const meal = diet.meals.id(mealId)
-    if (meal) {
-      meal.isCompleted = !meal.isCompleted
-      // Update overall diet completion if needed
-      diet.isCompleted = diet.meals.every(m => m.isCompleted)
-      await diet.save()
+    // SECURITY: Only the client this diet belongs to can toggle meals
+    if (diet.clientId.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ success: false, message: 'Access denied: this diet does not belong to you.' })
     }
+
+    const meal = diet.meals.id(mealId)
+    if (!meal) return res.status(404).json({ success: false, message: 'Meal item not found' })
+    
+    meal.isCompleted = !meal.isCompleted
+    diet.isCompleted = diet.meals.every(m => m.isCompleted)
+    await diet.save()
 
     res.status(200).json({ success: true, data: diet })
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message })
+    res.status(500).json({ success: false, message: error.message || 'Server error' })
   }
 }
 
-
-
-// Client-nu full plan edukkaan ulla API (Client dashboard)
+// Client full plan (Client dashboard)
 export const getFullPlan = async (req, res) => {
   try {
     const clientId = req.user._id;
@@ -141,30 +140,24 @@ export const getFullPlan = async (req, res) => {
     
     if (!plan) return res.status(200).json({ success: true, plan: null, workouts: [], diets: [] });
 
-    // Ee plan-ile ella workouts-um edukkunnu
     const workouts = await Workout.find({ planId: plan._id }).sort({ dayNumber: 1 });
-    
-    // Diets edukkunnu
     const diets = await Diet.find({ planId: plan._id }).sort({ dayNumber: 1 });
 
     res.status(200).json({ success: true, plan, workouts, diets });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: error.message || 'Server error' });
   }
 }
 
 /**
  * getClientPlan — trainer views a specific client's active plan.
- * SECURITY: verifies the trainer actually has this client assigned,
- * preventing horizontal privilege escalation (trainer A viewing trainer B's client).
+ * SECURITY: verifies the trainer actually has this client assigned.
  */
 export const getClientPlan = async (req, res) => {
   try {
     const { clientId } = req.params;
     const trainerId = req.user._id
 
-    // Verify this client is actually assigned to the requesting trainer
-    // WHY: without this check, any trainer could view any client's plan by guessing a clientId
     const trainerProfile = await Trainer.findOne({ userId: trainerId }).select('_id').lean()
     if (!trainerProfile) {
       return res.status(403).json({ success: false, message: 'Trainer profile not found.' })
@@ -184,10 +177,52 @@ export const getClientPlan = async (req, res) => {
     
     res.status(200).json({ success: true, data: { plan, workouts, diets } });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: error.message || 'Server error' });
   }
 }
 
+/**
+ * addClientCustomWorkoutDay — lets a client add and persist a custom workout day
+ */
+export const addClientCustomWorkoutDay = async (req, res) => {
+  try {
+    const clientId = req.user._id;
+    const { title, dayNumber, exercises } = req.body;
+
+    if (!title || !exercises || !Array.isArray(exercises) || exercises.length === 0) {
+      return res.status(400).json({ success: false, message: 'Day title and at least one exercise are required.' });
+    }
+
+    let plan = await Plan.findOne({ clientId, isActive: true });
+    if (!plan) {
+      plan = await Plan.create({
+        clientId,
+        title: 'Personal Training Split',
+        description: 'Self-directed training plan',
+        type: 'custom',
+        startDate: new Date(),
+        isActive: true
+      });
+    }
+
+    const newWorkout = await Workout.create({
+      planId: plan._id,
+      clientId,
+      title: title.trim(),
+      dayNumber: Number(dayNumber) || 1,
+      exercises: exercises.map(ex => ({
+        name: ex.name,
+        sets: typeof ex.sets === 'string' ? ex.sets : `${ex.sets || 3} sets x ${ex.reps || '10-12'}`,
+        weight: ex.weight || '',
+        isCompleted: false
+      }))
+    });
+
+    res.status(201).json({ success: true, workout: newWorkout });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message || 'Server error' });
+  }
+}
 
 /**
  * getTrainerAssignedPlans — fetches all workout/hybrid plans assigned by the logged-in trainer
@@ -224,4 +259,3 @@ export const getTrainerAssignedDietPlans = async (req, res) => {
     res.status(500).json({ success: false, message: 'Server Error' })
   }
 }
-

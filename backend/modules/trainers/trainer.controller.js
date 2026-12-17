@@ -5,6 +5,7 @@ import { uploadFile } from '../../shared/services/storage.service.js'
 import { Conversation, Message } from '../chat/chat.model.js'
 import Session from '../video/session.model.js'
 import Payment from '../payment/payment.model.js'
+import escapeRegex from '../../utils/escapeRegex.js'
 
 
 
@@ -25,13 +26,14 @@ export const getTrainers = async (req, res) => {
       pipeline.push({ $match: { role: 'trainer' } })
     }
 
-    // 3. Tag Filter
+    // 3. Tag Filter — SEC-03: sanitize to prevent ReDoS
     if (tag && tag !== 'All') {
+      const cleanTag = escapeRegex(tag.trim())
       pipeline.push({
         $match: {
           $or: [
             { specialties: tag },
-            { role: { $regex: tag, $options: 'i' } }
+            { role: { $regex: cleanTag, $options: 'i' } }
           ]
         }
       })
@@ -53,7 +55,7 @@ export const getTrainers = async (req, res) => {
     // 6. Join User Collection for Search (Name, Avatar)
     pipeline.push({
       $lookup: {
-        from: 'users', // Mongoose usually uses pluralized collection names
+        from: 'users',
         localField: 'userId',
         foreignField: '_id',
         as: 'userObj'
@@ -63,13 +65,14 @@ export const getTrainers = async (req, res) => {
     // Unwind so userObj is a single object, not an array
     pipeline.push({ $unwind: { path: '$userObj', preserveNullAndEmptyArrays: true } })
 
-    // 7. Search Filter (by User Name or Trainer Role)
+    // 7. Search Filter — SEC-03: sanitize input before $regex to prevent ReDoS
     if (search) {
+      const cleanSearch = escapeRegex(search.trim())
       pipeline.push({
         $match: {
           $or: [
-            { 'userObj.name': { $regex: search, $options: 'i' } },
-            { role: { $regex: search, $options: 'i' } }
+            { 'userObj.name': { $regex: cleanSearch, $options: 'i' } },
+            { role: { $regex: cleanSearch, $options: 'i' } }
           ]
         }
       })

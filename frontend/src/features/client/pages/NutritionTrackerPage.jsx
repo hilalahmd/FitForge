@@ -1,12 +1,13 @@
 import { useState, useEffect, useRef } from 'react'
-import { Plus, Utensils, ChevronLeft, ChevronRight, Loader2, Droplet, Edit2, CheckCircle2 } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Plus, Utensils, ChevronLeft, ChevronRight, Loader2, Droplet, Edit2, CheckCircle2, Salad, ArrowRight } from 'lucide-react'
 import Modal from '../../../shared/components/Modal'
-import Toast from '../../../shared/components/Toast'
 import Button from '../../../shared/components/Button'
 import Card from '../../../shared/components/Card'
 import { Input } from '../../../shared/components/Input'
 import { LabelBox, MetaCorner } from '../../../shared/components/EditorialPrimitives'
 import { useAuth } from '../../../shared/context/AuthContext'
+import { useToast } from '../../../shared/context/ToastContext'
 import { calculateDynamicTargets } from '../../../shared/utils/nutritionCalculator'
 import { getDailyLog, addMealItem, updateWaterIntake, updateWaterGoal } from '../services/nutrition.service'
 import API from '../../../shared/utils/api'
@@ -241,10 +242,11 @@ export default function NutritionTrackerPage() {
   const [targetProtein, setTargetProtein] = useState(0)
   const [targetCarbs, setTargetCarbs] = useState(0)
   const [targetFat, setTargetFat] = useState(0)
+  const [coachPlanInfo, setCoachPlanInfo] = useState(null)
 
   const [modalOpen, setModalOpen] = useState(false)
   const [activeMealIndex, setActiveMealIndex] = useState(null)
-  const [toastMessage, setToastMessage] = useState(null)
+  const toast = useToast()
   const [addingFood, setAddingFood] = useState(false)
 
   const [foodName, setFoodName] = useState('')
@@ -272,6 +274,15 @@ export default function NutritionTrackerPage() {
           if (pt.fat) activeDynamicTargets.targetFat = pt.fat
         }
 
+        if (planRes.success && (planRes.plan || (Array.isArray(planRes.diets) && planRes.diets.length > 0))) {
+          setCoachPlanInfo({
+            planName: planRes.plan?.title || 'Personalized Nutrition & Diet Plan',
+            hasDiets: Array.isArray(planRes.diets) && planRes.diets.length > 0
+          })
+        } else {
+          setCoachPlanInfo(null)
+        }
+
         if (res.success && res.log) {
           setMeals(res.log.meals || [])
           setWaterData({ intake: res.log.waterIntake || 0, goal: res.log.waterGoal || 3000 })
@@ -289,7 +300,7 @@ export default function NutritionTrackerPage() {
         }
       } catch (err) {
         console.error('Failed to load nutrition log', err)
-        setToastMessage('Failed to load nutrition data.')
+        toast.error('Failed to load nutrition data.')
       } finally {
         setLoading(false)
       }
@@ -320,13 +331,13 @@ export default function NutritionTrackerPage() {
       const res = await addMealItem(dateString, activeMealIndex, newItem)
       if (res.success && res.log) {
         setMeals(res.log.meals)
-        setToastMessage(`Logged "${newItem.name}" to ${meals[activeMealIndex].name}!`)
+        toast.success(`Logged "${newItem.name}" to ${meals[activeMealIndex].name}!`)
       }
       setFoodName(''); setCalories(''); setProtein(''); setCarbs(''); setFat('')
       setModalOpen(false)
     } catch (err) {
       console.error('Failed to add food', err)
-      setToastMessage('Failed to add food. Please try again.')
+      toast.error('Failed to add food. Please try again.')
     } finally {
       setAddingFood(false)
     }
@@ -382,6 +393,38 @@ export default function NutritionTrackerPage() {
           </button>
         </div>
       </Card>
+
+      {/* ── Coach Plan Banner (Direct Link to Coach's Meal Plan) ── */}
+      {coachPlanInfo && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-zinc-50 border border-zinc-200 rounded-2xl shadow-2xs">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-black text-white flex items-center justify-center shrink-0">
+              <Salad size={18} />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-mono">
+                  Coach Diet Plan Active
+                </span>
+                <span className="text-xs font-black text-black font-['Syne']">
+                  {coachPlanInfo.planName}
+                </span>
+              </div>
+              <p className="text-[11px] text-zinc-500 font-medium mt-0.5">
+                Target calories ({targetCalories > 0 ? `${targetCalories} kcal` : 'Custom'}) and macro allocations are prescribed by your coach.
+              </p>
+            </div>
+          </div>
+
+          <Link
+            to="/dashboard/plans?tab=diet"
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-white hover:bg-black hover:text-white border border-zinc-200 text-xs font-bold text-black rounded-xl transition-all shadow-2xs self-start sm:self-auto shrink-0"
+          >
+            <span>View Coach's Meal Plan</span>
+            <ArrowRight size={13} />
+          </Link>
+        </div>
+      )}
 
       {/* ── Calorie Ring + Macros (Greyscale Ramp) ── */}
       <Card variant="glass-l2" className="p-6 md:p-8">
@@ -572,8 +615,6 @@ export default function NutritionTrackerPage() {
           </div>
         </form>
       </Modal>
-
-      {toastMessage && <Toast message={toastMessage} onClose={() => setToastMessage(null)} />}
     </div>
   )
 }

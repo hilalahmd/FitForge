@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Search, Eye, XCircle } from 'lucide-react'
+import API from '../../../shared/utils/api'
 import { PageHeader, LabelBox, StatTile, StatusPill } from '../../../shared/components/EditorialPrimitives'
 import Card from '../../../shared/components/Card'
 import Button from '../../../shared/components/Button'
@@ -9,14 +10,31 @@ import Table from '../../../shared/components/Table'
 export default function SubscriptionManagementPage() {
   const [activeFilter, setActiveFilter] = useState('All')
   const [searchQuery, setSearchQuery] = useState('')
+  const [subscriptions, setSubscriptions] = useState([])
+  const [activeMembersCount, setActiveMembersCount] = useState(0)
+  const [loading, setLoading] = useState(true)
 
-  // Placeholder demo data preserved as required by specification
-  const subscriptions = [
-    { id: 1, client: 'Hilal', trainer: 'Arjun Menon', plan: 'Wellness', start: 'Oct 1, 2026', end: 'Nov 1, 2026', amt: '₹1,999', status: 'Active' },
-    { id: 2, client: 'Meera Thomas', trainer: 'Priya Nair', plan: 'Personal Training', start: 'Sep 15, 2026', end: 'Oct 15, 2026', amt: '₹12,499', status: 'Expired' },
-    { id: 3, client: 'Sanjay Kumar', trainer: 'Arjun Menon', plan: 'Wellness', start: 'Oct 10, 2026', end: 'Nov 10, 2026', amt: '₹1,999', status: 'Active' },
-    { id: 4, client: 'Rahul S', trainer: 'Karthik S', plan: 'Personal Training', start: 'Aug 1, 2026', end: 'Sep 1, 2026', amt: '₹12,499', status: 'Cancelled' },
-  ]
+  useEffect(() => {
+    const fetchSubscriptions = async () => {
+      try {
+        const res = await fetch(`${API}/payment/admin/subscriptions`, { credentials: 'include' })
+        const data = await res.json()
+        if (data.success && Array.isArray(data.subscriptions) && data.subscriptions.length > 0) {
+          setSubscriptions(data.subscriptions)
+          setActiveMembersCount(data.activeMembers || data.subscriptions.filter(s => s.status === 'Active').length)
+        } else {
+          // Default initial empty array or fallback
+          setSubscriptions([])
+          setActiveMembersCount(data.activeMembers || 0)
+        }
+      } catch (err) {
+        console.error('Failed to fetch subscriptions:', err)
+      } finally {
+        setLoading(false)
+      }
+    }
+    fetchSubscriptions()
+  }, [])
 
   const filteredSubs = subscriptions.filter(s => {
     if (activeFilter !== 'All' && s.status !== activeFilter) return false
@@ -54,17 +72,17 @@ export default function SubscriptionManagementPage() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
         <StatTile
           label="Total Active Members"
-          value="845"
+          value={String(activeMembersCount || subscriptions.filter(s => s.status === 'Active').length)}
           meta="ACTIVE"
         />
         <StatTile
           label="Cycles Concluding"
-          value="124"
+          value={String(subscriptions.filter(s => s.status === 'Active').length)}
           meta="THIS MONTH"
         />
         <StatTile
           label="Terminated Packages"
-          value="32"
+          value={String(subscriptions.filter(s => s.status === 'Expired' || s.status === 'Cancelled').length)}
           meta="CHURN"
         />
       </div>

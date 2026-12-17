@@ -50,8 +50,6 @@ const AIAssistantPage = lazy(() => import('./features/client/pages/AIAssistantPa
 // ── Shared — Chat & Video (used by both client and trainer) ──────────────────
 const ChatListPage = lazy(() => import('./features/client/pages/ChatListPage'))
 const ChatWindowPage = lazy(() => import('./features/client/pages/ChatWindowPage'))
-const VideoSessionPage = lazy(() => import('./features/client/pages/VideoSessionPage'))
-
 const GroupSessionPage = lazy(() => import('./features/client/pages/GroupSessionPage'))
 
 // ── Trainer — Public pages ───────────────────────────────────────────────────
@@ -87,7 +85,7 @@ const ManagerReportsPage = lazy(() => import('./features/manager/pages/ManagerRe
 const TrainerMonitorPage = lazy(() => import('./features/manager/pages/TrainerMonitorPage'))
 
 import Button from './shared/components/Button'
-import { HeroComposition, LabelBox } from './shared/components/EditorialPrimitives'
+import { HeroComposition } from './shared/components/EditorialPrimitives'
 
 // ── 404 ──────────────────────────────────────────────────────────────────────
 function NotFoundPage() {

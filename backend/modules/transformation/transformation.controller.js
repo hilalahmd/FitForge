@@ -1,9 +1,12 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 
-
-// 1. Analyze Endpoint (Using Free Gemini API)
+// 1. Analyze Endpoint (Using Gemini API)
 export const analyzeTransformation = async (req, res) => {
   try {
+    if (!req.user || req.user.status === 'suspended') {
+      return res.status(403).json({ message: 'Active account required.' });
+    }
+
     const { images, goal } = req.body; 
     
     if (!images || !images.front) {
@@ -16,14 +19,21 @@ export const analyzeTransformation = async (req, res) => {
       return res.status(400).json({ message: 'Image is too large. Please use an image under 10MB.' });
     }
 
-    console.log("Analyzing image with Gemini (Free)...");
+    // Sanitize user-provided goal string against prompt injection
+    const cleanGoal = typeof goal === 'string'
+      ? goal.slice(0, 100).replace(/[^\w\s-]/gi, '').trim()
+      : 'Athletic and fit physique';
+
+    console.log("Analyzing image with Gemini...");
 
     const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
     const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
 
     const base64Data = images.front.replace(/^data:image\/\w+;base64,/, "");
 
-    const prompt = `Analyze this person's body based on their goal: "${goal}".
+    const prompt = `You are a professional body composition analyst.
+Analyze this person's body based on their fitness goal: "${cleanGoal}".
+IMPORTANT: Maintain strict safety guidelines. Provide objective, supportive fitness guidance.
 Return ONLY a valid JSON object in this exact format, with NO markdown code blocks:
 {
   "currentAnalysis": {
@@ -37,19 +47,19 @@ Return ONLY a valid JSON object in this exact format, with NO markdown code bloc
       "label": "3 Months",
       "projectedBodyFat": "XX%",
       "keyChanges": "Subtle progress description",
-      "imagePrompt": "A photorealistic full-body shot of a person. Goal: ${goal}. Very subtle 3 months workout progress. The changes should be BARELY visible. Natural human body, unedited smartphone photo."
+      "imagePrompt": "A photorealistic full-body shot of a person. Goal: ${cleanGoal}. Very subtle 3 months workout progress. Natural human body."
     },
     "sixMonths": {
       "label": "6 Months",
       "projectedBodyFat": "XX%",
       "keyChanges": "Noticeable progress",
-      "imagePrompt": "A photorealistic full-body shot of a person. Goal: ${goal}. Realistic 6 months natural fitness progress. Noticeably slimmer and toned, but still a normal natural human body."
+      "imagePrompt": "A photorealistic full-body shot of a person. Goal: ${cleanGoal}. Realistic 6 months natural fitness progress. Noticeably slimmer and toned."
     },
     "oneYear": {
       "label": "1 Year",
       "projectedBodyFat": "XX%",
       "keyChanges": "Major transformation",
-      "imagePrompt": "A photorealistic full-body shot of a person. Goal: ${goal}. 1 year fitness progress. Very fit and athletic natural body."
+      "imagePrompt": "A photorealistic full-body shot of a person. Goal: ${cleanGoal}. 1 year fitness progress. Very fit and athletic natural body."
     }
   }
 }`;
@@ -67,14 +77,18 @@ Return ONLY a valid JSON object in this exact format, with NO markdown code bloc
     res.json({ analysis: analysisJson });
 
   } catch (error) {
-    console.error('Gemini Analysis error:', error);
-    res.status(500).json({ message: 'Analysis failed', error: error.message });
+    console.error('Transformation Analysis error:', error);
+    res.status(500).json({ message: 'Analysis failed. Please try again with a clear photo.' });
   }
 }
 
-// 2. Generate Image Endpoint (Stability AI SD3 - Handles any image size)
+// 2. Generate Image Endpoint (Stability AI SD3)
 export const generateTransformationImage = async (req, res) => {
   try {
+    if (!req.user || req.user.status === 'suspended') {
+      return res.status(403).json({ message: 'Active account required.' });
+    }
+
     const { prompt, originalImageBase64 } = req.body;
 
     if (!prompt || !originalImageBase64) {
@@ -87,6 +101,14 @@ export const generateTransformationImage = async (req, res) => {
       return res.status(400).json({ message: 'Image is too large. Please use an image under 10MB.' });
     }
 
+    const cleanPrompt = typeof prompt === 'string'
+      ? prompt.slice(0, 500).replace(/[^\w\s.,-]/gi, '').trim()
+      : '';
+
+    if (!cleanPrompt) {
+      return res.status(400).json({ message: 'Valid image prompt is required.' });
+    }
+
     console.log("Generating image using Stability AI SD3 Image-to-Image...");
 
     // Clean base64 string and create Blob
@@ -97,13 +119,12 @@ export const generateTransformationImage = async (req, res) => {
     // Prepare Multipart Form Data for SD3 API
     const formData = new FormData();
     formData.append('image', blob, 'image.jpg');
-    formData.append('prompt', prompt);
+    formData.append('prompt', cleanPrompt);
     formData.append('mode', 'image-to-image');
-    formData.append('strength', '0.65'); // 0.65 keeps body structure and face similar
+    formData.append('strength', '0.65');
     formData.append('model', 'sd3-medium');
     formData.append('output_format', 'jpeg');
 
-    // Make API request using native fetch
     const response = await fetch("https://api.stability.ai/v2beta/stable-image/generate/sd3", {
       method: 'POST',
       headers: {
@@ -115,18 +136,18 @@ export const generateTransformationImage = async (req, res) => {
 
     if (!response.ok) {
        const err = await response.text();
-       throw new Error(`Stability API Error: ${err}`);
+       console.error(`Stability API Error response: ${err}`);
+       return res.status(502).json({ message: 'Upstream image generation service temporarily unavailable.' });
     }
 
     const data = await response.json();
-    const base64Image = data.image; // v2beta returns 'image' directly
+    const base64Image = data.image;
     const imageUrl = `data:image/jpeg;base64,${base64Image}`;
 
     res.json({ imageUrl });
 
   } catch (error) {
     console.error('Stability AI Error:', error.message);
-    res.status(500).json({ message: 'Failed to generate image.' });
+    res.status(500).json({ message: 'Failed to generate transformation image. Please try again shortly.' });
   }
 }
-

@@ -144,15 +144,22 @@ export const sendNotification = async (req, res) => {
       return res.status(404).json({ message: 'User not found' })
     }
 
-    // SIMULATED FIREBASE PUSH NOTIFICATION
-    console.log(`\n[FIREBASE MOCK] Sending Push Notification to User: ${user.name} (${user.email})`)
-    console.log(`[FIREBASE MOCK] Title: ${title}`)
-    console.log(`[FIREBASE MOCK] Body: ${body}\n`)
+    // UI-01 FIX: Create a real in-app notification instead of a console.log mock.
+    const Notification = (await import('../notifications/notification.model.js')).default
+    const notification = await Notification.create({
+      user: userId,
+      title,
+      message: body,
+      type: 'system',
+      link: '/dashboard'
+    })
 
-    // In a real implementation, you would use:
-    // admin.messaging().send({ token: user.fcmToken, notification: { title, body } })
+    // Deliver via Socket.IO in real-time if the user is online
+    if (req.io) {
+      req.io.to(userId.toString()).emit('receive_notification', notification)
+    }
 
-    res.json({ message: 'Notification sent successfully' })
+    res.json({ success: true, message: 'Notification delivered successfully', notification })
   } catch (error) {
     res.status(500).json({ message: error.message })
   }

@@ -23,7 +23,7 @@ const contactCard = async (userId) => {
 export const sendMessage = async (req, res) => {
   const { receiverId, text } = req.body
   const check = await canMessage(req.user, receiverId)
-  if (!check.ok) throw new AppError(check.status, check.message)
+  if (!check.ok) throw new AppError(check.status, check.message, check.status === 402 ? { code: 'PLAN_REQUIRED' } : undefined)
 
   const conversation = await findOrCreateConversation(req.user._id, receiverId)
   const message = await Message.create({ conversationId: conversation._id, senderId: req.user._id, text })

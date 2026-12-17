@@ -1,361 +1,414 @@
-import { useState, useEffect, useRef } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowRight, Dumbbell, Upload, Check, AlertCircle } from 'lucide-react'
-import API from '../../../shared/utils/api'
+import { useState, useEffect, useRef, useCallback } from 'react'
+import { Upload, AlertCircle } from 'lucide-react'
+import { apiClient, errorMessage } from '../../../shared/utils/api'
 import { useAuth } from '../../../shared/context/AuthContext'
-import { PageHeader, LabelBox, MetaCorner } from '../../../shared/components/EditorialPrimitives'
+import { useToast } from '../../../shared/context/ToastContext'
+import { PageHeader } from '../../../shared/components/EditorialPrimitives'
+import Avatar from '../../../shared/components/Avatar'
+import Button from '../../../shared/components/Button'
+import { Input, Select, Textarea } from '../../../shared/components/Input'
+import { SkeletonCard } from '../../../shared/components/Skeleton'
+
+const CARD = 'bg-white/75 backdrop-blur-md border border-white/60 shadow-sm rounded-[24px] p-6 md:p-8 space-y-6'
+const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const AVATAR_MAX_BYTES = 5 * 1024 * 1024
+
+const LANGUAGES = ['English', 'Hindi', 'Malayalam', 'Tamil', 'Telugu', 'Kannada', 'Bengali', 'Marathi', 'Arabic', 'Spanish', 'French', 'German']
+const ACTIVITY_LEVELS = [
+  { value: 'Sedentary', label: 'Sedentary (little or no exercise)' },
+  { value: 'Lightly active', label: 'Lightly active (1–3 days a week)' },
+  { value: 'Moderately active', label: 'Moderately active (3–5 days a week)' },
+  { value: 'Very active', label: 'Very active (6–7 days a week)' }
+]
+const GOALS = [
+  { value: 'loss', label: 'Lose fat' },
+  { value: 'gain', label: 'Build muscle' },
+  { value: 'maintain', label: 'Maintain' }
+]
+
+// Ranges match PUT /users/body-metrics.
+const METRIC_FIELDS = [
+  { key: 'height', label: 'Height (cm)', min: 50, max: 260 },
+  { key: 'weight', label: 'Weight (kg)', min: 20, max: 400, step: '0.1' },
+  { key: 'goalWeight', label: 'Goal weight (kg)', min: 20, max: 400, step: '0.1' },
+  { key: 'age', label: 'Age', min: 13, max: 110 },
+  { key: 'calorieTarget', label: 'Daily calorie target (kcal)', min: 800, max: 8000 }
+]
+const MEASUREMENT_FIELDS = [
+  { key: 'neck', label: 'Neck', min: 10, max: 100 },
+  { key: 'waist', label: 'Waist', min: 30, max: 250 },
+  { key: 'navel', label: 'Navel', min: 30, max: 250 },
+  { key: 'arm', label: 'Arm', min: 10, max: 100 },
+  { key: 'wrist', label: 'Wrist', min: 5, max: 40 },
+  { key: 'hip', label: 'Hip', min: 30, max: 250 },
+  { key: 'thigh', label: 'Thigh', min: 20, max: 150 }
+]
+
+const TIME_ZONES = (() => {
+  try {
+    return typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : []
+  } catch {
+    return []
+  }
+})()
+
+const asField = (v) => (v === null || v === undefined ? '' : String(v))
+
+const profileForm = (u) => ({
+  name: u?.name || '',
+  bio: u?.bio || '',
+  preferredLanguage: u?.preferredLanguage || '',
+  languagesSpoken: (u?.languagesSpoken || []).join(', '),
+  country: u?.country || '',
+  timezone: u?.timezone || 'Asia/Kolkata'
+})
+
+const bodyForm = (u) => {
+  const bm = u?.bodyMetrics || {}
+  const m = u?.measurements || {}
+  return {
+    ...Object.fromEntries(METRIC_FIELDS.map(({ key }) => [key, asField(bm[key])])),
+    gender: bm.gender ? String(bm.gender).toLowerCase() : '',
+    activityLevel: bm.activityLevel || '',
+    goal: bm.goal || '',
+    measurements: Object.fromEntries(MEASUREMENT_FIELDS.map(({ key }) => [key, asField(m[key])]))
+  }
+}
+
+function validateProfile(p) {
+  const errors = {}
+  const name = p.name.trim()
+  if (name.length < 2 || name.length > 60) errors.name = 'Name must be 2 to 60 characters.'
+  if (p.bio.length > 500) errors.bio = 'Keep your bio under 500 characters.'
+  if (p.preferredLanguage.length > 30) errors.preferredLanguage = 'Too long.'
+  const langs = p.languagesSpoken.split(',').map(s => s.trim()).filter(Boolean)
+  if (langs.length > 10) errors.languagesSpoken = 'List up to 10 languages.'
+  else if (langs.some(l => l.length > 30)) errors.languagesSpoken = 'Each language must be under 30 characters.'
+  if (p.country.length > 60) errors.country = 'Keep this under 60 characters.'
+  return { errors, langs }
+}
+
+/** Builds a PUT /users/body-metrics body with only the fields that changed. Empty means remove. */
+function buildBodyPayload(form, original) {
+  const errors = {}
+  const bodyMetrics = {}
+  const measurements = {}
+  const num = (raw) => (raw === '' ? null : Number(raw))
+
+  for (const { key, label, min, max } of METRIC_FIELDS) {
+    if (form[key] === original[key]) continue
+    const v = num(form[key])
+    if (v !== null && (!Number.isFinite(v) || v < min || v > max)) errors[key] = `${label.replace(/ \(.*\)/, '')} must be between ${min} and ${max}.`
+    else bodyMetrics[key] = v
+  }
+  for (const key of ['gender', 'activityLevel', 'goal']) {
+    if (form[key] !== original[key]) bodyMetrics[key] = form[key] || null
+  }
+  for (const { key, label, min, max } of MEASUREMENT_FIELDS) {
+    if (form.measurements[key] === original.measurements[key]) continue
+    const v = num(form.measurements[key])
+    if (v !== null && (!Number.isFinite(v) || v < min || v > max)) errors[`m_${key}`] = `${label} must be between ${min} and ${max} cm.`
+    else measurements[key] = v
+  }
+
+  const payload = {}
+  if (Object.keys(bodyMetrics).length) payload.bodyMetrics = bodyMetrics
+  if (Object.keys(measurements).length) payload.measurements = measurements
+  return { errors, payload }
+}
 
 export default function ClientProfilePage() {
-  const { user, setUser } = useAuth()
-  const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
-  const [message, setMessage] = useState('')
-  const [avatarLoading, setAvatarLoading] = useState(false)
+  const { refreshUser } = useAuth()
+  const toast = useToast()
   const fileInputRef = useRef(null)
 
-  const [profile, setProfile] = useState({
-    name: '',
-    email: '',
-    preferredLanguage: 'English',
-    languagesSpoken: 'English',
-    avatar: '',
-    bio: ''
-  })
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [account, setAccount] = useState(null)
 
-  const [metrics, setMetrics] = useState({
-    height: '',
-    weight: '',
-    age: '',
-    gender: 'Male',
-    activityLevel: 'Sedentary',
-    goal: 'Weight Loss'
-  })
+  const [profile, setProfile] = useState(profileForm(null))
+  const [profileErrors, setProfileErrors] = useState({})
+  const [savingProfile, setSavingProfile] = useState(false)
 
-  useEffect(() => {
-    const fetchProfile = async () => {
-      try {
-        setLoading(true)
-        const res = await fetch(`${API}/users/profile`, {
-          credentials: 'include'
-        })
-        if (!res.ok) throw new Error('Failed to load profile')
-        const data = await res.json()
+  const [body, setBody] = useState(bodyForm(null))
+  const [bodyErrors, setBodyErrors] = useState({})
+  const [savingBody, setSavingBody] = useState(false)
 
-        setProfile({
-          name: data.profile.name,
-          email: data.profile.email,
-          preferredLanguage: data.profile.preferredLanguage,
-          languagesSpoken: data.profile.languagesSpoken ? data.profile.languagesSpoken.join(', ') : '',
-          avatar: data.profile.avatar || '',
-          bio: data.bio || ''
-        })
+  const [avatarLoading, setAvatarLoading] = useState(false)
+  const [avatarError, setAvatarError] = useState('')
 
-        setMetrics({
-          height: data.bodyMetrics?.height || '',
-          weight: data.bodyMetrics?.weight || '',
-          age: data.bodyMetrics?.age || '',
-          gender: data.bodyMetrics?.gender || 'Male',
-          activityLevel: data.bodyMetrics?.activityLevel || 'Sedentary',
-          goal: data.bodyMetrics?.goal || 'Weight Loss'
-        })
-      } catch (err) {
-        setMessage(err.message)
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    fetchProfile()
+  const applyAccount = useCallback((u) => {
+    setAccount(u)
+    setProfile(profileForm(u))
+    setBody(bodyForm(u))
+    setLoadError('')
+    setLoading(false)
   }, [])
 
-  const saveProfile = async () => {
+  const applyLoadError = useCallback((err) => {
+    setLoadError(errorMessage(err, 'Could not load your profile.'))
+    setLoading(false)
+  }, [])
+
+  useEffect(() => {
+    let alive = true
+    apiClient.get('/users/profile').then(
+      ({ data }) => { if (alive) applyAccount(data.user) },
+      (err) => { if (alive) applyLoadError(err) }
+    )
+    return () => { alive = false }
+  }, [applyAccount, applyLoadError])
+
+  const retryLoad = () => {
+    setLoading(true)
+    setLoadError('')
+    apiClient.get('/users/profile').then(({ data }) => applyAccount(data.user), applyLoadError)
+  }
+
+  const setProfileField = (key) => (e) => {
+    const value = e.target.value
+    setProfile(prev => ({ ...prev, [key]: value }))
+    setProfileErrors(prev => ({ ...prev, [key]: undefined }))
+  }
+  const setBodyField = (key) => (e) => {
+    const value = e.target.value
+    setBody(prev => ({ ...prev, [key]: value }))
+    setBodyErrors(prev => ({ ...prev, [key]: undefined }))
+  }
+  const setMeasurement = (key) => (e) => {
+    const value = e.target.value
+    setBody(prev => ({ ...prev, measurements: { ...prev.measurements, [key]: value } }))
+    setBodyErrors(prev => ({ ...prev, [`m_${key}`]: undefined }))
+  }
+
+  const saveProfile = async (e) => {
+    e.preventDefault()
+    const { errors, langs } = validateProfile(profile)
+    setProfileErrors(errors)
+    if (Object.keys(errors).length) return
+    const payload = {
+      name: profile.name.trim(),
+      bio: profile.bio.trim(),
+      preferredLanguage: profile.preferredLanguage.trim(),
+      languagesSpoken: langs,
+      country: profile.country.trim()
+    }
+    if (profile.timezone) payload.timezone = profile.timezone
     try {
-      setSaving(true)
-      const res = await fetch(`${API}/users/profile`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
-          name: profile.name,
-          preferredLanguage: profile.preferredLanguage,
-          bio: profile.bio
-        })
-      })
-      if (!res.ok) throw new Error('Failed to save profile')
-      setMessage('Profile saved successfully')
-      setTimeout(() => setMessage(''), 3000)
+      setSavingProfile(true)
+      const { data } = await apiClient.put('/users/profile', payload)
+      applyAccount(data.user)
+      await refreshUser()
+      toast.success('Profile saved.')
     } catch (err) {
-      setMessage(err.message)
+      toast.error(errorMessage(err, 'Could not save your profile.'))
     } finally {
-      setSaving(false)
+      setSavingProfile(false)
     }
   }
 
-  const saveMetrics = async () => {
+  const saveBody = async (e) => {
+    e.preventDefault()
+    const { errors, payload } = buildBodyPayload(body, bodyForm(account))
+    setBodyErrors(errors)
+    if (Object.keys(errors).length) return
+    if (!Object.keys(payload).length) {
+      toast.info('Nothing has changed.')
+      return
+    }
     try {
-      setSaving(true)
-      const res = await fetch(`${API}/users/body-metrics`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify(metrics)
-      })
-      if (!res.ok) throw new Error('Failed to save body metrics')
-      setMessage('Metrics saved successfully')
-      setTimeout(() => setMessage(''), 3000)
+      setSavingBody(true)
+      const { data } = await apiClient.put('/users/body-metrics', payload)
+      applyAccount(data.user)
+      await refreshUser()
+      toast.success('Body metrics saved.')
     } catch (err) {
-      setMessage(err.message)
+      toast.error(errorMessage(err, 'Could not save your body metrics.'))
     } finally {
-      setSaving(false)
+      setSavingBody(false)
     }
   }
 
   const handleAvatarUpload = async (e) => {
     const file = e.target.files?.[0]
+    if (fileInputRef.current) fileInputRef.current.value = ''
     if (!file) return
+    setAvatarError('')
+    if (!AVATAR_TYPES.includes(file.type)) { setAvatarError('Choose a JPG, PNG or WebP image.'); return }
+    if (file.size > AVATAR_MAX_BYTES) { setAvatarError('That image is over 5 MB. Choose a smaller one.'); return }
 
     const formData = new FormData()
-    formData.append('profileImage', file)
-
+    formData.append('avatar', file)
     try {
       setAvatarLoading(true)
-      const res = await fetch(`${API}/users/profile-image`, {
-        method: 'POST',
-        credentials: 'include',
-        body: formData
-      })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.message || 'Avatar upload failed')
-
-      setProfile(prev => ({ ...prev, avatar: data.avatar || data.imageUrl }))
-      setMessage('Avatar updated successfully')
-      setTimeout(() => setMessage(''), 3000)
+      const { data } = await apiClient.post('/users/avatar', formData)
+      applyAccount(data.user)
+      await refreshUser()
+      toast.success('Photo updated.')
     } catch (err) {
-      setMessage(err.message)
+      setAvatarError(errorMessage(err, 'Could not upload the photo.'))
     } finally {
       setAvatarLoading(false)
     }
   }
 
+  const languageOptions = profile.preferredLanguage && !LANGUAGES.includes(profile.preferredLanguage)
+    ? [profile.preferredLanguage, ...LANGUAGES]
+    : LANGUAGES
+  const timeZoneOptions = TIME_ZONES.length && !TIME_ZONES.includes(profile.timezone)
+    ? [profile.timezone, ...TIME_ZONES]
+    : TIME_ZONES
+
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-20 pt-2">
-      <PageHeader
-        eyebrow="CLIENT IDENTITY"
-        title="Account Profile"
-        callout="Athletic metrics & biographical details"
-        action={<MetaCorner section="ATHLETE BIODATA" counter="EDIT" />}
-      />
+      <PageHeader eyebrow="Your account" title="Profile" subtitle="Your details, body metrics and measurements. Your coach can see these." />
 
-      {message && (
-        <div className="flex items-center gap-2 p-3 rounded-tile bg-white/80 border border-black/10 text-xs font-semibold text-ink-950">
-          <Check size={14} />
-          <span>{message}</span>
+      {loading ? (
+        <div className="space-y-6" aria-busy="true" aria-label="Loading profile">
+          <SkeletonCard lines={6} />
+          <SkeletonCard lines={6} />
         </div>
+      ) : loadError ? (
+        <div className={`${CARD} text-center`} role="alert">
+          <AlertCircle size={28} className="mx-auto text-[#B42318]" aria-hidden="true" />
+          <p className="text-sm font-semibold text-ink-950">{loadError}</p>
+          <Button onClick={retryLoad}>Retry</Button>
+        </div>
+      ) : (
+        <>
+          {/* ── Personal details ── */}
+          <form onSubmit={saveProfile} className={CARD} noValidate aria-labelledby="profile-personal-title">
+            <h2 id="profile-personal-title" className="text-base font-bold text-ink-950 border-b border-black/10 pb-3">Personal details</h2>
+
+            <div className="flex items-center gap-5">
+              <Avatar src={account?.avatar} name={account?.name} size="xl" />
+              <div className="space-y-1.5">
+                <input
+                  id="profile-avatar"
+                  type="file"
+                  ref={fileInputRef}
+                  onChange={handleAvatarUpload}
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                />
+                <Button variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()} loading={avatarLoading}>
+                  <Upload size={13} className="mr-1.5" aria-hidden="true" /> Change photo
+                </Button>
+                <p className="text-xs text-ink-500">JPG, PNG or WebP, up to 5 MB.</p>
+                {avatarError && <p className="text-xs font-semibold text-[#B42318]" role="alert">{avatarError}</p>}
+              </div>
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-5">
+              <Input label="Full name" value={profile.name} onChange={setProfileField('name')} maxLength={60} error={profileErrors.name} autoComplete="name" />
+              <Input label="Email" type="email" value={account?.email || ''} readOnly disabled helperText="Contact support to change your email." />
+              <Select label="Preferred language" value={profile.preferredLanguage} onChange={setProfileField('preferredLanguage')} error={profileErrors.preferredLanguage}>
+                <option value="">Not set</option>
+                {languageOptions.map(l => <option key={l} value={l}>{l}</option>)}
+              </Select>
+              <Input
+                label="Languages you speak"
+                value={profile.languagesSpoken}
+                onChange={setProfileField('languagesSpoken')}
+                placeholder="English, Hindi"
+                helperText="Separate with commas. Helps match you with a coach."
+                error={profileErrors.languagesSpoken}
+              />
+              <Input label="Country" value={profile.country} onChange={setProfileField('country')} maxLength={60} error={profileErrors.country} autoComplete="country-name" />
+              {timeZoneOptions.length ? (
+                <Select label="Time zone" value={profile.timezone} onChange={setProfileField('timezone')} helperText="Used for your daily logs and session times.">
+                  {timeZoneOptions.map(tz => <option key={tz} value={tz}>{tz.replace(/_/g, ' ')}</option>)}
+                </Select>
+              ) : (
+                <Input label="Time zone" value={profile.timezone} onChange={setProfileField('timezone')} helperText="For example Asia/Kolkata." />
+              )}
+              <div className="md:col-span-2">
+                <Textarea
+                  label="Bio"
+                  rows={3}
+                  maxLength={500}
+                  placeholder="Tell your coach about your routine, schedule and lifestyle."
+                  value={profile.bio}
+                  onChange={setProfileField('bio')}
+                  error={profileErrors.bio}
+                  helperText={`${profile.bio.length} / 500`}
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-3 border-t border-black/10">
+              <Button type="submit" loading={savingProfile}>Save details</Button>
+            </div>
+          </form>
+
+          {/* ── Body metrics & measurements ── */}
+          <form onSubmit={saveBody} className={CARD} noValidate aria-labelledby="profile-body-title">
+            <div className="border-b border-black/10 pb-3">
+              <h2 id="profile-body-title" className="text-base font-bold text-ink-950">Body metrics and goal</h2>
+              <p className="text-xs text-ink-500 mt-1">Used to estimate your daily calories when you don't have a coach's target. Clear a field to remove it.</p>
+            </div>
+
+            <div className="grid md:grid-cols-3 gap-5">
+              {METRIC_FIELDS.map(f => (
+                <Input
+                  key={f.key}
+                  label={f.label}
+                  type="number"
+                  inputMode="decimal"
+                  min={f.min}
+                  max={f.max}
+                  step={f.step}
+                  value={body[f.key]}
+                  onChange={setBodyField(f.key)}
+                  error={bodyErrors[f.key]}
+                />
+              ))}
+              <Select label="Sex (for calorie estimates)" value={body.gender} onChange={setBodyField('gender')}>
+                <option value="">Not set</option>
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+                <option value="other">Other</option>
+              </Select>
+              <Select label="Activity level" value={body.activityLevel} onChange={setBodyField('activityLevel')}>
+                <option value="">Not set</option>
+                {body.activityLevel && !ACTIVITY_LEVELS.some(a => a.value === body.activityLevel) && (
+                  <option value={body.activityLevel}>{body.activityLevel}</option>
+                )}
+                {ACTIVITY_LEVELS.map(a => <option key={a.value} value={a.value}>{a.label}</option>)}
+              </Select>
+              <Select label="Goal" value={body.goal} onChange={setBodyField('goal')}>
+                <option value="">Not set</option>
+                {body.goal && !GOALS.some(g => g.value === body.goal) && <option value={body.goal}>{body.goal}</option>}
+                {GOALS.map(g => <option key={g.value} value={g.value}>{g.label}</option>)}
+              </Select>
+            </div>
+
+            <fieldset className="space-y-3">
+              <legend className="text-sm font-bold text-ink-950">Measurements (cm)</legend>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                {MEASUREMENT_FIELDS.map(f => (
+                  <Input
+                    key={f.key}
+                    label={f.label}
+                    type="number"
+                    inputMode="decimal"
+                    min={f.min}
+                    max={f.max}
+                    step="0.1"
+                    value={body.measurements[f.key]}
+                    onChange={setMeasurement(f.key)}
+                    error={bodyErrors[`m_${f.key}`]}
+                  />
+                ))}
+              </div>
+            </fieldset>
+
+            <div className="flex justify-end pt-3 border-t border-black/10">
+              <Button type="submit" loading={savingBody}>Save body metrics</Button>
+            </div>
+          </form>
+        </>
       )}
-
-      {/* ── Personal Details ── */}
-      <div className="glass-l2 rounded-panel p-6 md:p-8 space-y-6">
-        <h2 className="text-base font-bold text-ink-950 border-b border-line pb-3">
-          Personal Information
-        </h2>
-
-        {/* Avatar Upload */}
-        <div className="flex items-center gap-5">
-          <div className="w-20 h-20 rounded-full bg-ink-950 text-white flex items-center justify-center text-2xl font-bold font-display overflow-hidden border border-black/10 shrink-0">
-            {profile.avatar ? (
-              <img src={profile.avatar} alt={profile.name} className="w-full h-full object-cover" />
-            ) : (
-              (profile.name || 'U').charAt(0).toUpperCase()
-            )}
-          </div>
-
-          <div className="space-y-1.5">
-            <input
-              type="file"
-              ref={fileInputRef}
-              onChange={handleAvatarUpload}
-              accept="image/jpeg, image/png, image/webp"
-              className="hidden"
-            />
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              disabled={avatarLoading}
-              className="btn-secondary text-xs py-2 px-3.5"
-            >
-              <Upload size={13} className="mr-1.5" />
-              {avatarLoading ? 'Uploading...' : 'Change Photo'}
-            </button>
-            <p className="text-[11px] text-ink-500">JPG, PNG or WebP under 5MB</p>
-          </div>
-        </div>
-
-        <div className="grid md:grid-cols-2 gap-5 pt-2">
-          <div>
-            <label className="eyebrow block mb-1 text-ink-700">Full Name</label>
-            <input
-              type="text"
-              value={profile.name}
-              onChange={e => setProfile({ ...profile, name: e.target.value })}
-              className="w-full h-11 px-3 rounded-control text-xs font-semibold bg-white border border-black/15 text-ink-950 focus:outline-none focus:ring-2 focus:ring-ink-950/20"
-            />
-          </div>
-
-          <div>
-            <label className="eyebrow block mb-1 text-ink-700">Email Address</label>
-            <input
-              type="email"
-              value={profile.email}
-              readOnly
-              className="w-full h-11 px-3 rounded-control text-xs font-semibold bg-black/5 border border-black/10 text-ink-500 cursor-not-allowed"
-            />
-          </div>
-
-          <div>
-            <label className="eyebrow block mb-1 text-ink-700">Language Preference</label>
-            <select
-              value={profile.preferredLanguage}
-              onChange={e => setProfile({ ...profile, preferredLanguage: e.target.value })}
-              className="w-full h-11 px-3 rounded-control text-xs font-semibold bg-white border border-black/15 text-ink-950 focus:outline-none focus:ring-2 focus:ring-ink-950/20"
-            >
-              <option>English</option>
-              <option>Malayalam</option>
-              <option>Hindi</option>
-            </select>
-          </div>
-
-          <div className="md:col-span-2">
-            <label className="eyebrow block mb-1 text-ink-700">Bio</label>
-            <textarea
-              rows={3}
-              placeholder="Tell your coach about your routine, schedule, and lifestyle..."
-              value={profile.bio}
-              onChange={e => setProfile({ ...profile, bio: e.target.value })}
-              className="w-full p-3 rounded-control text-xs font-medium bg-white border border-black/15 text-ink-950 focus:outline-none focus:ring-2 focus:ring-ink-950/20 resize-none"
-            />
-          </div>
-        </div>
-
-        <div className="flex justify-end pt-3 border-t border-line">
-          <button
-            onClick={saveProfile}
-            disabled={saving}
-            className="btn-primary text-xs py-2 px-4"
-          >
-            {saving ? 'Saving...' : 'Save Profile'}
-          </button>
-        </div>
-      </div>
-
-      {/* ── Body Metrics & Goals ── */}
-      <div className="glass-l2 rounded-panel p-6 md:p-8 space-y-6">
-        <h2 className="text-base font-bold text-ink-950 border-b border-line pb-3">
-          Body Metrics & Goals
-        </h2>
-
-        <div className="grid md:grid-cols-3 gap-5">
-          <div>
-            <label className="eyebrow block mb-1 text-ink-700">Height (cm)</label>
-            <input
-              type="number"
-              value={metrics.height}
-              onChange={e => setMetrics({ ...metrics, height: e.target.value })}
-              className="w-full h-11 px-3 rounded-control text-xs font-semibold bg-white border border-black/15 text-ink-950 focus:outline-none focus:ring-2 focus:ring-ink-950/20"
-            />
-          </div>
-
-          <div>
-            <label className="eyebrow block mb-1 text-ink-700">Weight (kg)</label>
-            <input
-              type="number"
-              value={metrics.weight}
-              onChange={e => setMetrics({ ...metrics, weight: e.target.value })}
-              className="w-full h-11 px-3 rounded-control text-xs font-semibold bg-white border border-black/15 text-ink-950 focus:outline-none focus:ring-2 focus:ring-ink-950/20"
-            />
-          </div>
-
-          <div>
-            <label className="eyebrow block mb-1 text-ink-700">Age</label>
-            <input
-              type="number"
-              value={metrics.age}
-              onChange={e => setMetrics({ ...metrics, age: e.target.value })}
-              className="w-full h-11 px-3 rounded-control text-xs font-semibold bg-white border border-black/15 text-ink-950 focus:outline-none focus:ring-2 focus:ring-ink-950/20"
-            />
-          </div>
-
-          <div>
-            <label className="eyebrow block mb-1 text-ink-700">Gender</label>
-            <select
-              value={metrics.gender}
-              onChange={e => setMetrics({ ...metrics, gender: e.target.value })}
-              className="w-full h-11 px-3 rounded-control text-xs font-semibold bg-white border border-black/15 text-ink-950 focus:outline-none focus:ring-2 focus:ring-ink-950/20"
-            >
-              <option>Male</option>
-              <option>Female</option>
-              <option>Other</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="eyebrow block mb-1 text-ink-700">Activity Level</label>
-            <select
-              value={metrics.activityLevel}
-              onChange={e => setMetrics({ ...metrics, activityLevel: e.target.value })}
-              className="w-full h-11 px-3 rounded-control text-xs font-semibold bg-white border border-black/15 text-ink-950 focus:outline-none focus:ring-2 focus:ring-ink-950/20"
-            >
-              <option>Sedentary</option>
-              <option>Lightly Active</option>
-              <option>Moderately Active</option>
-              <option>Very Active</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="eyebrow block mb-1 text-ink-700">Primary Goal</label>
-            <select
-              value={metrics.goal}
-              onChange={e => setMetrics({ ...metrics, goal: e.target.value })}
-              className="w-full h-11 px-3 rounded-control text-xs font-semibold bg-white border border-black/15 text-ink-950 focus:outline-none focus:ring-2 focus:ring-ink-950/20"
-            >
-              <option>Weight Loss</option>
-              <option>Muscle Gain</option>
-              <option>Maintenance</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="flex justify-end pt-3 border-t border-line">
-          <button
-            onClick={saveMetrics}
-            disabled={saving}
-            className="btn-primary text-xs py-2 px-4"
-          >
-            {saving ? 'Saving...' : 'Save Metrics'}
-          </button>
-        </div>
-      </div>
-
-      {/* Coach recruitment callout */}
-      <div className="glass-l1 rounded-panel p-6 flex flex-col sm:flex-row items-center justify-between gap-5 border border-black/10">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-full bg-ink-950 text-white flex items-center justify-center shrink-0">
-            <Dumbbell size={20} />
-          </div>
-          <div>
-            <h3 className="text-base font-bold text-ink-950">Are you a fitness professional?</h3>
-            <p className="text-xs text-ink-500 mt-0.5">
-              Join FitForge as a certified trainer or wellness coach to expand your roster.
-            </p>
-          </div>
-        </div>
-
-        <Link
-          to="/auth/trainer-register"
-          className="btn-primary text-xs py-2.5 px-4 shrink-0 w-full sm:w-auto text-center"
-        >
-          Register as Coach <ArrowRight size={13} className="ml-1 inline" />
-        </Link>
-      </div>
     </div>
   )
 }

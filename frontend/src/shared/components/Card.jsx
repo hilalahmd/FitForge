@@ -1,7 +1,20 @@
+/**
+ * Card: glass surface container.
+ * @param {React.ReactNode} children
+ * @param {'none'|'xs'|'sm'|'md'|'lg'|'xl'} [padding] inner padding. When omitted it is
+ *   'md', unless `className` already sets padding (p-*, px-*, py-*, incl. responsive
+ *   prefixes), in which case the card adds none so the caller's padding wins.
+ * @param {'l1'|'l2'|'l3'|'dark'|'dense'|'flat'|'glass-l1'|'glass-l2'|'glass-l3'|'glass-dark'} [variant='l2']
+ *   surface level; the `glass-` prefixed names are aliases.
+ * @param {boolean} [hover=false] lift on hover (adds cursor-pointer)
+ * @param {string|React.ElementType} [as='div']
+ * @param {string} [className] extra classes; a `shadow-*` class replaces the variant shadow
+ * @param {...any} rest forwarded to the root element
+ */
 export default function Card({
   children,
   className = '',
-  padding = 'md',
+  padding,
   variant = 'l2',
   hover = false,
   as: Component = 'div',
@@ -18,12 +31,24 @@ export default function Card({
 
   const variants = {
     l1: 'glass-l1 rounded-[24px]',
-    l2: 'glass-l2 rounded-[24px] shadow-card',
+    l2: 'glass-l2 rounded-[24px]',
     l3: 'glass-l3 rounded-[28px]',
     dark: 'glass-dark rounded-[24px]',
-    dense: 'bg-white/85 border border-black/10 rounded-[20px] shadow-sm',
+    dense: 'bg-white/85 border border-black/10 rounded-[20px]',
     flat: 'bg-white/50 border border-white/60 rounded-[20px]'
   }
+  const defaultShadows = { l2: 'shadow-card', dense: 'shadow-sm' }
+
+  const variantKey = String(variant).replace(/^glass-/, '')
+  const resolvedVariant = variants[variantKey] ? variantKey : 'l2'
+
+  const classTokens = className.split(/\s+/).filter(Boolean)
+  const callerSetsPadding = classTokens.some((c) => /^(?:[a-z0-9-]+:)*p[xy]?-/.test(c))
+  const callerSetsShadow = classTokens.some((c) => /^(?:[a-z0-9-]+:)*shadow(?:-|$)/.test(c))
+
+  const resolvedPadding = padding ?? (callerSetsPadding ? null : 'md')
+  const paddingClass = resolvedPadding ? (paddings[resolvedPadding] || paddings.md) : ''
+  const shadowClass = callerSetsShadow ? '' : (defaultShadows[resolvedVariant] || '')
 
   const hoverClass = hover
     ? 'card-hover-lift cursor-pointer'
@@ -32,8 +57,9 @@ export default function Card({
   return (
     <Component
       className={`
-        ${variants[variant] || variants.l2}
-        ${paddings[padding] || paddings.md}
+        ${variants[resolvedVariant]}
+        ${shadowClass}
+        ${paddingClass}
         ${hoverClass}
         ${className}
       `}

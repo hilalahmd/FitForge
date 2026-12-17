@@ -77,7 +77,7 @@ export const getClientProgress = async (req, res) => {
   ]);
   res.status(200).json({
     success: true,
-    client: { _id: client._id, name: client.name, profilePicture: client.profilePicture || null },
+    client: { _id: client._id, name: client.name, avatar: client.avatar || null },
     history: history.reverse(),
     workouts
   });
@@ -305,7 +305,7 @@ export const createCustomExercise = async (req, res) => {
     const trimmedName = name.trim();
     const existsPredefined = PREDEFINED_EXERCISES.some(e => e.name.toLowerCase() === trimmedName.toLowerCase());
     if (existsPredefined) {
-      return res.status(400).json({ success: false, message: 'An exercise with this name already exists in the library.' });
+      return res.status(409).json({ success: false, message: 'An exercise with this name already exists in the library.' });
     }
 
     const count = await CustomExercise.countDocuments({ user: userId });
@@ -314,7 +314,7 @@ export const createCustomExercise = async (req, res) => {
     }
     const existingCustom = await CustomExercise.findOne({ user: userId, name: new RegExp(`^${escapeRegex(trimmedName)}$`, 'i') });
     if (existingCustom) {
-      return res.status(400).json({ success: false, message: 'You already added a custom exercise with this name.' });
+      return res.status(409).json({ success: false, message: 'You already added a custom exercise with this name.' });
     }
 
     const created = await CustomExercise.create({

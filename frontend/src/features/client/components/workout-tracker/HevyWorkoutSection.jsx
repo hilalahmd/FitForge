@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { 
-  Search, Plus, Dumbbell, History, Trash2, Check, X, 
-  Calendar, Flame, Sparkles, Clock, AlertCircle, TrendingUp 
+import {
+  Search, Plus, Dumbbell, History, Trash2, Check, X,
+  Calendar, Flame, Sparkles, TrendingUp
 } from 'lucide-react'
-import API from '../../../../shared/utils/api'
+import { apiClient, errorMessage } from '../../../../shared/utils/api'
+import { useAuth } from '../../../../shared/context/AuthContext'
+import { todayFor } from '../../utils/localDay'
 import PastWorkoutsFeed from './PastWorkoutsFeed'
 import CustomExerciseModal from './CustomExerciseModal'
 import ExerciseHistoryModal from './ExerciseHistoryModal'
@@ -13,19 +14,53 @@ import RestTimerPill from './RestTimerPill'
 import { useConfirm, useToast } from '../../../../shared/context/ToastContext'
 import { generateInitialSets } from './workoutUtils'
 
+// The unsaved workout in progress is kept in localStorage so a reload does not lose it.
 const LOCAL_STORAGE_WORKOUT_KEY = 'fitforge_active_workout_session_v3'
 
-const createInitialSession = () => ({
-  title: "Today's Workout",
-  date: new Date().toISOString().split('T')[0],
-  startTime: new Date().toISOString(),
-  exercises: [],
-  notes: ''
-})
+const clip = (value, max) => String(value ?? '').trim().slice(0, max)
+const num = (value, min, max) => Math.min(max, Math.max(min, Number(value) || 0))
+
+/** The workout as POST /progress/workouts accepts it (unknown fields left out). */
+const toWorkoutPayload = (session, today) => {
+  const title = clip(session.title, 80)
+  const notes = clip(session.notes, 2000)
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(session.date || '') ? session.date : today
+  return {
+    ...(title ? { title } : {}),
+    date,
+    ...(session.startTime ? { startTime: session.startTime } : {}),
+    endTime: new Date().toISOString(),
+    ...(notes ? { notes } : {}),
+    exercises: (session.exercises || []).slice(0, 40).map(ex => ({
+      ...(ex.exerciseId ? { exerciseId: clip(ex.exerciseId, 80) } : {}),
+      name: clip(ex.name, 100),
+      ...(ex.muscle ? { muscle: clip(ex.muscle, 40) } : {}),
+      ...(ex.equipment ? { equipment: clip(ex.equipment, 40) } : {}),
+      sets: (ex.sets || []).slice(0, 50).map((set, i) => ({
+        setNumber: i + 1,
+        weight: num(set.weight, 0, 1000),
+        reps: Math.round(num(set.reps, 0, 1000)),
+        isCompleted: set.isCompleted === true,
+        ...(set.previous && set.previous !== '—' ? { previous: clip(set.previous, 40) } : {})
+      }))
+    }))
+  }
+}
 
 export default function HevyWorkoutSection({ onWorkoutSaved }) {
   const confirm = useConfirm()
   const toast = useToast()
+  const { user } = useAuth()
+  // The in-progress draft is kept per account so a shared browser never shows someone else's workout.
+  const draftKey = `${LOCAL_STORAGE_WORKOUT_KEY}:${user?._id || 'anon'}`
+  const today = todayFor(user)
+  const createInitialSession = () => ({
+    title: "Today's Workout",
+    date: today,
+    startTime: new Date().toISOString(),
+    exercises: [],
+    notes: ''
+  })
 
   const [exercises, setExercises] = useState([])
   const [workouts, setWorkouts] = useState([])
@@ -35,7 +70,8 @@ export default function HevyWorkoutSection({ onWorkoutSaved }) {
     try {
       localStorage.removeItem('fitforge_active_workout_session')
       localStorage.removeItem('fitforge_active_workout_session_v2')
-      const saved = localStorage.getItem(LOCAL_STORAGE_WORKOUT_KEY)
+      localStorage.removeItem(LOCAL_STORAGE_WORKOUT_KEY)
+      const saved = localStorage.getItem(draftKey)
       if (saved) {
         const parsed = JSON.parse(saved)
         if (parsed && Array.isArray(parsed.exercises)) {
@@ -52,8 +88,8 @@ export default function HevyWorkoutSection({ onWorkoutSaved }) {
           }
         }
       }
-    } catch (err) {
-      console.warn('Error reading stored workout', err)
+    } catch {
+      // Unreadable draft: start a fresh workout
     }
     return createInitialSession()
   })
@@ -80,43 +116,44 @@ export default function HevyWorkoutSection({ onWorkoutSaved }) {
 
   // Rest Timer
   const [restTimerSeconds, setRestTimerSeconds] = useState(null)
+  const [restTimerKey, setRestTimerKey] = useState(0)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [saving, setSaving] = useState(false)
 
   // 1. Fetch Exercises & Past Workouts
-  const loadData = useCallback(async () => {
-    try {
-      setLoading(true)
-      const [exRes, workRes, coachRes] = await Promise.all([
-        fetch(`${API}/progress/exercises`, { credentials: 'include' }),
-        fetch(`${API}/progress/workouts`, { credentials: 'include' }),
-        fetch(`${API}/workouts/today`, { credentials: 'include' }).catch(() => ({ json: () => ({ success: false }) }))
-      ])
+  const fetchData = () => Promise.allSettled([
+    apiClient.get('/progress/exercises'),
+    apiClient.get('/progress/workouts'),
+    apiClient.get('/workouts/today')
+  ])
 
-      const exData = await exRes.json()
-      const workData = await workRes.json()
-      const coachData = await coachRes.json()
-
-      if (exData.success) {
-        setExercises(Array.isArray(exData.exercises) ? exData.exercises : [])
-      }
-
-      if (workData.success) {
-        setWorkouts(Array.isArray(workData.workouts) ? workData.workouts : [])
-      }
-
-      if (coachData.success && coachData.data) {
-        setCoachWorkout(coachData.data)
-      }
-    } catch (err) {
-      console.error('Failed to load workout data:', err)
-    } finally {
-      setLoading(false)
+  const applyData = useCallback(([exRes, workRes, coachRes]) => {
+    if (exRes.status === 'fulfilled') {
+      setExercises(Array.isArray(exRes.value.data.exercises) ? exRes.value.data.exercises : [])
     }
+    if (workRes.status === 'fulfilled') {
+      setWorkouts(Array.isArray(workRes.value.data.workouts) ? workRes.value.data.workouts : [])
+    }
+    // The coach's routine is optional: no plan simply means no "Load routine" banner.
+    setCoachWorkout(coachRes.status === 'fulfilled' ? coachRes.value.data.data || null : null)
+
+    const failed = [exRes, workRes].find(r => r.status === 'rejected')
+    setLoadError(failed ? errorMessage(failed.reason, 'Could not load the exercise library or your workout history.') : '')
+    setLoading(false)
   }, [])
 
   useEffect(() => {
-    loadData()
-  }, [loadData])
+    let alive = true
+    Promise.allSettled([
+      apiClient.get('/progress/exercises'),
+      apiClient.get('/progress/workouts'),
+      apiClient.get('/workouts/today')
+    ]).then(results => { if (alive) applyData(results) })
+    return () => { alive = false }
+  }, [applyData])
+
+  const retryLoad = () => { setLoading(true); setLoadError(''); fetchData().then(applyData) }
 
   // 2. Sync active workout to localStorage
   const handleUpdateActiveWorkout = (updated) => {
@@ -124,12 +161,12 @@ export default function HevyWorkoutSection({ onWorkoutSaved }) {
     setActiveWorkout(safeUpdated)
     try {
       if (safeUpdated.exercises && safeUpdated.exercises.length > 0) {
-        localStorage.setItem(LOCAL_STORAGE_WORKOUT_KEY, JSON.stringify(safeUpdated))
+        localStorage.setItem(draftKey, JSON.stringify(safeUpdated))
       } else {
-        localStorage.removeItem(LOCAL_STORAGE_WORKOUT_KEY)
+        localStorage.removeItem(draftKey)
       }
-    } catch (err) {
-      console.warn('Error saving workout session', err)
+    } catch {
+      // Storage full or unavailable: the workout still works in memory
     }
   }
 
@@ -236,6 +273,7 @@ export default function HevyWorkoutSection({ onWorkoutSaved }) {
 
       if (next) {
         setRestTimerSeconds(90) // Auto 90s rest timer
+        setRestTimerKey(k => k + 1) // restart the timer on every completed set
       }
     }
   }
@@ -301,40 +339,27 @@ export default function HevyWorkoutSection({ onWorkoutSaved }) {
       return
     }
 
+    if (saving) return
     try {
-      const payload = {
-        ...activeWorkout,
-        durationMinutes: 1,
-        endTime: new Date().toISOString()
-      }
+      setSaving(true)
+      // The server computes the duration from startTime and endTime.
+      const { data } = await apiClient.post('/progress/workouts', toWorkoutPayload(activeWorkout, today))
+      setWorkouts(prev => [data.workout, ...prev])
+      handleUpdateActiveWorkout(createInitialSession())
+      setRestTimerSeconds(null)
+      setActiveView('history')
 
-      const res = await fetch(`${API}/progress/workouts`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        credentials: 'include'
-      })
-
-      const data = await res.json()
-      if (data.success) {
-        setWorkouts(prev => [data.workout, ...prev])
-        handleUpdateActiveWorkout(createInitialSession())
-        setRestTimerSeconds(null)
-        setActiveView('history')
-
-        if (data.prBadges && data.prBadges.length > 0) {
-          toast.success(`🏆 ${data.prBadges[0]}`)
-        } else {
-          toast.success('Workout saved to history!')
-        }
-
-        if (onWorkoutSaved) onWorkoutSaved()
+      if (data.prBadges && data.prBadges.length > 0) {
+        toast.success(`New personal record: ${data.prBadges[0]}`)
       } else {
-        toast.error(data.message || 'Failed to save workout')
+        toast.success('Workout saved to history.')
       }
+
+      if (onWorkoutSaved) onWorkoutSaved()
     } catch (err) {
-      console.error(err)
-      toast.error('Connection error saving workout')
+      toast.error(errorMessage(err, 'Could not save your workout. It is still here; try again.'))
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -386,10 +411,10 @@ export default function HevyWorkoutSection({ onWorkoutSaved }) {
 
     const updated = {
       title: coachWorkout.title || "Coach's Routine",
-      date: new Date().toISOString().split('T')[0],
+      date: today,
       startTime: new Date().toISOString(),
       exercises: parsedExercises,
-      notes: coachWorkout.notes || ''
+      notes: ''
     }
 
     handleUpdateActiveWorkout(updated)
@@ -424,20 +449,12 @@ export default function HevyWorkoutSection({ onWorkoutSaved }) {
     if (!ok) return
 
     try {
-      const res = await fetch(`${API}/progress/workouts/${id}`, {
-        method: 'DELETE',
-        credentials: 'include'
-      })
-      const data = await res.json()
-      if (data.success) {
-        setWorkouts(prev => prev.filter(w => w._id !== id))
-        toast.success('Workout deleted.')
-        if (onWorkoutSaved) onWorkoutSaved()
-      } else {
-        toast.error(data.message || 'Could not delete workout')
-      }
+      await apiClient.delete(`/progress/workouts/${id}`)
+      setWorkouts(prev => prev.filter(w => w._id !== id))
+      toast.success('Workout deleted.')
+      if (onWorkoutSaved) onWorkoutSaved()
     } catch (err) {
-      toast.error('Failed to delete workout')
+      toast.error(errorMessage(err, 'Could not delete that workout.'))
     }
   }
 
@@ -460,7 +477,7 @@ export default function HevyWorkoutSection({ onWorkoutSaved }) {
       {/* ─── TOP HEADER & TABS ─── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-zinc-200">
         <div>
-          <h2 className="text-2xl sm:text-3xl font-black text-black font-['Syne'] tracking-tight">
+          <h2 className="text-2xl sm:text-3xl font-black text-black font-syne tracking-tight">
             Workout Tracker
           </h2>
           <p className="text-xs text-zinc-500 font-medium mt-0.5">
@@ -513,13 +530,23 @@ export default function HevyWorkoutSection({ onWorkoutSaved }) {
       {/* ─── REST TIMER PILL (FLOATING WHEN ACTIVE) ─── */}
       {restTimerSeconds !== null && (
         <RestTimerPill
+          key={restTimerKey}
           initialSeconds={restTimerSeconds}
           onComplete={() => {
-            toast.info('⏰ Rest time completed! Time for the next set.')
+            toast.info('Rest time is over. Time for the next set.')
             setRestTimerSeconds(null)
           }}
           onClose={() => setRestTimerSeconds(null)}
         />
+      )}
+
+      {loadError && (
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700" role="alert">
+          <span>{loadError}</span>
+          <button type="button" onClick={retryLoad} className="px-3 py-1.5 rounded-lg bg-white border border-red-200 font-bold text-red-700 hover:bg-red-100 cursor-pointer">
+            Retry
+          </button>
+        </div>
       )}
 
       {/* ─── TAB 1: WORKOUT LOGGER ─── */}
@@ -536,7 +563,8 @@ export default function HevyWorkoutSection({ onWorkoutSaved }) {
                   <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400" />
                   <input
                     type="text"
-                    placeholder="Search exercise to add (e.g. Bench Press, Squat, Bicep Curl)..."
+                    aria-label="Search exercises"
+                    placeholder={loading ? 'Loading exercise library…' : 'Search exercise to add (e.g. Bench Press, Squat, Bicep Curl)...'}
                     value={searchQuery}
                     onChange={(e) => {
                       setSearchQuery(e.target.value)
@@ -549,6 +577,7 @@ export default function HevyWorkoutSection({ onWorkoutSaved }) {
                     <button
                       type="button"
                       onClick={() => setSearchQuery('')}
+                      aria-label="Clear search"
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-black p-1 cursor-pointer"
                     >
                       <X size={14} />
@@ -598,7 +627,8 @@ export default function HevyWorkoutSection({ onWorkoutSaved }) {
                                 setHistoryModalExercise(ex.name)
                               }}
                               className="p-1.5 text-zinc-400 hover:text-black hover:bg-zinc-200 rounded-lg transition-colors cursor-pointer"
-                              title="View multi-week history"
+                              title="View history"
+                              aria-label={`View history for ${ex.name}`}
                             >
                               <TrendingUp size={13} className="text-emerald-600" />
                             </button>
@@ -648,10 +678,12 @@ export default function HevyWorkoutSection({ onWorkoutSaved }) {
               <div className="flex-1 min-w-0 space-y-1">
                 <input
                   type="text"
-                  value={activeWorkout?.title || "Today's Workout"}
+                  aria-label="Workout title"
+                  maxLength={80}
+                  value={activeWorkout?.title ?? "Today's Workout"}
                   onChange={(e) => handleUpdateActiveWorkout({ ...activeWorkout, title: e.target.value })}
                   placeholder="Workout Title (e.g. Chest & Arms)"
-                  className="text-lg sm:text-xl font-black text-black font-['Syne'] bg-transparent border-none focus:outline-none p-0 w-full"
+                  className="text-lg sm:text-xl font-black text-black font-syne bg-transparent border-none focus:outline-none p-0 w-full"
                 />
 
                 <div className="flex flex-wrap items-center gap-2 pt-0.5">
@@ -659,7 +691,9 @@ export default function HevyWorkoutSection({ onWorkoutSaved }) {
                     <Calendar size={12} />
                     <input
                       type="date"
-                      value={activeWorkout?.date || new Date().toISOString().split('T')[0]}
+                      aria-label="Workout date"
+                      max={today}
+                      value={activeWorkout?.date || today}
                       onChange={(e) => handleUpdateActiveWorkout({ ...activeWorkout, date: e.target.value })}
                       className="bg-transparent border-none focus:outline-none cursor-pointer p-0 text-[11px] font-bold text-zinc-800"
                     />
@@ -692,14 +726,14 @@ export default function HevyWorkoutSection({ onWorkoutSaved }) {
                 <button
                   type="button"
                   onClick={handleFinishWorkout}
-                  disabled={!currentExercises.length}
+                  disabled={!currentExercises.length || saving}
                   className={`inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full text-xs font-black tracking-wide transition-all shadow-xs cursor-pointer ${
                     currentExercises.length > 0
                       ? 'bg-black hover:bg-zinc-800 text-white active:scale-95'
                       : 'bg-zinc-200 text-zinc-400 cursor-not-allowed'
                   }`}
                 >
-                  <Check size={14} strokeWidth={3} /> Save Workout
+                  <Check size={14} strokeWidth={3} /> {saving ? 'Saving…' : 'Save Workout'}
                 </button>
               </div>
             </div>
@@ -742,7 +776,7 @@ export default function HevyWorkoutSection({ onWorkoutSaved }) {
                 <div className="w-10 h-10 rounded-full bg-white border border-zinc-200 flex items-center justify-center mx-auto text-zinc-400">
                   <Dumbbell size={18} />
                 </div>
-                <h4 className="text-sm font-bold text-black font-['Syne']">
+                <h4 className="text-sm font-bold text-black font-syne">
                   No exercises in this workout yet
                 </h4>
                 <p className="text-xs text-zinc-500 max-w-sm mx-auto">
@@ -765,7 +799,7 @@ export default function HevyWorkoutSection({ onWorkoutSaved }) {
                             <Dumbbell size={14} />
                           </div>
                           <div className="min-w-0">
-                            <h4 className="text-sm sm:text-base font-black text-black font-['Syne'] truncate">
+                            <h4 className="text-sm sm:text-base font-black text-black font-syne truncate">
                               {ex.name}
                             </h4>
                             <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">
@@ -794,7 +828,8 @@ export default function HevyWorkoutSection({ onWorkoutSaved }) {
                             type="button"
                             onClick={() => handleRemoveExercise(exIndex)}
                             className="p-1.5 text-zinc-400 hover:text-red-500 rounded-lg transition-colors cursor-pointer"
-                            title="Remove Exercise"
+                            title="Remove exercise"
+                            aria-label={`Remove ${ex.name}`}
                           >
                             <Trash2 size={14} />
                           </button>
@@ -862,6 +897,7 @@ export default function HevyWorkoutSection({ onWorkoutSaved }) {
                                         onClick={() => handleStepWeight(exIndex, sIndex, -2.5)}
                                         className="w-5 h-6 text-zinc-500 hover:text-black hover:bg-white rounded flex items-center justify-center font-bold text-[10px] transition-colors cursor-pointer"
                                         title="-2.5kg"
+                                        aria-label={`Set ${sIndex + 1}: decrease weight by 2.5 kg`}
                                       >
                                         -
                                       </button>
@@ -869,6 +905,8 @@ export default function HevyWorkoutSection({ onWorkoutSaved }) {
                                         type="number"
                                         step="0.5"
                                         min="0"
+                                        max="1000"
+                                        aria-label={`Set ${sIndex + 1} weight in kg`}
                                         placeholder="0"
                                         value={Number(set.weight) === 0 ? '' : set.weight}
                                         onChange={(e) => {
@@ -882,6 +920,7 @@ export default function HevyWorkoutSection({ onWorkoutSaved }) {
                                         onClick={() => handleStepWeight(exIndex, sIndex, +2.5)}
                                         className="w-5 h-6 text-zinc-500 hover:text-black hover:bg-white rounded flex items-center justify-center font-bold text-[10px] transition-colors cursor-pointer"
                                         title="+2.5kg"
+                                        aria-label={`Set ${sIndex + 1}: increase weight by 2.5 kg`}
                                       >
                                         +
                                       </button>
@@ -896,12 +935,15 @@ export default function HevyWorkoutSection({ onWorkoutSaved }) {
                                         onClick={() => handleStepReps(exIndex, sIndex, -1)}
                                         className="w-5 h-6 text-zinc-500 hover:text-black hover:bg-white rounded flex items-center justify-center font-bold text-[10px] transition-colors cursor-pointer"
                                         title="-1 rep"
+                                        aria-label={`Set ${sIndex + 1}: one rep fewer`}
                                       >
                                         -
                                       </button>
                                       <input
                                         type="number"
                                         min="0"
+                                        max="1000"
+                                        aria-label={`Set ${sIndex + 1} reps`}
                                         placeholder="0"
                                         value={Number(set.reps) === 0 ? '' : set.reps}
                                         onChange={(e) => {
@@ -915,6 +957,7 @@ export default function HevyWorkoutSection({ onWorkoutSaved }) {
                                         onClick={() => handleStepReps(exIndex, sIndex, +1)}
                                         className="w-5 h-6 text-zinc-500 hover:text-black hover:bg-white rounded flex items-center justify-center font-bold text-[10px] transition-colors cursor-pointer"
                                         title="+1 rep"
+                                        aria-label={`Set ${sIndex + 1}: one rep more`}
                                       >
                                         +
                                       </button>
@@ -944,6 +987,8 @@ export default function HevyWorkoutSection({ onWorkoutSaved }) {
                                           : 'bg-white border border-zinc-200 text-zinc-300 hover:text-black hover:border-black'
                                       }`}
                                       title={isDone ? 'Mark as incomplete' : 'Mark set as completed'}
+                                      aria-label={`Set ${sIndex + 1} done`}
+                                      aria-pressed={isDone}
                                     >
                                       <Check size={14} strokeWidth={isDone ? 3 : 2} />
                                     </button>
@@ -957,6 +1002,7 @@ export default function HevyWorkoutSection({ onWorkoutSaved }) {
                                         onClick={() => handleDeleteSet(exIndex, sIndex)}
                                         className="p-1 text-zinc-300 hover:text-red-500 rounded transition-colors cursor-pointer"
                                         title="Delete set"
+                                        aria-label={`Delete set ${sIndex + 1}`}
                                       >
                                         <X size={12} />
                                       </button>
@@ -994,6 +1040,8 @@ export default function HevyWorkoutSection({ onWorkoutSaved }) {
               <div className="pt-4 border-t border-zinc-100 flex flex-col sm:flex-row items-center justify-between gap-3">
                 <input
                   type="text"
+                  aria-label="Workout notes"
+                  maxLength={2000}
                   placeholder="Workout notes (e.g. Great energy today, progressive overload on bench)..."
                   value={activeWorkout?.notes || ''}
                   onChange={(e) => handleUpdateActiveWorkout({ ...activeWorkout, notes: e.target.value })}
@@ -1003,6 +1051,7 @@ export default function HevyWorkoutSection({ onWorkoutSaved }) {
                 <button
                   type="button"
                   onClick={handleFinishWorkout}
+                  disabled={saving}
                   className="w-full sm:w-auto px-8 py-3 bg-black hover:bg-zinc-800 text-white rounded-full text-xs font-black uppercase tracking-wider transition-all shadow-sm active:scale-95 cursor-pointer text-center shrink-0"
                 >
                   Save & Finish Workout ({completedSets}/{totalSets} Sets) →

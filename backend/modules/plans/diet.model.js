@@ -19,6 +19,8 @@ const dietSchema = new mongoose.Schema({
     type: Number, 
     default: 1
   },
+  // True when every meal of the day is ticked off (kept in sync by toggle-meal).
+  isCompleted: { type: Boolean, default: false },
   meals: [
     {
       name: { type: String, required: true }, // e.g. "Breakfast"

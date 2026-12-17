@@ -4,14 +4,15 @@ Branch: `upgrade/security-ux-hardening` (from `redesign/fitforge-editorial`). No
 Baseline commit: `191df43` (snapshot of the uncommitted redesign work; `backend/scripts/seed-demo-accounts.js` held back because it hardcoded a shared password).
 
 ## Current phase
-Phase 1 (security, backend) — **done and committed**. Phase 2 (frontend/backend agreement) is next.
-Frontend parts of findings 12, 27 and 29 (apiClient CSRF header, REAUTH and 402 handling, localStorage, redirect param, copy_images.js, TURN config, socket URL) are done in Phase 2 because they need the shared apiClient.
+Phase 1 (security, backend) — **done and committed** (`66e7154`).
+Phase 2 (frontend/backend agreement) — **done and committed**. Every page uses the shared `apiClient`; all 62 undefined classes are defined; missing assets replaced; every page was opened as every role at 1440px and 390px against the local API with no failed calls, crashes or horizontal overflow.
+Phase 3 (UI/UX per role: WCAG 2.2 AA, 5 breakpoints, journeys) is next.
 
 ## How to resume
 1. Read this file, then `docs/audit/security-findings.md`, `docs/audit/api-contract.md`, `docs/audit/component-contract.md`.
 2. `cd backend && npm test` (vitest + supertest + in-memory MongoDB; no real DB, email, AI or payment calls).
 3. Continue with the first finding whose status is not `fixed`.
-4. Run the app locally without touching the Atlas DB: `cd backend && SEED_PASSWORD='<choose one>' npm run dev:local`, then `cd frontend && npm run dev`. Seeded logins are `admin@fitforge.local`, `manager@`, `trainer@`, `coach@`, `pending.trainer@`, `client.free@`, `client.wellness@`, `client.pt@` (all `@fitforge.local`, password = SEED_PASSWORD). OTP and reset emails are printed in the API console.
+4. Run the app locally without touching the Atlas DB: `cd backend && SEED_PASSWORD='<choose one>' npm run dev:local`, then `cd frontend && npm run dev` (Vite proxies `/api` and `/socket.io` to port 5001; set `VITE_API_URL=/api` if `frontend/.env` points elsewhere. In Git Bash prefix with `MSYS_NO_PATHCONV=1`, or Bash rewrites `/api` into a Windows path). Seeded logins are `admin@fitforge.local`, `manager@`, `trainer@`, `coach@`, `pending.trainer@`, `client.free@`, `client.wellness@`, `client.pt@` (all `@fitforge.local`, password = SEED_PASSWORD). OTP and reset emails are printed in the API console.
 
 ## Environment safety (decided in Phase 0)
 - `backend/.env` points at a MongoDB Atlas cluster (db `FitForge`). It could be production, so **nothing in this upgrade connects to it**. Local runs and tests use `mongodb-memory-server`, started by `backend/scripts/dev-local.js` / the test setup, with `MONGODB_URI` overridden in the process env (dotenv never overrides existing vars).
@@ -57,7 +58,7 @@ Backend audit after upgrades (mongoose 9.13.6, nodemailer 10.6.7, zod 4.6.7, mul
 - Production wiring (#29): the frontend calls `/api` on its own domain (Vercel rewrite), so the session cookie is first-party and `SameSite=Lax` works without CSRF tokens. Socket.IO goes through a `/socket.io` rewrite (long-polling; Vercel rewrites cannot upgrade to WebSocket). For WebSocket transport, serve the socket from `api.<domain>` and set `COOKIE_DOMAIN=.<domain>` (same site, so Lax still applies).
 
 ## Findings status
-Legend: fixed (test) · fixed, frontend in Phase 2 · not reproducible (reason) · deferred (reason). Tests live in `backend/tests/` (89 passing).
+Legend: fixed (test) · fixed, frontend in Phase 2 · not reproducible (reason) · deferred (reason). Tests live in `backend/tests/` (95 passing, 6 files).
 
 | # | Finding | Status |
 |---|---|---|
@@ -72,7 +73,7 @@ Legend: fixed (test) · fixed, frontend in Phase 2 · not reproducible (reason) 
 | 9 | Chat history leak, no cap, call-log bypass | fixed (authz.test #9; call-log endpoint removed; history paged with `hasMore`) |
 | 10 | Reviews without relationship, duplicates, rating range | fixed (authz.test #10) |
 | 11 | Scheduling auth, duplicate bookings, hour ranges, timezone | fixed (schedule.test) |
-| 12 | Paid features UI-only; subscriptions never expire | fixed on the server (authz.test #12); frontend 402 handling in Phase 2 |
+| 12 | Paid features UI-only; subscriptions never expire | fixed (authz.test #12); UI shows an upgrade card on 402/`PLAN_REQUIRED` (Food AI, AI assistant, chat) instead of deciding locks from the plan name |
 | 13 | Manager least privilege, revenue, password-hash leak | fixed (authz.test #13, N2/N5) |
 | 14 | Payment read-then-write races; verify tied to creator | fixed (payment.test: verify+webhook race credits once, owner check) |
 | 15 | createOrder accepts unapproved coaches / wrong plan; client-set price | fixed (payment.test #15, minimum price) |
@@ -87,9 +88,9 @@ Legend: fixed (test) · fixed, frontend in Phase 2 · not reproducible (reason) 
 | 24 | One error handler | fixed (authz.test #24) |
 | 25 | Rate limits, helmet, vercel.json headers, CORS from env, startup env check, trimmed health | fixed (authz.test health; `config/env.js`; `frontend/vercel.json` CSP/HSTS/frame/permissions headers) |
 | 26 | Audit log actor and action names | fixed (authz.test checks actor id and role on SUSPEND_USER, VIEW_BANK_DETAILS) |
-| 27 | Frontend storage, redirect validation, leftovers, `fs.strict`, TURN config | partly: `fs.strict: true` done; the rest in Phase 2 |
+| 27 | Frontend storage, redirect validation, leftovers, `fs.strict`, TURN config | fixed: `fs.strict`; user kept in memory only (old `fitforge_user` key removed); workout draft keyed per account and cleared on sign-out; `safeRedirect` for `?redirect=`; `copy_images.js`, repomix output and scratch scripts removed; TURN from `VITE_TURN_*` |
 | 28 | npm audit | backend fixed (0 vulnerabilities); frontend in Phase 4 |
-| 29 | Production cookie and socket wiring; CSRF | fixed on the server (auth.test #29 CSRF; Lax cookie, `/socket.io` rewrite); frontend socket URL in Phase 2 |
+| 29 | Production cookie and socket wiring; CSRF | fixed (auth.test #29 CSRF; Lax cookie, `/socket.io` rewrite); `apiClient` sends `X-Requested-With`, socket URL from `VITE_SOCKET_URL` or same origin |
 | N1 | Bad-signature verify downgraded a paid order, then re-credited | fixed (payment.test N1) |
 | N2 | Manager could read otp/reset hashes via ?role=admin | fixed (authz.test N2/N5) |
 | N3 | Malformed socket payload crashed the process | fixed (socket.test malformed payloads) |
@@ -114,6 +115,8 @@ Legend: fixed (test) · fixed, frontend in Phase 2 · not reproducible (reason) 
 ## Half-built features (decisions)
 - Removed: chat call-log endpoint (no caller; bypassed chat rules), legacy `/api/sessions` video module (replaced by `/api/schedule`), `POST /api/users/assign-trainer` (assignment happens only through a verified payment), the free-plan path in `createOrder`, the booking "rebook" flag (never enforced).
 - Finished: resend-OTP, change-password, coach registration, re-auth, payout bank-number reveal, meal-log from a scan, AI quota status (`GET /api/food-ai/quota`), nutrition item delete.
+- Removed in the frontend (Phase 2): 1:1 chat calls; progress photo gallery (no backend); MyPlans week pills/locked weeks; settings switches that saved nothing (SMS, plan updates), fake device list and fake subscription card; profile "Register as Coach" callout (can't work for a verified email); dashboard rest-day numbers; Food AI "92% match"/"v2.4"; diet print "certified protocol" text and 7-day padding; physique preview invented fields and silhouette; unused `AdaptiveText`, `RecruiterGuideModal`, `ScrollReveal`.
+- Finished in the frontend (Phase 2): Account security page for coaches and staff (change password, sign out everywhere); admin sets a manager password; notification preferences (push asked only when switched on); editing a Food AI result before logging; water goal; nutrition item remove; transformation consent and on-demand images; avatar upload and time zone; pending-coach "Check again".
 
 ## Owner actions (need you, outside the repo)
 - O1. Rotate the MongoDB Atlas database user password (it is in git history on `origin/main`); consider rewriting history or making the repo private. Also rotate the old Gmail app password from that commit if still valid.
@@ -123,12 +126,21 @@ Legend: fixed (test) · fixed, frontend in Phase 2 · not reproducible (reason) 
 - O5. Razorpay dashboard: add the webhook `https://<api host>/api/payment/webhook` with the events `payment.captured`, `order.paid` and `payment.failed`, and put its secret in `RAZORPAY_WEBHOOK_SECRET`.
 - O6. Decide on TOTP two-factor for admin and manager accounts (proposal: authenticator app, enforced for staff; a library such as `otplib`, about a day of work).
 - O7. If the API is ever run on more than one instance, move rate limits and the Socket.IO adapter to Redis.
-- O8. The video calls use the public "openrelay" TURN server. For reliable calls, get your own TURN credentials (e.g. Metered, Twilio) and set them in the frontend env (Phase 2 moves them to config).
+- O8. Live session video uses Google STUN only unless TURN is configured. For calls across strict NATs, get TURN credentials (e.g. Metered, Twilio) and set `VITE_TURN_URLS`, `VITE_TURN_USERNAME`, `VITE_TURN_CREDENTIAL` in the frontend env.
 - O9. Privacy notice: say in the privacy policy that physique photos are analysed by Google Gemini and Stability AI and not stored, and that meal photos are stored with the meal log.
+- O11. Decide whether an expired coach platform subscription should block coach features (today it only shows as expired).
 - O10. Certificates are uploaded to Cloudinary as public raw files. Consider signed or authenticated delivery (deferred: needs Cloudinary account settings).
+- O12. The repo lives inside OneDrive. OneDrive restored files deleted during this upgrade (including the old seed script with the shared password) and locked MongoDB's files. Move the repo out of OneDrive (or exclude it from sync), and after any OneDrive restore check `git status` for untracked files that should stay deleted.
 
 ## Decisions log
 - 2026-12-17: Did not connect to the Atlas DB in `.env` at all, rather than stopping — all runs are local in-memory, so there is no risk to production data.
 - 2026-12-17: The physique preview stays available to every signed-in client (it was public in the UI), protected by tight daily quotas rather than put behind a plan.
 - 2026-12-17: Booking history (`GET /api/schedule/bookings/my`) stays readable after a plan lapses; making new bookings needs the personal-training plan.
 - 2026-12-17: Only active admins can act on admin accounts and nobody can act on their own account, so the "last admin" case cannot occur through the API; the guard stays as a safety net.
+- 2026-12-17: The coach platform subscription (trial, then ₹399/month) stays informational: an expired coach is not locked out, because doing so would cut off their paying clients. Enforcing it is an owner decision (O11).
+- 2026-12-17: 1:1 audio/video calls from chat were removed (`GlobalCallListener`, `VideoCallModal`); their socket events ignored the coach–client rules. Live video exists only for booked sessions (`join_video_room`).
+- 2026-12-17: Every saved notification is pushed live (`shared/services/notify.service.js`); booking events now also create notifications so offline users see them.
+- 2026-12-17: Global per-IP limit raised from 600 to 2000 requests / 15 min (offices share one IP; costly routes keep their own per-account limits). Sign-in (`/auth/login`, `/auth/google`) now counts failed attempts only (20 / 15 min per network), so successful sign-ins behind one IP don't lock others out (ratelimit.test).
+- 2026-12-17: The frontend treats only a 401 from `/auth/me` as "signed out"; network errors, 429 and 5xx are retried (1s, 2s, 4s) instead of bouncing the user to the login page.
+- 2026-12-17: `NutritionLog` no longer stores default targets (2000 kcal etc.) that looked real; targets come from the coach plan, the saved calorie target, or an estimate labelled as such. The estimate caps the deficit at 20% of TDEE (max 500 kcal) and never goes below 1200 kcal (women) / 1500 kcal (men), and understands goal `gain`.
+- 2026-12-17: `npm run dev:local` keeps its database outside the repo (`DEV_LOCAL_DB_DIR`, default `%LOCALAPPDATA%/fitforge-dev-db` or `~/.fitforge-dev-db`) and disables MongoDB diagnostic capture, after OneDrive locking crashed the local database.

@@ -21,7 +21,7 @@ router.get('/', adminOnly, getAllManagers)
 router.post('/', adminOnly, requireReauth, validate({ body: z.object({ name: text(80, 2), email, password }) }), createManager)
 router.put('/:id', adminOnly, requireReauth, validate({
   params: idParam,
-  body: z.object({ name: text(80, 2).optional(), status: z.enum(['active', 'suspended']).optional(), reason: text(500).optional() })
+  body: z.object({ name: text(80, 2).optional(), status: z.enum(['active', 'suspended']).optional(), password: password.optional(), reason: text(500).optional() })
 }), updateManager)
 router.delete('/:id', adminOnly, requireReauth, validate({ params: idParam, body: z.object({ reason: text(500).optional() }) }), deleteManager)
 

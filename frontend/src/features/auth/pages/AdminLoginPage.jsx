@@ -1,38 +1,51 @@
 import { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { ShieldCheck, ArrowRight, AlertCircle } from 'lucide-react'
 import { useAuth } from '../../../shared/context/AuthContext'
 import Button from '../../../shared/components/Button'
 import Card from '../../../shared/components/Card'
 import { Input, PasswordInput } from '../../../shared/components/Input'
 import { LabelBox, MetaCorner } from '../../../shared/components/EditorialPrimitives'
+import { signInFailureMessage, redirectFrom } from '../components/authHelpers'
+
+const PORTALS = {
+  admin: { to: '/auth/admin/login', label: 'Admin sign-in' },
+  manager: { to: '/manager/login', label: 'Manager sign-in' },
+  trainer: { to: '/auth/trainer-login', label: 'Coach sign-in' },
+  wellness_coach: { to: '/auth/trainer-login', label: 'Coach sign-in' },
+  user: { to: '/auth/login', label: 'Member sign-in' }
+}
 
 export default function AdminLoginPage() {
   const [email, setEmail]       = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading]   = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
-  const { login } = useAuth()
+  const [otherPortal, setOtherPortal] = useState(null)
+  const { login, logout } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
 
   const handleLogin = async (e) => {
     e.preventDefault()
     setLoading(true)
     setErrorMsg('')
-    try {
-      const data = await login(email, password)
-      if (data.user && data.user.role === 'admin') {
-        navigate('/admin')
-      } else if (data.user) {
-        setErrorMsg('Unauthorized: This account does not possess administrator credentials.')
-      } else {
-        setErrorMsg(data.message || 'Login failed')
+    setOtherPortal(null)
+    const result = await login(email.trim(), password)
+    if (result.success && result.user) {
+      if (result.user.role === 'admin') {
+        const back = redirectFrom(location.search)
+        navigate(back && back.startsWith('/admin') ? back : '/admin', { replace: true })
+        return
       }
-    } catch {
-      setErrorMsg('Login failed. Please verify credentials.')
-    } finally {
-      setLoading(false)
+      // Separate portal: sign the other account out again and point to the right place.
+      await logout()
+      setErrorMsg('This sign-in is only for FitForge administrators, so we signed you out again.')
+      setOtherPortal(PORTALS[result.user.role] || PORTALS.user)
+    } else {
+      setErrorMsg(signInFailureMessage(result))
     }
+    setLoading(false)
   }
 
   return (
@@ -62,9 +75,16 @@ export default function AdminLoginPage() {
           </div>
 
           {errorMsg && (
-            <div className="bg-status-danger/10 border border-status-danger/30 text-status-danger p-3.5 rounded-xl flex items-center gap-2.5 text-xs font-semibold">
-              <AlertCircle size={16} className="shrink-0" />
-              <span>{errorMsg}</span>
+            <div role="alert" className="bg-status-danger/10 border border-status-danger/30 text-status-danger p-3.5 rounded-xl flex items-start gap-2.5 text-xs font-semibold">
+              <AlertCircle size={16} className="shrink-0 mt-0.5" />
+              <span>
+                {errorMsg}
+                {otherPortal && (
+                  <>
+                    {' '}Use the <Link to={otherPortal.to} className="underline font-bold">{otherPortal.label}</Link> page instead.
+                  </>
+                )}
+              </span>
             </div>
           )}
 

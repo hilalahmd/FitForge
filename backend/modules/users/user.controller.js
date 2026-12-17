@@ -62,7 +62,9 @@ export const updateBodyMetrics = async (req, res) => {
   if (req.body.bodyMetrics?.weight) {
     await User.updateOne({ _id: req.user._id }, { $push: { weightHistory: { $each: [{ weight: req.body.bodyMetrics.weight, date: new Date() }], $slice: -365 } } })
   }
-  await User.updateOne({ _id: req.user._id }, { ...(Object.keys(set).length ? { $set: set } : {}), ...(Object.keys(unset).length ? { $unset: unset } : {}) })
+  if (Object.keys(set).length || Object.keys(unset).length) {
+    await User.updateOne({ _id: req.user._id }, { ...(Object.keys(set).length ? { $set: set } : {}), ...(Object.keys(unset).length ? { $unset: unset } : {}) })
+  }
   res.json(await meResponse(req.user._id, 'Body metrics updated'))
 }
 

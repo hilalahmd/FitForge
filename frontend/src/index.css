@@ -7,6 +7,209 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ══════════════════════════════════════════════════════════════════════════
+   EDITORIAL COMPONENT LAYER
+   Classes that pages use directly as a second component layer. They live in
+   @layer components so preflight cannot override them and any utility on the
+   same element (padding, text size, colour) still wins.
+   ══════════════════════════════════════════════════════════════════════════ */
+@layer components {
+  /* Eyebrow / field label: 12px uppercase, +0.16em tracking (DESIGN_SYSTEM §2) */
+  .eyebrow {
+    font-family: 'Inter Tight', 'Inter', system-ui, sans-serif;
+    font-size: 12px;
+    line-height: 1.25;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-500);
+  }
+
+  /* Raw-button styles mirroring <Button variant="primary|secondary|danger"> */
+  .btn-primary,
+  .btn-secondary,
+  .btn-danger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 40px;
+    padding: 0.625rem 1.25rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid transparent;
+    font-family: 'Inter Tight', 'Inter', system-ui, sans-serif;
+    font-size: 12px;
+    line-height: 1.2;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color var(--duration-fast) var(--ease-smooth),
+                border-color var(--duration-fast) var(--ease-smooth),
+                box-shadow var(--duration-fast) var(--ease-smooth),
+                transform var(--duration-micro) var(--ease-smooth);
+  }
+  .btn-primary:active,
+  .btn-secondary:active,
+  .btn-danger:active {
+    transform: scale(0.98);
+  }
+  .btn-primary:focus-visible,
+  .btn-secondary:focus-visible,
+  .btn-danger:focus-visible {
+    outline: 2px solid var(--ink-950);
+    outline-offset: 2px;
+  }
+  .btn-primary:disabled,
+  .btn-secondary:disabled,
+  .btn-danger:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+
+  .btn-primary {
+    background-color: var(--ink-950);
+    color: #FFFFFF;
+    box-shadow: 0 4px 16px rgba(11, 11, 12, 0.18);
+  }
+  .btn-primary:hover {
+    background-color: var(--ink-700);
+    box-shadow: 0 6px 20px rgba(11, 11, 12, 0.25);
+  }
+
+  .btn-secondary {
+    background-color: rgba(255, 255, 255, 0.70);
+    color: var(--ink-950);
+    border-color: rgba(255, 255, 255, 0.80);
+    box-shadow: var(--shadow-subtle);
+  }
+  .btn-secondary:hover {
+    background-color: #FFFFFF;
+    box-shadow: var(--shadow-card);
+  }
+
+  .btn-danger {
+    background-color: var(--status-danger-bg);
+    color: var(--status-danger);
+    border-color: rgb(var(--status-danger-rgb) / 0.30);
+  }
+  .btn-danger:hover {
+    background-color: rgb(var(--status-danger-rgb) / 0.15);
+    border-color: rgb(var(--status-danger-rgb) / 0.45);
+  }
+
+  /* Glass tile: L2 content tile / list item. Translucent fill only (no
+     backdrop-filter) so it is safe to nest inside glass panels. */
+  .glass-tile {
+    background: rgba(255, 255, 255, 0.62);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-tile);
+    box-shadow: var(--shadow-subtle);
+  }
+
+  /* Inline alert / callout surfaces */
+  .spotlight-success,
+  .spotlight-warning,
+  .spotlight-danger {
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+  }
+  .spotlight-success {
+    background-color: var(--status-success-bg);
+    border-color: rgb(var(--status-success-rgb) / 0.25);
+    color: var(--status-success);
+  }
+  .spotlight-warning {
+    background-color: var(--status-warning-bg);
+    border-color: rgb(var(--status-warning-rgb) / 0.25);
+    color: var(--status-warning);
+  }
+  .spotlight-danger {
+    background-color: var(--status-danger-bg);
+    border-color: rgb(var(--status-danger-rgb) / 0.25);
+    color: var(--status-danger);
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   UTILITY LAYER: names pages use from Tailwind v4 / plugins that this
+   Tailwind 3 build does not ship (scrollbar-*, animate-in/fade-in/slide-in-*).
+   ══════════════════════════════════════════════════════════════════════════ */
+@layer utilities {
+  /* Scrollbars */
+  .scrollbar-hide,
+  .scrollbar-none {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar,
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+  .scrollbar-thin {
+    scrollbar-width: thin;
+  }
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .scrollbar-thumb-gray-200 {
+    scrollbar-color: #E5E7EB var(--scrollbar-track, transparent);
+    --scrollbar-thumb: #E5E7EB;
+  }
+  .scrollbar-thumb-gray-200::-webkit-scrollbar-thumb {
+    background-color: #E5E7EB;
+  }
+  .scrollbar-track-transparent {
+    --scrollbar-track: transparent;
+  }
+  .scrollbar-track-transparent::-webkit-scrollbar-track {
+    background-color: transparent;
+  }
+
+  /* Enter animations (tailwindcss-animate compatible subset) */
+  .animate-in {
+    animation: ff-enter var(--duration-normal) var(--ease-editorial) both;
+  }
+  .fade-in {
+    --ff-enter-opacity: 0;
+  }
+  .slide-in-from-top-2 {
+    --ff-enter-translate-y: -0.5rem;
+  }
+  .slide-in-from-bottom-3 {
+    --ff-enter-translate-y: 0.75rem;
+  }
+  .slide-in-from-bottom-4 {
+    --ff-enter-translate-y: 1rem;
+  }
+  .slide-in-from-bottom-8 {
+    --ff-enter-translate-y: 2rem;
+  }
+  .slide-in-from-bottom-full {
+    --ff-enter-translate-y: 100%;
+  }
+
+  /* Studio canvas at 90% (bg-canvas-gradient/90): modifiers do not apply to
+     background-image utilities, so it is spelled out here. */
+  .bg-canvas-gradient\/90 {
+    background-image: linear-gradient(180deg,
+      rgb(169 171 174 / 0.9) 0%,
+      rgb(189 190 193 / 0.9) 50%,
+      rgb(210 211 213 / 0.9) 100%);
+  }
+}
+
+@keyframes ff-enter {
+  from {
+    opacity: var(--ff-enter-opacity, 1);
+    transform: translate3d(0, var(--ff-enter-translate-y, 0), 0);
+  }
+}
+
 /* ── Custom Editorial Scrollbar ── */
 ::-webkit-scrollbar {
   width: 6px;

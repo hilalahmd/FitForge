@@ -8,8 +8,10 @@ import {
 import { AnimatePresence, motion } from 'framer-motion'
 import BeforeAfterSlider from '../components/BeforeAfterSlider'
 import PricingSection from '../sections/PricingSection'
-import API from '../../../shared/utils/api'
+import { apiClient } from '../../../shared/utils/api'
+import { homePathFor } from '../../../shared/utils/navigation'
 import Button from '../../../shared/components/Button'
+import { PERIOD_DAYS, MIN_PRICE, formatINR } from '../utils/plans'
 import {
   LabelBox,
   MetaCorner
@@ -69,8 +71,9 @@ const Slide = ({ isActive, children, isHero = false }) => {
 
 export default function LandingPage() {
   const navigate = useNavigate()
-  const { user, role } = useAuth()
+  const { user } = useAuth()
   const [topTrainers, setTopTrainers] = useState([])
+  const [coachTotal, setCoachTotal] = useState(null)
 
   // --- Slide Logic ---
   const [currentSlide, setCurrentSlide] = useState(0)
@@ -78,19 +81,16 @@ export default function LandingPage() {
   const isAnimating = useRef(false)
   const touchStartY = useRef(0)
 
+  // Real coaches from the public directory (most reviewed first).
   useEffect(() => {
-    const fetchTopTrainers = async () => {
-      try {
-        const res = await fetch(`${API}/trainers`)
-        if (res.ok) {
-          const data = await res.json()
-          setTopTrainers(data.slice(0, 4))
-        }
-      } catch (err) {
-        console.error('Error fetching trainers:', err)
-      }
-    }
-    fetchTopTrainers()
+    const controller = new AbortController()
+    apiClient.get('/trainers', { params: { limit: 8 }, signal: controller.signal })
+      .then(({ data }) => {
+        setTopTrainers(data.data || [])
+        setCoachTotal(typeof data.total === 'number' ? data.total : null)
+      })
+      .catch(() => { /* the coach slide falls back to a link to the directory */ })
+    return () => controller.abort()
   }, [])
 
   // Dispatch custom event to notify Navbar of slide transition
@@ -170,7 +170,7 @@ export default function LandingPage() {
   }, [goToNext, goToPrev])
 
   return (
-    <div className="fixed inset-0 min-h-screen min-h-[100svh] w-full overflow-hidden overflow-x-hidden text-[#0B0B0C] font-['Inter_Tight'] selection:bg-[#0B0B0C] selection:text-white" style={{ zIndex: 40 }}>
+    <div className="fixed inset-0 min-h-screen min-h-[100svh] w-full overflow-hidden overflow-x-hidden text-[#0B0B0C] font-sans selection:bg-[#0B0B0C] selection:text-white" style={{ zIndex: 40 }}>
       {/* ── 1. BOTTOM LAYER (z-0): Light Gray Gradient Background ── */}
       <div 
         className="absolute inset-0 pointer-events-none overflow-hidden select-none z-0" 
@@ -197,7 +197,7 @@ export default function LandingPage() {
         <div className="absolute inset-0 flex flex-col justify-between sm:justify-center w-full h-full pointer-events-auto z-20 pt-20 pb-8 sm:py-0 px-4 sm:px-8 md:px-12 lg:px-16 xl:px-24 select-none">
           <div className="w-full max-w-5xl flex flex-col items-center sm:items-start text-center sm:text-left">
             {/* Top Meta: Editorial Label + 01 / 06 Counter */}
-            <div className="mb-3 sm:mb-6 flex items-center justify-between w-full max-w-[280px] sm:max-w-md font-['Inter_Tight'] text-[10px] sm:text-[11px] font-bold tracking-[0.15em] uppercase text-[#111111]">
+            <div className="mb-3 sm:mb-6 flex items-center justify-between w-full max-w-[280px] sm:max-w-md font-sans text-[10px] sm:text-[11px] font-bold tracking-[0.15em] uppercase text-[#111111]">
               <span>FITFORGE EDITORIAL</span>
               <span>01 / 06</span>
             </div>
@@ -214,10 +214,10 @@ export default function LandingPage() {
 
             {/* Bottom Meta & Callout */}
             <div className="mt-4 sm:mt-6 flex flex-col items-center sm:items-start gap-2">
-              <span className="inline-block bg-[#111111] text-white rounded-[3px] px-3.5 py-1.5 font-['Inter_Tight'] text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.15em] shadow-sm select-none">
-                India's #1 Live Coaching Platform
+              <span className="inline-block bg-[#111111] text-white rounded-[3px] px-3.5 py-1.5 font-sans text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.15em] shadow-sm select-none">
+                Online coaching with real coaches
               </span>
-              <p className="text-[10px] sm:text-xs font-['Inter_Tight'] uppercase tracking-[0.15em] font-bold text-[#111111]">
+              <p className="text-[10px] sm:text-xs font-sans uppercase tracking-[0.15em] font-bold text-[#111111]">
                 Scroll or swipe to explore the system
               </p>
             </div>
@@ -245,7 +245,7 @@ export default function LandingPage() {
                     </span>
                   </motion.div>
 
-                  <motion.h2 variants={itemVariants} className="text-3xl sm:text-5xl lg:text-[3.25rem] font-black font-['Inter_Tight'] text-[#0B0B0C] tracking-tight leading-[0.95] uppercase">
+                  <motion.h2 variants={itemVariants} className="text-3xl sm:text-5xl lg:text-[3.25rem] font-black font-sans text-[#0B0B0C] tracking-tight leading-[0.95] uppercase">
                     See Your Next Form Before You Begin.
                   </motion.h2>
 
@@ -255,12 +255,11 @@ export default function LandingPage() {
 
                   {/* Micro-features pill bar */}
                   <motion.div variants={itemVariants} className="flex flex-wrap items-center gap-2.5 pt-1 text-[#0B0B0C]">
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/5 border border-black/10 text-[10px] font-bold tracking-wider uppercase">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                      Neural Anatomy Engine
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/5 border border-black/10 text-xs font-bold tracking-wider uppercase">
+                      AI-generated preview
                     </div>
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/5 border border-black/10 text-[10px] font-bold tracking-wider uppercase text-[#55595F]">
-                      Instant Preview
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/5 border border-black/10 text-xs font-bold tracking-wider uppercase text-[#55595F]">
+                      Free with an account
                     </div>
                   </motion.div>
 
@@ -290,10 +289,10 @@ export default function LandingPage() {
                       />
 
                       {/* Card Bottom Meta Bar: High-End UI Detail */}
-                      <div className="mt-2.5 px-2 py-1.5 flex items-center justify-between text-[10px] font-['Inter_Tight'] text-[#0B0B0C] border-t border-black/5">
+                      <div className="mt-2.5 px-2 py-1.5 flex items-center justify-between text-[10px] font-sans text-[#0B0B0C] border-t border-black/5">
                         <span className="font-bold tracking-wider uppercase text-[#0B0B0C] flex items-center gap-1.5">
                           <span className="w-1.5 h-1.5 rounded-full bg-black" />
-                          Interactive Comparison
+                          Illustration, not a client result
                         </span>
                         <span className="font-semibold uppercase tracking-widest text-[#55595F]">
                           Slide left / right ⇄
@@ -318,13 +317,13 @@ export default function LandingPage() {
                   <motion.div variants={itemVariants}>
                     <LabelBox>FREE AI ENGINE</LabelBox>
                   </motion.div>
-                  <motion.h2 variants={itemVariants} className="text-3xl sm:text-5xl font-black font-['Inter_Tight'] text-[#0B0B0C] tracking-tight leading-[0.95] uppercase">
+                  <motion.h2 variants={itemVariants} className="text-3xl sm:text-5xl font-black font-sans text-[#0B0B0C] tracking-tight leading-[0.95] uppercase">
                     Custom AI Diet
                     <br />
                     Generated in Seconds.
                   </motion.h2>
                   <motion.p variants={itemVariants} className="text-sm sm:text-base text-[#55595F] leading-relaxed font-medium max-w-xl">
-                    Tailored specifically to your metabolic targets and Indian food preferences. Zero guesswork, calculated macros, and instant PDF download.
+                    Built from your body metrics, goal and food preference, with daily calorie and macro targets. Free accounts get 3 plans a month, and you can save the plan as a PDF.
                   </motion.p>
                   <motion.div variants={itemVariants} className="pt-2">
                     <Button
@@ -351,55 +350,68 @@ export default function LandingPage() {
             </div>
           </Slide>
 
-          {/* SLIDE 3: Coaches Marquee */}
+          {/* SLIDE 3: Coaches from the public directory */}
           <Slide isActive={currentSlide === 3}>
             <div className="w-full h-full flex flex-col justify-center relative bg-white/40 backdrop-blur-xl border-y border-black/10 select-none">
               <div className="absolute top-10 inset-x-0 text-center">
-                <span className="meta-corner">CERTIFIED COACH DIRECTORY</span>
-                <h2 className="text-sm font-bold uppercase tracking-[0.24em] text-[#0B0B0C] mt-1 font-['Inter_Tight']">
-                  ELITE ATHLETIC MENTORS
+                <span className="meta-corner">COACH DIRECTORY</span>
+                <h2 className="text-sm font-bold uppercase tracking-[0.24em] text-[#0B0B0C] mt-1 font-sans">
+                  MEET THE COACHES
                 </h2>
               </div>
 
-              <div className="w-full overflow-hidden flex items-center justify-center flex-1 mt-14 relative">
-                <div className="flex w-max animate-marquee space-x-12 md:space-x-20 px-8">
-                  {[...topTrainers, ...topTrainers, ...topTrainers, ...topTrainers, ...topTrainers].map((t, i) => {
-                    const name = t.userId?.name || 'COACH'
-                    const price = t.role === 'wellness_coach' ? t.pricing?.wellnessMonthly : t.pricing?.personalTrainingMonthly
-                    const quote =
-                      t.specialties && t.specialties[0] && typeof t.specialties[0] === 'string'
-                        ? `"${t.specialties[0].toUpperCase()} · SPECIALIST"`
-                        : '"FUNCTIONAL STRENGTH & LONGEVITY"'
-
-                    return (
-                      <div
-                        key={`${t._id || 'trainer'}-${i}`}
-                        onClick={() => navigate('/trainers')}
-                        className="flex flex-col items-center justify-center text-center w-[260px] sm:w-[340px] shrink-0 cursor-pointer group transition-transform duration-300 hover:scale-105"
-                      >
-                        <div className="text-[#0B0B0C] text-xs tracking-[0.25em] mb-4 opacity-70">
-                          ★★★★★
-                        </div>
-
-                        <p className="text-[#55595F] text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.2em] mb-6 leading-relaxed max-w-[280px]">
-                          {quote}
-                        </p>
-
-                        <h3 className="text-2xl sm:text-4xl font-black font-['Inter_Tight'] text-[#0B0B0C] uppercase tracking-tight group-hover:text-[#55595F] transition-colors whitespace-nowrap">
-                          {name}
-                        </h3>
-
-                        <div className="mt-4 flex flex-col items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-all duration-300 transform translate-y-2 group-hover:translate-y-0">
-                          <span className="text-[10px] text-[#55595F] font-bold uppercase tracking-wider">
-                            From ₹{price || 999}/mo
-                          </span>
-                          <LabelBox className="text-[9px] py-0.5 px-2">View Profile</LabelBox>
-                        </div>
-                      </div>
-                    )
-                  })}
+              {topTrainers.length === 0 ? (
+                <div className="flex-1 flex flex-col items-center justify-center text-center px-6 mt-14 gap-4">
+                  <p className="text-sm text-[#55595F] font-medium max-w-md">
+                    Browse every approved coach, their specialties, prices and reviews in the directory.
+                  </p>
+                  <Button onClick={() => navigate('/trainers')} variant="primary" size="lg">
+                    Browse coaches <ArrowRight size={16} className="ml-2" />
+                  </Button>
                 </div>
-              </div>
+              ) : (
+                <div className="w-full overflow-hidden flex items-center justify-center flex-1 mt-14 relative">
+                  <div className={`flex w-max space-x-12 md:space-x-20 px-8 ${topTrainers.length >= 3 ? 'animate-marquee' : ''}`}>
+                    {(topTrainers.length >= 3 ? [...topTrainers, ...topTrainers, ...topTrainers] : topTrainers).map((t, i) => {
+                      const price = t.pricing?.wellnessMonthly
+                      const isCopy = i >= topTrainers.length
+                      return (
+                        <button
+                          type="button"
+                          key={`${t._id}-${i}`}
+                          onClick={() => navigate(`/trainers/${t._id}`)}
+                          tabIndex={isCopy ? -1 : 0}
+                          aria-hidden={isCopy || undefined}
+                          aria-label={`View ${t.name}'s profile`}
+                          className="flex flex-col items-center justify-center text-center w-[260px] sm:w-[340px] shrink-0 cursor-pointer group transition-transform duration-300 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B0B0C] rounded-2xl p-2"
+                        >
+                          <div className="text-[#0B0B0C] text-xs font-bold tracking-[0.18em] uppercase mb-4 opacity-70">
+                            {t.rating != null ? `\u2605 ${t.rating.toFixed(1)} \u00B7 ${t.reviewCount} ${t.reviewCount === 1 ? 'review' : 'reviews'}` : 'New coach'}
+                          </div>
+
+                          <p className="text-[#55595F] text-xs font-bold uppercase tracking-[0.2em] mb-6 leading-relaxed max-w-[280px]">
+                            {t.role === 'wellness_coach' ? 'Wellness coach' : 'Personal trainer'}
+                            {t.specialties?.length ? ` \u00B7 ${t.specialties.slice(0, 2).join(', ')}` : ''}
+                          </p>
+
+                          <h3 className="text-2xl sm:text-4xl font-black font-sans text-[#0B0B0C] uppercase tracking-tight group-hover:text-[#55595F] transition-colors whitespace-nowrap">
+                            {t.name}
+                          </h3>
+
+                          <div className="mt-4 flex flex-col items-center gap-1.5">
+                            {price != null && (
+                              <span className="text-xs text-[#55595F] font-bold uppercase tracking-wider">
+                                From {formatINR(price)} / {PERIOD_DAYS} days
+                              </span>
+                            )}
+                            <LabelBox className="text-xs py-0.5 px-2">View Profile</LabelBox>
+                          </div>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           </Slide>
 
@@ -426,7 +438,7 @@ export default function LandingPage() {
                 </motion.div>
                 <motion.h2 
                   variants={itemVariants} 
-                  className="text-4xl sm:text-6xl font-black font-['Inter_Tight'] text-white mix-blend-difference tracking-tight uppercase leading-[0.95]"
+                  className="text-4xl sm:text-6xl font-black font-sans text-white mix-blend-difference tracking-tight uppercase leading-[0.95]"
                   style={{ mixBlendMode: 'difference' }}
                 >
                   Ready to Forge Your Strength?
@@ -436,17 +448,11 @@ export default function LandingPage() {
                   className="text-base sm:text-lg text-white mix-blend-difference font-medium max-w-xl mx-auto leading-relaxed"
                   style={{ mixBlendMode: 'difference' }}
                 >
-                  Connect with elite personal trainers and registered dietitians today. Complete daily accountability at your fingertips.
+                  Start free with the diet generator and trackers. Add a personal trainer or wellness coach when you want one.
                 </motion.p>
                 <motion.div variants={itemVariants} className="pt-2">
                   <Button
-                    onClick={() => {
-                      if (user) {
-                        navigate(role === 'admin' ? '/admin' : role === 'trainer' ? '/trainer/dashboard' : '/dashboard')
-                      } else {
-                        navigate('/auth/register')
-                      }
-                    }}
+                    onClick={() => navigate(user ? homePathFor(user) : '/auth/register')}
                     variant="primary"
                     size="xl"
                     className="border-2 border-white/80 shadow-[0_4px_24px_rgba(0,0,0,0.5),0_0_20px_rgba(255,255,255,0.3)] hover:border-white"
@@ -456,33 +462,20 @@ export default function LandingPage() {
                 </motion.div>
               </div>
 
-              {/* Platform Metrics Bar */}
+              {/* Platform facts (real numbers only) */}
               <motion.div variants={itemVariants} className="w-full max-w-5xl mx-auto glass-l2 border border-white/80 rounded-[24px] p-6 shadow-card">
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
-                  <div className="p-2 rounded-xl transition-transform hover:scale-105">
-                    <div className="text-3xl font-black text-[#0B0B0C] font-['Syne']">500+</div>
-                    <div className="text-[10px] font-bold text-[#55595F] uppercase tracking-[0.16em] mt-1">
-                      Certified Trainers
+                  {[
+                    coachTotal ? { value: coachTotal, label: coachTotal === 1 ? 'Approved coach' : 'Approved coaches' } : { value: 'Free', label: 'Account and trackers' },
+                    { value: '3 / mo', label: 'Free AI diet plans' },
+                    { value: formatINR(MIN_PRICE.wellness), label: `Coaching from, per ${PERIOD_DAYS} days` },
+                    { value: `${PERIOD_DAYS} days`, label: 'Plans, no auto-renewal' }
+                  ].map(fact => (
+                    <div key={fact.label} className="p-2 rounded-xl">
+                      <div className="text-3xl font-black text-[#0B0B0C] font-syne tabular-nums">{fact.value}</div>
+                      <div className="text-xs font-bold text-[#55595F] uppercase tracking-[0.16em] mt-1">{fact.label}</div>
                     </div>
-                  </div>
-                  <div className="p-2 rounded-xl transition-transform hover:scale-105">
-                    <div className="text-3xl font-black text-[#0B0B0C] font-['Syne']">10,000+</div>
-                    <div className="text-[10px] font-bold text-[#55595F] uppercase tracking-[0.16em] mt-1">
-                      Active Clients
-                    </div>
-                  </div>
-                  <div className="p-2 rounded-xl transition-transform hover:scale-105">
-                    <div className="text-3xl font-black text-[#0B0B0C] font-['Syne']">4.9★</div>
-                    <div className="text-[10px] font-bold text-[#55595F] uppercase tracking-[0.16em] mt-1">
-                      Average Rating
-                    </div>
-                  </div>
-                  <div className="p-2 rounded-xl transition-transform hover:scale-105">
-                    <div className="text-3xl font-black text-[#0B0B0C] font-['Syne']">6</div>
-                    <div className="text-[10px] font-bold text-[#55595F] uppercase tracking-[0.16em] mt-1">
-                      Regional Languages
-                    </div>
-                  </div>
+                  ))}
                 </div>
               </motion.div>
             </div>
@@ -504,7 +497,7 @@ export default function LandingPage() {
           { idx: 5, label: 'Join' }
         ].map(({ idx, label }) => (
           <div key={idx} className="relative flex items-center group">
-            <span className="absolute right-12 opacity-0 group-hover:opacity-100 transition-opacity text-[10px] font-bold tracking-widest uppercase text-[#0B0B0C] bg-white/90 backdrop-blur-md px-2.5 py-1 rounded-full border border-white/60 shadow-xs pointer-events-none whitespace-nowrap">
+            <span className="absolute right-12 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity text-[10px] font-bold tracking-widest uppercase text-[#0B0B0C] bg-white/90 backdrop-blur-md px-2.5 py-1 rounded-full border border-white/60 shadow-xs pointer-events-none whitespace-nowrap">
               {label}
             </span>
 

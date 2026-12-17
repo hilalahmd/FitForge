@@ -1,47 +1,38 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { ArrowRight, Users, TrendingUp, Trophy, Shield, AlertCircle } from 'lucide-react'
 import { useAuth } from '../../../shared/context/AuthContext'
 import Button from '../../../shared/components/Button'
 import Card from '../../../shared/components/Card'
 import { Input, PasswordInput } from '../../../shared/components/Input'
 import { EditorialHeadline, LabelBox, MetaCorner, PlusChip } from '../../../shared/components/EditorialPrimitives'
+import { signInFailureMessage, destinationAfterSignIn, verifyEmailTarget } from '../components/authHelpers'
 
 export default function TrainerLoginPage() {
   const [email, setEmail]       = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading]   = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
-  const { login, logout } = useAuth()
+  const { login } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
 
   const handleLogin = async (e) => {
     e?.preventDefault()
-    if (!email || !password) return
+    if (!email.trim() || !password) return
     setLoading(true)
     setErrorMsg('')
-    try {
-      const data = await login(email, password)
-      if (data.user) {
-        if (data.user.role === 'trainer' || data.user.role === 'wellness_coach') {
-          if (data.user.trainerStatus === 'rejected') {
-            if (data.user.rejectionReason) sessionStorage.setItem('rejectionReason', data.user.rejectionReason)
-            window.location.href = '/auth/trainer-resubmit'
-          } else if (data.user.trainerStatus === null || data.user.trainerStatus === 'pending') {
-            await logout()
-            setErrorMsg('Application is currently under review by administrators.')
-          } else {
-            window.location.href = '/trainer/dashboard'
-          }
-        } else {
-          setErrorMsg('Unauthorized account: registered credentials are not associated with a coach profile.')
-        }
-      } else {
-        setErrorMsg(data.message || 'Login failed')
-      }
-    } catch {
-      setErrorMsg('Login failed. Please verify your credentials.')
-    } finally {
-      setLoading(false)
+    const result = await login(email.trim(), password)
+    setLoading(false)
+    if (result.success && result.user) {
+      // Pending coaches see "under review" and rejected coaches are sent to resubmit by the
+      // route guard / homePathFor; nobody is signed out here.
+      navigate(destinationAfterSignIn(location.search, result.user), { replace: true })
+    } else if (result.code === 'EMAIL_UNVERIFIED') {
+      const target = verifyEmailTarget(result, email.trim(), location.search)
+      navigate(target.to, { state: target.state })
+    } else {
+      setErrorMsg(signInFailureMessage(result))
     }
   }
 
@@ -127,7 +118,7 @@ export default function TrainerLoginPage() {
             </div>
 
             {errorMsg && (
-              <div className="bg-status-danger/10 border border-status-danger/30 text-status-danger p-3 rounded-xl flex items-center gap-2 text-xs font-semibold mb-4">
+              <div role="alert" className="bg-status-danger/10 border border-status-danger/30 text-status-danger p-3 rounded-xl flex items-center gap-2 text-xs font-semibold mb-4">
                 <AlertCircle size={15} className="shrink-0" />
                 <span>{errorMsg}</span>
               </div>

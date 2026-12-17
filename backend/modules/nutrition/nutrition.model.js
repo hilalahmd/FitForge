@@ -20,11 +20,9 @@ const NutritionLogSchema = new mongoose.Schema({
   date: { type: String, required: true }, // format: 'YYYY-MM-DD'
   meals: [MealSchema],
   waterIntake: { type: Number, default: 0 }, // in ml
-  waterGoal: { type: Number, default: 3000 },
-  targetCalories: { type: Number, default: 2000 },
-  targetProtein: { type: Number, default: 150 },
-  targetCarbs: { type: Number, default: 230 },
-  targetFat: { type: Number, default: 67 }
+  waterGoal: { type: Number, default: 3000 }
+  // Calorie/macro targets live on the coach's plan (nutritionTargets) or the user's
+  // bodyMetrics.calorieTarget; a per-day default here only looked like a real target.
 }, { timestamps: true });
 
 // Ensure one log per user per date

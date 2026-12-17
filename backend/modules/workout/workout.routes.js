@@ -48,7 +48,7 @@ const planFields = {
 }
 
 router.post('/plan', ...coach, writeLimiter, validate({ body: z.object({ clientId: objectId, ...planFields }) }), createPlan)
-router.put('/plan/:planId', ...coach, writeLimiter, validate({ params: z.object({ planId: objectId }), body: z.object(planFields).partial() }), updatePlan)
+router.put('/plan/:planId', ...coach, writeLimiter, validate({ params: z.object({ planId: objectId }), body: z.object(planFields).partial().extend({ endDate: z.coerce.date().nullable().optional(), nutritionTargets: planFields.nutritionTargets.unwrap().nullable().optional() }) }), updatePlan)
 router.get('/plan/by-id/:planId', ...coach, validate({ params: z.object({ planId: objectId }) }), getPlanById)
 router.get('/plan/:clientId', ...coach, validate({ params: z.object({ clientId: objectId }) }), getClientPlan)
 router.get('/my-assigned-plans', ...coach, getTrainerAssignedPlans)

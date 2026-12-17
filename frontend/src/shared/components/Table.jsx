@@ -1,6 +1,17 @@
-import Skeleton from './Skeleton'
 import EmptyState from './EmptyState'
 
+/**
+ * Table: responsive data table (table on md+, stacked cards below md).
+ * @param {Array<{key?:string, header:React.ReactNode, render?:(row:any, index:number)=>React.ReactNode,
+ *   className?:string, headerClassName?:string}>} [columns]
+ * @param {any[]} [data]
+ * @param {boolean} [loading=false] shows pulse rows
+ * @param {React.ReactNode} [emptyMessage='No records found']
+ * @param {React.ReactNode} [emptyTitle='No data available']
+ * @param {(row:any)=>void} [onRowClick] makes rows clickable and keyboard operable (Enter/Space)
+ * @param {string} [ariaLabel] accessible name for the table
+ * @param {string} [className]
+ */
 export default function Table({
   columns = [],
   data = [],
@@ -8,11 +19,16 @@ export default function Table({
   emptyMessage = 'No records found',
   emptyTitle = 'No data available',
   onRowClick,
+  ariaLabel,
   className = ''
 }) {
   if (loading) {
     return (
-      <div className={`w-full overflow-hidden rounded-[24px] glass-l2 border border-white/60 p-4 space-y-3 ${className}`}>
+      <div
+        role="status"
+        aria-label="Loading"
+        className={`w-full overflow-hidden rounded-[24px] glass-l2 border border-white/60 p-4 space-y-3 ${className}`}
+      >
         <div className="h-10 bg-black/5 rounded-xl animate-pulse" />
         {Array.from({ length: 5 }).map((_, i) => (
           <div key={i} className="h-14 bg-black/[0.03] rounded-xl animate-pulse" />
@@ -29,19 +45,36 @@ export default function Table({
     )
   }
 
+  const rowInteraction = (row) => onRowClick
+    ? {
+        tabIndex: 0,
+        onClick: () => onRowClick(row),
+        onKeyDown: (e) => {
+          if (e.target !== e.currentTarget) return
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            onRowClick(row)
+          }
+        },
+      }
+    : {}
+
+  const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0B0B0C]'
+
   return (
     <div className={`w-full rounded-[24px] glass-l2 border border-white/60 overflow-hidden shadow-sm ${className}`}>
       {/* ── Desktop / Tablet Table View (>= 768px) ── */}
       <div className="hidden md:block overflow-x-auto">
-        <table className="w-full text-left border-collapse">
+        <table className="w-full text-left border-collapse" aria-label={ariaLabel}>
           <thead>
             <tr className="border-b border-black/10 bg-black/[0.02]">
               {columns.map((col, idx) => (
                 <th
                   key={col.key || idx}
+                  scope="col"
                   className={`
-                    py-4 px-6 text-[11px] font-bold uppercase tracking-[0.16em]
-                    text-[#55595F] font-['Inter_Tight']
+                    py-4 px-6 text-[12px] font-bold uppercase tracking-[0.16em]
+                    text-[#55595F] font-sans
                     ${col.headerClassName || ''}
                   `}
                 >
@@ -54,11 +87,11 @@ export default function Table({
             {data.map((row, rowIdx) => (
               <tr
                 key={row._id || row.id || rowIdx}
-                onClick={() => onRowClick?.(row)}
+                {...rowInteraction(row)}
                 className={`
                   h-14 transition-colors duration-150
-                  hover:bg-white/60 font-['Inter_Tight'] text-sm text-[#0B0B0C]
-                  ${onRowClick ? 'cursor-pointer' : ''}
+                  hover:bg-white/60 font-sans text-sm text-[#0B0B0C]
+                  ${onRowClick ? `cursor-pointer ${focusRing}` : ''}
                 `}
               >
                 {columns.map((col, colIdx) => (
@@ -77,11 +110,11 @@ export default function Table({
         {data.map((row, rowIdx) => (
           <div
             key={row._id || row.id || rowIdx}
-            onClick={() => onRowClick?.(row)}
+            {...rowInteraction(row)}
             className={`
               p-5 space-y-2.5 transition-colors duration-150
-              hover:bg-white/60 font-['Inter_Tight']
-              ${onRowClick ? 'cursor-pointer active:bg-white/80' : ''}
+              hover:bg-white/60 font-sans
+              ${onRowClick ? `cursor-pointer active:bg-white/80 ${focusRing}` : ''}
             `}
           >
             {columns.map((col, colIdx) => {

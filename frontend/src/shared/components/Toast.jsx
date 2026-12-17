@@ -28,7 +28,7 @@ export default function Toast({ message, type = 'success', duration = 3500, onCl
       className="fixed bottom-6 right-6 z-toast flex items-center gap-3 px-5 py-3 rounded-full bg-[#0B0B0C] text-white border border-white/20 shadow-[0_12px_32px_rgba(11,11,12,0.35)] backdrop-blur-xl animate-in slide-in-from-bottom-3 duration-200"
     >
       {icons[type] || icons.info}
-      <span className="text-[13px] font-medium font-['Inter_Tight'] pr-2">{message}</span>
+      <span className="text-[13px] font-medium font-sans pr-2">{message}</span>
       <button
         onClick={() => { setVisible(false); onClose?.() }}
         aria-label="Dismiss notification"

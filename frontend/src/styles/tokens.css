@@ -18,8 +18,23 @@
   --headline: #3A3B3D;
   --ink-700: #2A2D31;
   --ink-500: #55595F; /* ≥4.5:1 text-safe contrast */
+  --ink-400: #6B7077; /* muted icons / tertiary text (between 500 and 300) */
   --ink-300: #9EA3A9; /* decorative borders/dividers */
   --ink-100: #E5E7EB;
+
+  /* RGB channel twins of the ink + status colours. Tailwind reads these as
+     rgb(var(--x-rgb) / <alpha-value>) so `/opacity` modifiers
+     (border-ink-950/20, bg-status-danger/10, ...) generate real CSS. */
+  --ink-950-rgb: 11 11 12;
+  --headline-rgb: 58 59 61;
+  --ink-700-rgb: 42 45 49;
+  --ink-500-rgb: 85 89 95;
+  --ink-400-rgb: 107 112 119;
+  --ink-300-rgb: 158 163 169;
+  --ink-100-rgb: 229 231 235;
+  --status-success-rgb: 6 118 71;
+  --status-warning-rgb: 147 55 13;
+  --status-danger-rgb: 180 35 24;
 
   --label-bg: #FFFFFF;
   --inverse-surface: #0B0B0C;
@@ -101,8 +116,17 @@
   --headline: #E5E7EB;
   --ink-700: #D1D5DB;
   --ink-500: #9CA3AF;
+  --ink-400: #6B7280;
   --ink-300: #4B5563;
   --ink-100: #374151;
+
+  --ink-950-rgb: 243 244 246;
+  --headline-rgb: 229 231 235;
+  --ink-700-rgb: 209 213 219;
+  --ink-500-rgb: 156 163 175;
+  --ink-400-rgb: 107 114 128;
+  --ink-300-rgb: 75 85 99;
+  --ink-100-rgb: 55 65 81;
 
   --label-bg: #1F2937;
   --inverse-surface: #F9FAFB;
@@ -243,7 +267,7 @@
   border-radius: var(--radius-label);
   padding: 4px 12px;
   font-family: 'Inter Tight', sans-serif;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -270,7 +294,7 @@
 /* Meta Corners */
 .meta-corner {
   font-family: 'Inter Tight', sans-serif;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;

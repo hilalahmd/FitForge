@@ -32,7 +32,7 @@ router.put('/body-metrics', userAccount, writeLimiter, validate({
   body: z.object({
     bodyMetrics: z.object({
       height: n(50, 260), weight: n(20, 400), goalWeight: n(20, 400), age: n(13, 110), calorieTarget: n(800, 8000),
-      gender: z.enum(['male', 'female', 'other']).nullable().optional(),
+      gender: z.preprocess(v => (typeof v === 'string' ? v.toLowerCase() : v), z.enum(['male', 'female', 'other']).nullable().optional()),
       activityLevel: text(40).nullable().optional(),
       goal: text(60).nullable().optional()
     }).optional(),

@@ -1,135 +1,122 @@
-import React, { createContext, useContext, useState, useEffect, useMemo } from 'react'
-import API from '../utils/api'
+import { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react'
+import { apiClient, setApiHandlers, ApiError } from '../utils/api'
+import GlobalLoader from '../components/GlobalLoader'
 
-const AuthContext = createContext()
+const AuthContext = createContext(null)
 export const useAuth = () => useContext(AuthContext)
 
+/**
+ * The session lives in an httpOnly cookie; the signed-in user is fetched from /auth/me
+ * on load and kept only in memory (nothing about the user is written to localStorage).
+ *
+ * Auth actions resolve to the API's JSON body. For a failed request they resolve to
+ * `{ success: false, message, code, ...body }` instead of throwing, so forms can show
+ * the message and react to codes such as EMAIL_UNVERIFIED.
+ */
 
+// Unsaved drafts (the workout in progress) are the only per-account data kept on the device;
+// drop them when someone signs out so the next person on a shared device can't see them.
+const clearDeviceDrafts = () => {
+  try {
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith('fitforge_active_workout'))
+      .forEach((k) => localStorage.removeItem(k))
+  } catch { /* storage unavailable */ }
+}
+
+const asResult = async (promise) => {
+  try {
+    const { data } = await promise
+    return { success: true, ...data }
+  } catch (err) {
+    if (err instanceof ApiError) return { ...err.data, success: false, message: err.message, code: err.code, status: err.status }
+    return { success: false, message: 'Something went wrong. Please try again.' }
+  }
+}
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    const initAuth = async () => {
-      const storedUser = localStorage.getItem('fitforge_user')
-      if (storedUser) {
-        // Set stored user immediately so UI doesn't flicker
-        setUser(JSON.parse(storedUser))
-      }
-      try {
-        // Always fetch fresh data from DB to get real subscriptionTier
-        const res = await fetch(`${API}/auth/me`, { credentials: 'include' })
-        if (res.ok) {
-          const freshUser = await res.json()
-          // Merge with stored user to preserve any local-only fields
-          const stored = storedUser ? JSON.parse(storedUser) : {}
-          const mergedUser = { ...stored, ...freshUser }
-          setUser(mergedUser)
-          localStorage.setItem('fitforge_user', JSON.stringify(mergedUser))
-        } else {
-          // Token invalid/expired — clear stale data
-          setUser(null)
-          localStorage.removeItem('fitforge_user')
-        }
-      } catch (e) {
-        // Network error — keep localStorage value so app still works offline
-      }
-      setLoading(false)
+  const refreshUser = useCallback(async () => {
+    try {
+      const { data } = await apiClient.get('/auth/me')
+      setUser(data.user || null)
+      return data.user || null
+    } catch (err) {
+      // Only a 401 means the session is gone; offline, rate-limited or server errors keep what we have.
+      if (!(err instanceof ApiError) || err.status !== 401) return user
+      setUser(null)
+      return null
     }
-    initAuth()
+  }, [user])
+
+  useEffect(() => {
+    // Older versions cached the user in localStorage; remove it.
+    try { localStorage.removeItem('fitforge_user') } catch { /* storage unavailable */ }
+    let cancelled = false
+    const load = async (attempt = 0) => {
+      try {
+        const { data } = await apiClient.get('/auth/me')
+        if (!cancelled) setUser(data.user || null)
+      } catch (err) {
+        const transient = !(err instanceof ApiError) || err.status !== 401
+        // A blip (network, 429, 5xx) must not look like "signed out": retry a few times first.
+        if (transient && attempt < 3 && !cancelled) {
+          await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt))
+          return load(attempt + 1)
+        }
+        if (!cancelled) setUser(null)
+      }
+      if (!cancelled) setLoading(false)
+    }
+    load()
+    return () => { cancelled = true }
   }, [])
 
-  const register = async (name, email, password, role) => {
-    const res = await fetch(`${API}/auth/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, email, password, role })
-    })
-    return res.json()
-  }
+  // When any request finds the session gone (expired, suspended, signed out elsewhere).
+  useEffect(() => {
+    setApiHandlers({ onUnauthenticated: () => setUser(null) })
+  }, [])
 
-  const verifyOTP = async (userId, otp) => {
-    const res = await fetch(`${API}/auth/verify-otp`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId, otp })
-    })
-    return res.json()
-  }
-
-  const login = async (email, password) => {
-    const res = await fetch(`${API}/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({ email, password })
-    })
-    const data = await res.json()
-    if (data.user) {
-      setUser(data.user)
-      localStorage.setItem('fitforge_user', JSON.stringify(data.user))
-    }
-    return data
-  }
-
-  const googleAuth = async (credential) => {
-    const res = await fetch(`${API}/auth/google`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({ credential })
-    })
-    const data = await res.json()
-    if (data.user) {
-      setUser(data.user)
-      localStorage.setItem('fitforge_user', JSON.stringify(data.user))
-    }
-    return data
-  }
-
-  const logout = async () => {
-    await fetch(`${API}/auth/logout`, {
-      method: 'POST',
-      credentials: 'include'
-    })
-    setUser(null)
-    localStorage.removeItem('fitforge_user')
-  }
-
-  const updateSubscription = (tier, userData) => {
-    if (user) {
-      // If full user data is provided (from assign-trainer API), use it
-      const updatedUser = userData ? { ...userData } : { ...user, subscriptionTier: tier }
-      setUser(updatedUser)
-      localStorage.setItem('fitforge_user', JSON.stringify(updatedUser))
-    }
+  const withUser = async (promise) => {
+    const result = await asResult(promise)
+    if (result.success && result.user) setUser(result.user)
+    return result
   }
 
   const value = useMemo(() => ({
     user,
-    setUser: (newUser) => {
-      setUser(newUser)
-      if (newUser) {
-        localStorage.setItem('fitforge_user', JSON.stringify(newUser))
-      } else {
-        localStorage.removeItem('fitforge_user')
-      }
-    },
+    setUser,
+    refreshUser,
+    loading,
     role: user?.role || null,
     subscriptionTier: user?.subscriptionTier || 'free',
-    register,
-    verifyOTP,
-    login,
-    googleAuth,
-    logout,
-    updateSubscription,
-    loading
-  }), [user, loading])
+
+    register: (name, email, password) => asResult(apiClient.post('/auth/register', { name, email, password })),
+    registerCoach: (name, email, password, role) => asResult(apiClient.post('/auth/register-coach', { name, email, password, role })),
+    // verifyOTP(userId, otp) or verifyOTP({ email }, otp)
+    verifyOTP: (who, otp) => withUser(apiClient.post('/auth/verify-otp', { ...(typeof who === 'object' && who ? who : { userId: who }), otp })),
+    resendOTP: (payload) => asResult(apiClient.post('/auth/resend-otp', payload)),
+    login: (email, password) => withUser(apiClient.post('/auth/login', { email, password })),
+    googleAuth: (credential) => withUser(apiClient.post('/auth/google', { credential })),
+    logout: async () => {
+      await asResult(apiClient.post('/auth/logout'))
+      clearDeviceDrafts()
+      setUser(null)
+    },
+    logoutAll: async () => {
+      const r = await asResult(apiClient.post('/auth/logout-all'))
+      clearDeviceDrafts()
+      setUser(null)
+      return r
+    },
+    changePassword: (currentPassword, newPassword) => asResult(apiClient.post('/auth/change-password', { currentPassword, newPassword }))
+  }), [user, loading, refreshUser])
 
   return (
     <AuthContext.Provider value={value}>
-      {!loading && children}
+      {loading ? <GlobalLoader /> : children}
     </AuthContext.Provider>
   )
 }

@@ -15,7 +15,7 @@ export default function MainLayout() {
   const isHome = location.pathname === '/' || location.pathname === '/trainers' || location.pathname === '/plans'
 
   return (
-    <div className="flex flex-col min-h-screen text-[#0B0B0C] font-['Inter_Tight'] selection:bg-[#0B0B0C] selection:text-white">
+    <div className="flex flex-col min-h-screen text-[#0B0B0C] font-sans selection:bg-[#0B0B0C] selection:text-white">
       {/* Accessible skip link */}
       <a
         href="#main-content"

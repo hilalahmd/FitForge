@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, useEffect } from 'react'
+import { createContext, useContext, useState, useCallback, useEffect, useRef, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { CheckCircle2, AlertCircle, Info, X, AlertTriangle, ShieldAlert } from 'lucide-react'
 
@@ -30,12 +30,13 @@ export const ToastProvider = ({ children }) => {
     }, 4000)
   }, [removeToast])
 
-  const toast = {
+  // Stable across renders, so pages can use it in effect and socket dependency lists.
+  const toast = useMemo(() => ({
     success: (msg) => addToast(msg, 'success'),
     error: (msg) => addToast(msg, 'error'),
     info: (msg) => addToast(msg, 'info'),
     warning: (msg) => addToast(msg, 'warning')
-  }
+  }), [addToast])
 
   // ── Premium Promise-Based Confirmation Dialog ──
   const confirm = useCallback(({
@@ -60,20 +61,37 @@ export const ToastProvider = ({ children }) => {
     })
   }, [])
 
-  // Keyboard navigation for confirm dialog (Esc = cancel, Enter = confirm)
+  // Confirm dialog keyboard rules: Cancel has focus when it opens, Escape cancels,
+  // Enter only activates the focused button (it never confirms by itself), Tab stays inside,
+  // and focus returns to where it was when the dialog closes.
+  const cancelRef = useRef(null)
+  const dialogRef = useRef(null)
   useEffect(() => {
-    if (!confirmDialog) return
+    if (!confirmDialog) return undefined
+    const previouslyFocused = document.activeElement
+    cancelRef.current?.focus()
 
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopImmediatePropagation()
         confirmDialog.resolve(false)
-      } else if (e.key === 'Enter') {
-        confirmDialog.resolve(true)
+      } else if (e.key === 'Tab' && dialogRef.current) {
+        e.stopImmediatePropagation()
+        const items = [...dialogRef.current.querySelectorAll('button')]
+        const i = items.indexOf(document.activeElement)
+        e.preventDefault()
+        const next = e.shiftKey ? (i <= 0 ? items.length - 1 : i - 1) : (i + 1) % items.length
+        items[next]?.focus()
       }
     }
 
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
+    // Capture phase on window runs before the Modal listeners on document.
+    window.addEventListener('keydown', handleKeyDown, true)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown, true)
+      previouslyFocused?.focus?.()
+    }
   }, [confirmDialog])
 
   useEffect(() => {
@@ -96,7 +114,7 @@ export const ToastProvider = ({ children }) => {
         toast.info(String(msg))
       }
     }
-  }, [addToast])
+  }, [toast])
 
   const icons = {
     success: <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />,
@@ -105,11 +123,7 @@ export const ToastProvider = ({ children }) => {
     info:    <Info size={16} className="text-sky-400 shrink-0" />
   }
 
-  const contextValue = {
-    ...toast,
-    toast,
-    confirm
-  }
+  const contextValue = useMemo(() => ({ ...toast, toast, confirm }), [toast, confirm])
 
   return (
     <ToastContext.Provider value={contextValue}>
@@ -132,7 +146,7 @@ export const ToastProvider = ({ children }) => {
               className="pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-[#0B0B0C]/95 text-white border border-white/15 shadow-[0_16px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl"
             >
               {icons[t.type] || icons.info}
-              <p className="text-xs font-semibold font-['Inter_Tight'] leading-tight select-none tracking-tight">
+              <p className="text-xs font-semibold font-sans leading-tight select-none tracking-tight">
                 {t.message}
               </p>
               <button
@@ -168,6 +182,7 @@ export const ToastProvider = ({ children }) => {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.92, y: 12 }}
               transition={{ type: 'spring', damping: 26, stiffness: 340 }}
+              ref={dialogRef}
               className="relative w-full max-w-sm bg-[#0E0E10] border border-white/15 rounded-3xl p-6 sm:p-7 shadow-[0_24px_64px_rgba(0,0,0,0.6)] text-white overflow-hidden"
               role="alertdialog"
               aria-modal="true"
@@ -216,7 +231,7 @@ export const ToastProvider = ({ children }) => {
                   </h3>
                   <p 
                     id="confirm-dialog-desc" 
-                    className="text-xs text-zinc-400 leading-relaxed font-medium"
+                    className="text-sm text-zinc-300 leading-relaxed font-medium"
                   >
                     {confirmDialog.message}
                   </p>
@@ -225,9 +240,10 @@ export const ToastProvider = ({ children }) => {
                 {/* Actions */}
                 <div className="pt-2 flex items-center justify-end gap-2.5">
                   <button
+                    ref={cancelRef}
                     type="button"
                     onClick={() => confirmDialog.resolve(false)}
-                    className="px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-zinc-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 transition-all cursor-pointer active:scale-95"
+                    className="px-4 py-2.5 min-h-[44px] rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white text-xs font-bold uppercase tracking-wider text-zinc-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 transition-all cursor-pointer active:scale-95"
                   >
                     {confirmDialog.cancelText}
                   </button>
@@ -235,7 +251,7 @@ export const ToastProvider = ({ children }) => {
                   <button
                     type="button"
                     onClick={() => confirmDialog.resolve(true)}
-                    className={`px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer active:scale-95 ${
+                    className={`px-5 py-2.5 min-h-[44px] rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white text-xs font-bold uppercase tracking-wider transition-all cursor-pointer active:scale-95 ${
                       confirmDialog.type === 'danger'
                         ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-[0_4px_20px_rgba(225,29,72,0.4)]'
                         : 'bg-white hover:bg-zinc-200 text-black shadow-md'

@@ -4,6 +4,7 @@ import Trainer from '../trainers/trainer.model.js'
 import { encryptField, decryptField, last4 } from '../../shared/security/fieldCrypto.js'
 import { audit } from '../../shared/utils/audit.logger.js'
 import { badRequest, notFound, conflict } from '../../shared/http/errors.js'
+import { pushNotification } from '../../shared/services/notify.service.js'
 
 const T = mongoose.trusted
 export const MIN_PAYOUT_INR = 1000
@@ -112,10 +113,8 @@ export const processPayout = async (req, res) => {
     { model: 'Payout', id: payout._id, label: `${trainer?.userId?.name || 'Coach'} ₹${payout.amount}` },
     `${status === 'processed' ? 'Paid' : 'Rejected'} ₹${payout.amount}${adminRemarks ? `. Remarks: ${adminRemarks}` : ''}`)
 
-  try {
-    const { default: Notification } = await import('../notifications/notification.model.js')
-    if (trainer?.userId?._id) {
-      await Notification.create({
+  if (trainer?.userId?._id) {
+    await pushNotification({
         user: trainer.userId._id,
         title: status === 'processed' ? 'Payout sent' : 'Payout request declined',
         message: status === 'processed'
@@ -123,10 +122,7 @@ export const processPayout = async (req, res) => {
           : `Your payout of ₹${payout.amount.toLocaleString('en-IN')} was declined and returned to your balance. ${adminRemarks || ''}`.trim(),
         type: 'payment',
         link: '/trainer/earnings'
-      })
-    }
-  } catch (err) {
-    console.error('[payout] notification failed:', err?.message)
+    })
   }
 
   res.json({ success: true, message: status === 'processed' ? 'Payout marked as paid' : 'Payout rejected and balance returned', payout: publicPayout(payout) })

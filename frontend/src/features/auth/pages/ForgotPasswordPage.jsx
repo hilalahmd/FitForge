@@ -1,39 +1,34 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, CheckCircle2, AlertCircle } from 'lucide-react'
-import API from '../../../shared/utils/api'
+import { apiClient, errorMessage } from '../../../shared/utils/api'
 import Button from '../../../shared/components/Button'
 import { Input } from '../../../shared/components/Input'
 import { LabelBox } from '../../../shared/components/EditorialPrimitives'
+import { emailSchema } from '../components/authHelpers'
 
 export default function ForgotPasswordPage() {
   const [email, setEmail]     = useState('')
-  const [sent, setSent]       = useState(false)
+  const [sentMessage, setSentMessage] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError]     = useState('')
+  const sent = Boolean(sentMessage)
 
   const handleSend = async (e) => {
     e?.preventDefault()
-    if (!email.trim()) {
-      setError('Please enter your email address.')
+    const parsed = emailSchema.safeParse(email)
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message || 'Please enter your email address.')
       return
     }
     setLoading(true)
     setError('')
     try {
-      const res = await fetch(`${API}/auth/forgot-password`, {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ email }),
-      })
-      const data = await res.json()
-      if (data.message === 'Password reset link sent to your email') {
-        setSent(true)
-      } else {
-        setError(data.message || 'Something went wrong. Please try again.')
-      }
-    } catch {
-      setError('Network error. Please check your connection and try again.')
+      const { data } = await apiClient.post('/auth/forgot-password', { email: parsed.data })
+      // The server answers the same way whether or not the account exists.
+      setSentMessage(data.message || 'If an account exists for that email, a reset link is on its way.')
+    } catch (err) {
+      setError(errorMessage(err))
     } finally {
       setLoading(false)
     }
@@ -53,12 +48,14 @@ export default function ForgotPasswordPage() {
           <h2 className="text-2xl font-black font-syne text-ink-950 uppercase tracking-tight">
             Check Your Email
           </h2>
-          <p className="text-xs text-ink-500 mt-2 leading-relaxed font-medium">
-            A password recovery protocol has been dispatched to{' '}
-            <span className="font-bold text-ink-950">{email}</span>.
+          <p className="text-xs text-ink-500 mt-2 leading-relaxed font-medium" role="status">
+            {sentMessage}
             <br />
-            The token remains active for <span className="font-semibold text-ink-950">15 minutes</span>.
+            The link is valid for <span className="font-semibold text-ink-950">30 minutes</span>. Check your spam folder if it does not arrive.
           </p>
+          {error && (
+            <p role="alert" className="text-xs text-status-danger font-semibold mt-2">{error}</p>
+          )}
         </div>
 
         <Button
@@ -67,7 +64,7 @@ export default function ForgotPasswordPage() {
           onClick={handleSend}
           loading={loading}
         >
-          Resend Recovery Token
+          Send the link again
         </Button>
 
         <div className="pt-2">
@@ -99,7 +96,7 @@ export default function ForgotPasswordPage() {
         </p>
       </div>
 
-      <form onSubmit={handleSend} className="space-y-4">
+      <form onSubmit={handleSend} className="space-y-4" noValidate>
         <Input
           label="Registered Email Address"
           type="email"
@@ -112,7 +109,7 @@ export default function ForgotPasswordPage() {
         />
 
         {error && (
-          <div className="flex items-center gap-2 text-status-danger text-xs font-semibold bg-status-danger/10 border border-status-danger/30 rounded-xl px-4 py-3">
+          <div role="alert" className="flex items-center gap-2 text-status-danger text-xs font-semibold bg-status-danger/10 border border-status-danger/30 rounded-xl px-4 py-3">
             <AlertCircle size={15} className="shrink-0" />
             <span>{error}</span>
           </div>

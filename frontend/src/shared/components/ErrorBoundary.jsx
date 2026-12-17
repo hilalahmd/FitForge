@@ -20,14 +20,14 @@ class ErrorBoundary extends React.Component {
       return (
         <div className="min-h-screen bg-canvas flex flex-col items-center justify-center p-6">
           <div className="glass-l3 p-8 sm:p-10 rounded-[28px] max-w-md w-full text-center space-y-6 shadow-xl border border-white/70">
-            <div className="w-12 h-12 rounded-full bg-black/5 mx-auto flex items-center justify-center text-[#0B0B0C] font-black text-xl font-['Syne']">
+            <div className="w-12 h-12 rounded-full bg-black/5 mx-auto flex items-center justify-center text-[#0B0B0C] font-black text-xl font-syne">
               !
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-[#0B0B0C] font-['Inter_Tight'] tracking-tight">
+              <h1 className="text-2xl font-bold text-[#0B0B0C] font-sans tracking-tight">
                 Something went wrong.
               </h1>
-              <p className="text-sm text-[#55595F] mt-2 font-['Inter_Tight'] leading-relaxed">
+              <p className="text-sm text-[#55595F] mt-2 font-sans leading-relaxed">
                 An unexpected error occurred. You can reload this view or navigate back to the home page.
               </p>
             </div>

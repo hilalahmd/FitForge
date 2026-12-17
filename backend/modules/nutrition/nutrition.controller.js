@@ -45,6 +45,7 @@ export const addMealItem = async (req, res) => {
 /** DELETE /api/nutrition/:date/meal/:mealIndex/:itemId */
 export const removeMealItem = async (req, res) => {
   const { date, mealIndex, itemId } = req.params;
+  assertWritableDate(req.user, date);
   const log = await NutritionLog.findOneAndUpdate(
     { user: req.user._id, date },
     { $pull: { [`meals.${mealIndex}.items`]: { _id: itemId } } },

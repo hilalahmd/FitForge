@@ -1,119 +1,165 @@
-import { useState, useRef, useEffect } from 'react'
-import { ArrowLeft, Video, Info, Phone, PhoneOff, PhoneCall, MessageCircle, Lock, Paperclip, Send, CheckCheck, Check, X } from 'lucide-react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { useState, useRef, useEffect, useLayoutEffect } from 'react'
+import { ArrowLeft, MessageCircle, Lock, Send, CheckCheck, Check, X, AlertCircle, Loader2, PhoneOff } from 'lucide-react'
+import { motion } from 'framer-motion'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../../../shared/context/AuthContext'
-import API from '../../../shared/utils/api'
 import { useSocket } from '../../../shared/context/SocketContext'
+import { useToast } from '../../../shared/context/ToastContext'
+import { apiClient, errorMessage } from '../../../shared/utils/api'
+import Avatar from '../../../shared/components/Avatar'
+import Skeleton from '../../../shared/components/Skeleton'
+import { isObjectId } from '../utils/plans'
+
+const PAGE_SIZE = 30
+const same = (a, b) => String(a) === String(b)
+const isPlanError = (err) => err?.status === 402 || err?.code === 'PLAN_REQUIRED'
+
+/** Adds messages that are not in the list yet (by _id) and keeps the list in time order. */
+const mergeMessages = (current, incoming) => {
+  const seen = new Set(current.map(m => String(m._id)))
+  const added = incoming.filter(m => m && !seen.has(String(m._id)))
+  if (added.length === 0) return current
+  return [...current, ...added].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
+}
+
+const dayLabel = (iso) => {
+  const d = new Date(iso)
+  const today = new Date()
+  const yesterday = new Date(); yesterday.setDate(today.getDate() - 1)
+  if (d.toDateString() === today.toDateString()) return 'Today'
+  if (d.toDateString() === yesterday.toDateString()) return 'Yesterday'
+  return d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' })
+}
+
+const roleLabel = (role) => (role === 'trainer' ? 'Personal trainer' : role === 'wellness_coach' ? 'Wellness coach' : 'Client')
 
 export default function ChatWindowPage() {
   const navigate = useNavigate()
   const { id: otherUserId } = useParams()
   const { user, role, subscriptionTier } = useAuth()
   const socket = useSocket()
+  const toast = useToast()
 
-  const handleVideoCall = () => {
-    if (role === 'trainer' || role === 'wellness_coach') {
-      navigate(`/trainer/video/${otherUserId}`)
-    } else {
-      navigate(`/dashboard/video/${otherUserId}`)
+  const isCoach = role === 'trainer' || role === 'wellness_coach'
+  const listPath = isCoach ? '/trainer/chat' : '/dashboard/chat'
+  const myId = user?._id
+  const validId = isObjectId(otherUserId)
+  const clientWithoutPlan = role === 'user' && subscriptionTier !== 'wellness' && subscriptionTier !== 'personal_training'
+
+  const [messages, setMessages] = useState([])
+  const [contact, setContact] = useState(null)
+  const [hasMore, setHasMore] = useState(false)
+  const [page, setPage] = useState(1)
+  const [loadState, setLoadState] = useState(() => (validId ? { loading: true, error: null } : { loading: false, error: 'This conversation link is not valid.' }))
+  const [reloadKey, setReloadKey] = useState(0)
+  const [loadingOlder, setLoadingOlder] = useState(false)
+  const [input, setInput] = useState('')
+  const [sending, setSending] = useState(false)
+  const [planBlocked, setPlanBlocked] = useState(null)
+
+  const scrollRef = useRef(null)
+  const preserveFrom = useRef(null) // scrollHeight before older messages were prepended
+  const lastIdRef = useRef(null)
+
+  // ── History (page 1 = latest messages) ───────────────────────────────────
+  useEffect(() => {
+    if (!myId || !validId) return undefined
+    let active = true
+    apiClient.get(`/chat/history/${otherUserId}`, { params: { page: 1, limit: PAGE_SIZE } })
+      .then(({ data }) => {
+        if (!active) return
+        setMessages(data.data || [])
+        setContact(data.contact || null)
+        setHasMore(Boolean(data.hasMore))
+        setPage(1)
+        setLoadState({ loading: false, error: null })
+        if ((data.data || []).some(m => same(m.senderId, otherUserId) && !m.isRead)) {
+          apiClient.put(`/chat/mark-read/${otherUserId}`).catch(() => { /* read receipts are not critical */ })
+        }
+      })
+      .catch((err) => { if (active) setLoadState({ loading: false, error: errorMessage(err) }) })
+    return () => { active = false }
+  }, [myId, otherUserId, validId, reloadKey])
+
+  const loadOlder = async () => {
+    if (loadingOlder || !hasMore) return
+    setLoadingOlder(true)
+    try {
+      const next = page + 1
+      const { data } = await apiClient.get(`/chat/history/${otherUserId}`, { params: { page: next, limit: PAGE_SIZE } })
+      preserveFrom.current = scrollRef.current?.scrollHeight ?? null
+      setMessages(prev => mergeMessages(prev, data.data || []))
+      setHasMore(Boolean(data.hasMore))
+      setPage(next)
+    } catch (err) {
+      toast.error(errorMessage(err))
+    } finally {
+      setLoadingOlder(false)
     }
   }
 
-  const [input, setInput] = useState('')
-  const [messages, setMessages] = useState([])
-  const [contactInfo, setContactInfo] = useState(null)
-  const bottomRef = useRef(null)
-
-  const isFree = role === 'user' && subscriptionTier === 'free'
-  const roomId = user ? [user._id, otherUserId].sort().join('_') : null
-
-  // Fetch history
+  // ── Realtime ─────────────────────────────────────────────────────────────
   useEffect(() => {
-    const fetchHistory = async () => {
-      try {
-        const res = await fetch(`${API}/chat/history/${otherUserId}`, { credentials: 'include' })
-        const data = await res.json()
-        if (data.success) {
-          setMessages(data.data || [])
-          setContactInfo(data.contact)
+    if (!socket || !validId) return undefined
 
-          await fetch(`${API}/chat/mark-read/${otherUserId}`, { method: 'PUT', credentials: 'include' })
-          if (socket) {
-            socket.emit('mark_messages_read', { senderId: otherUserId, chatId: roomId })
-          }
-        }
-      } catch (error) {
-        console.error('Failed to load history:', error)
-      }
+    // From the other person to me.
+    const onReceive = (m) => {
+      if (!same(m.senderId, otherUserId)) return
+      setMessages(prev => mergeMessages(prev, [m]))
+      apiClient.put(`/chat/mark-read/${otherUserId}`).catch(() => {})
     }
-    if (user && !isFree) fetchHistory()
-  }, [user, otherUserId, isFree, socket, roomId])
-
-  // Sockets for real-time messages
-  useEffect(() => {
-    if (!roomId || !socket) return
-
-    socket.emit('join_chat', roomId)
-
-    const handleReceiveMessage = (newMessage) => {
-      setMessages((prev) => [...prev, newMessage])
-      fetch(`${API}/chat/mark-read/${otherUserId}`, { method: 'PUT', credentials: 'include' })
-      socket.emit('mark_messages_read', { senderId: otherUserId, chatId: roomId })
+    // Sent by me (this tab or another one) to the other person.
+    const onSent = (m) => {
+      if (!same(m.receiverId, otherUserId)) return
+      setMessages(prev => mergeMessages(prev, [m]))
+    }
+    const onRead = ({ readerId }) => {
+      if (!same(readerId, otherUserId)) return
+      setMessages(prev => prev.map(m => (same(m.senderId, myId) && m.status !== 'read' ? { ...m, isRead: true, status: 'read' } : m)))
     }
 
-    const handleDelivered = ({ messageId }) => {
-      setMessages(prev => prev.map(msg => msg._id === messageId ? { ...msg, status: 'delivered' } : msg))
-    }
-
-    const handleRead = ({ chatId }) => {
-      if (chatId === roomId) {
-        setMessages(prev => prev.map(msg => msg.senderId === user._id ? { ...msg, status: 'read' } : msg))
-      }
-    }
-
-    socket.on('receive_message', handleReceiveMessage)
-    socket.on('message_delivered', handleDelivered)
-    socket.on('messages_read_by_receiver', handleRead)
-
+    socket.on('receive_message', onReceive)
+    socket.on('message_sent', onSent)
+    socket.on('messages_read_by_receiver', onRead)
     return () => {
-      socket.off('receive_message', handleReceiveMessage)
-      socket.off('message_delivered', handleDelivered)
-      socket.off('messages_read_by_receiver', handleRead)
+      socket.off('receive_message', onReceive)
+      socket.off('message_sent', onSent)
+      socket.off('messages_read_by_receiver', onRead)
     }
-  }, [roomId, socket, otherUserId, user])
+  }, [socket, otherUserId, myId, validId])
 
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+  // ── Scrolling: keep position when older messages load, follow new ones ──
+  useLayoutEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    if (preserveFrom.current != null) {
+      el.scrollTop += el.scrollHeight - preserveFrom.current
+      preserveFrom.current = null
+      return
+    }
+    const last = messages[messages.length - 1]
+    if (last && String(last._id) !== lastIdRef.current) {
+      lastIdRef.current = String(last._id)
+      el.scrollTop = el.scrollHeight
+    }
   }, [messages])
 
+  // ── Send ─────────────────────────────────────────────────────────────────
   const sendMessage = async () => {
-    if (!input.trim() || !user) return
-
-    const tempText = input.trim()
+    const text = input.trim()
+    if (!text || sending) return
+    setSending(true)
     setInput('')
-
     try {
-      const res = await fetch(`${API}/chat/send`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ receiverId: otherUserId, text: tempText })
-      })
-
-      const data = await res.json()
-
-      if (data.success) {
-        const newMessage = data.data
-        setMessages((prev) => [...prev, newMessage])
-        socket.emit('send_message', {
-          ...newMessage,
-          chatId: roomId,
-          senderName: user.name
-        })
-      }
-    } catch (error) {
-      console.error('Message send failed:', error)
+      const { data } = await apiClient.post('/chat/send', { receiverId: otherUserId, text })
+      // The server also emits `message_sent`; mergeMessages drops the duplicate.
+      if (data.data) setMessages(prev => mergeMessages(prev, [data.data]))
+    } catch (err) {
+      setInput(text)
+      if (isPlanError(err)) setPlanBlocked(errorMessage(err))
+      else toast.error(errorMessage(err))
+    } finally {
+      setSending(false)
     }
   }
 
@@ -124,264 +170,222 @@ export default function ChatWindowPage() {
     }
   }
 
+  const retry = () => {
+    setLoadState({ loading: true, error: null })
+    setReloadKey(k => k + 1)
+  }
+
+  const contactName = contact?.name || 'Conversation'
+  const contactPhoto = contact?.profilePhoto || contact?.avatar || null
+  const blockedMessage = planBlocked || (clientWithoutPlan ? 'Sending messages needs an active Wellness or Personal Training plan.' : null)
+
   return (
-    <div className="w-full h-[calc(100dvh-5.5rem)] max-w-7xl mx-auto p-3 sm:p-5 lg:p-6 flex flex-col font-['Inter']">
+    <div className="w-full h-[calc(100dvh-5.5rem)] max-w-7xl mx-auto p-3 sm:p-5 lg:p-6 flex flex-col font-sans">
       <div className="relative w-full h-full bg-white/95 backdrop-blur-2xl rounded-3xl border border-black/10 shadow-[0_20px_50px_rgba(0,0,0,0.06)] overflow-hidden flex flex-col">
-        
-        {/* Free Tier Lock Overlay */}
-        {isFree && (
-          <div className="absolute inset-0 z-50 bg-white/80 backdrop-blur-xl flex flex-col items-center justify-center text-center p-6">
-            <div className="w-16 h-16 rounded-2xl bg-black text-white flex items-center justify-center mb-5 shadow-xl">
-              <Lock size={28} strokeWidth={2} />
-            </div>
-            <h3 className="text-2xl font-black text-neutral-950 mb-2 font-['Syne'] tracking-tight">
-              Coach Chat Locked
-            </h3>
-            <p className="text-neutral-600 max-w-sm mb-6 leading-relaxed text-sm">
-              Get 24/7 direct messaging with your certified personal coach. Upgrade to unlock full access.
-            </p>
-            <button
-              onClick={() => navigate('/plans')}
-              className="px-8 py-3.5 bg-black hover:bg-neutral-800 text-white rounded-full text-sm font-bold shadow-lg transition-all cursor-pointer"
-            >
-              Upgrade Plan
-            </button>
-          </div>
-        )}
 
-        {/* ── Top Header ── */}
+        {/* ── Header ── */}
         <div className="px-5 sm:px-6 py-4 border-b border-black/[0.08] flex justify-between items-center bg-white/90 backdrop-blur-md shrink-0">
-          <div className="flex items-center gap-3.5">
+          <div className="flex items-center gap-3.5 min-w-0">
             <button
-              onClick={() => navigate(role === 'trainer' || role === 'wellness_coach' ? '/trainer/chat' : '/dashboard/chat')}
+              type="button"
+              onClick={() => navigate(listPath)}
               className="p-2 -ml-2 text-neutral-600 hover:text-neutral-950 hover:bg-black/5 rounded-full transition-colors cursor-pointer"
-              title="Back to Chat List"
+              aria-label="Back to messages"
             >
-              <ArrowLeft size={20} />
+              <ArrowLeft size={20} aria-hidden="true" />
             </button>
 
-            {/* Avatar */}
-            <div className="relative">
-              <div className="w-11 h-11 bg-black text-white rounded-full flex items-center justify-center text-sm font-bold shadow-xs uppercase overflow-hidden">
-                {contactInfo ? (
-                  (contactInfo.profilePhoto || contactInfo.profileImage || contactInfo.avatar) ? (
-                    <img src={contactInfo.profilePhoto || contactInfo.profileImage || contactInfo.avatar} alt={contactInfo.name} className="w-full h-full object-cover" />
-                  ) : contactInfo.name.charAt(0)
-                ) : 'U'}
-              </div>
-              <span className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 border-2 border-white rounded-full shadow-xs" />
-            </div>
-
-            <div>
-              <h2 className="font-bold text-neutral-950 text-[16px] leading-tight capitalize">
-                {contactInfo ? contactInfo.name : 'Loading...'}
-              </h2>
-              <p className="text-[12px] text-neutral-500 font-medium tracking-wide">
-                {(contactInfo?.role === 'trainer' || contactInfo?.role === 'wellness_coach') ? 'Coach' : 'Client'} • Online
-              </p>
-            </div>
-          </div>
-
-          {/* Action buttons */}
-          <div className="flex items-center gap-1.5">
-            {role !== 'wellness_coach' && contactInfo?.role !== 'wellness_coach' && (
-              <>
-                <button
-                  className="p-2.5 text-neutral-600 hover:text-black hover:bg-black/5 rounded-full transition-all cursor-pointer"
-                  title="Voice Call"
-                >
-                  <Phone size={18} />
-                </button>
-                <button
-                  onClick={handleVideoCall}
-                  className="p-2.5 text-neutral-600 hover:text-black hover:bg-black/5 rounded-full transition-all cursor-pointer"
-                  title="Video Call"
-                >
-                  <Video size={18} />
-                </button>
-              </>
+            {contact ? (
+              <Avatar src={contactPhoto} name={contactName} size="md" className="w-11 h-11" />
+            ) : (
+              <Skeleton className="w-11 h-11" rounded="rounded-full" />
             )}
-            <button
-              className="p-2.5 text-neutral-600 hover:text-black hover:bg-black/5 rounded-full transition-all cursor-pointer"
-              title="Details"
-            >
-              <Info size={18} />
-            </button>
 
-            {/* Close Button — Returns to Dashboard */}
-            <button
-              onClick={() => navigate(role === 'trainer' || role === 'wellness_coach' ? '/trainer/dashboard' : '/dashboard')}
-              aria-label="Close Chat"
-              className="w-8 h-8 rounded-full bg-black/5 hover:bg-black/10 text-neutral-800 hover:text-black flex items-center justify-center transition-all cursor-pointer border border-black/10 group ml-1"
-              title="Close and return to Dashboard"
-            >
-              <X size={16} className="group-hover:rotate-90 transition-transform duration-200" />
-            </button>
+            <div className="min-w-0">
+              <h1 className="font-bold text-neutral-950 text-[16px] leading-tight truncate">
+                {loadState.loading ? 'Loading…' : contactName}
+              </h1>
+              {contact?.role && (
+                <p className="text-xs text-neutral-500 font-medium tracking-wide">{roleLabel(contact.role)}</p>
+              )}
+            </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => navigate(isCoach ? '/trainer/dashboard' : '/dashboard')}
+            aria-label="Close chat and return to the dashboard"
+            className="w-8 h-8 rounded-full bg-black/5 hover:bg-black/10 text-neutral-800 hover:text-black flex items-center justify-center transition-all cursor-pointer border border-black/10 group ml-1"
+          >
+            <X size={16} className="group-hover:rotate-90 transition-transform duration-200" aria-hidden="true" />
+          </button>
         </div>
 
-        {/* ── Messages Container ── */}
-        <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 bg-neutral-50/50">
-          {messages.length > 0 ? (
-            <>
-              {/* Date divider */}
-              <div className="flex items-center gap-3 mb-6">
-                <div className="flex-1 h-px bg-black/[0.06]" />
-                <span className="text-[10px] font-bold text-neutral-500 bg-white border border-black/10 px-3 py-1 rounded-full uppercase tracking-wider shadow-xs">
-                  Today
-                </span>
-                <div className="flex-1 h-px bg-black/[0.06]" />
+        {/* ── Messages ── */}
+        <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 bg-neutral-50/50" aria-live="polite" aria-busy={loadState.loading}>
+          {loadState.loading ? (
+            <div className="space-y-4" aria-hidden="true">
+              <Skeleton className="h-10 w-1/2" rounded="rounded-2xl" />
+              <Skeleton className="h-10 w-1/3 ml-auto" rounded="rounded-2xl" />
+              <Skeleton className="h-16 w-2/3" rounded="rounded-2xl" />
+            </div>
+          ) : loadState.error ? (
+            <div className="h-full flex flex-col items-center justify-center py-16 text-center" role="alert">
+              <AlertCircle size={26} className="text-neutral-800 mb-3" aria-hidden="true" />
+              <p className="font-bold text-[16px] text-neutral-950 mb-1">This conversation could not be opened</p>
+              <p className="text-xs text-neutral-500 max-w-xs leading-relaxed mb-5">{loadState.error}</p>
+              <div className="flex gap-3">
+                {validId && (
+                  <button type="button" onClick={retry} className="px-5 py-2.5 bg-black text-white rounded-xl text-xs font-bold cursor-pointer">Retry</button>
+                )}
+                <button type="button" onClick={() => navigate(listPath)} className="px-5 py-2.5 bg-black/5 border border-black/10 rounded-xl text-xs font-bold cursor-pointer">All messages</button>
               </div>
+            </div>
+          ) : messages.length > 0 ? (
+            <>
+              {hasMore && (
+                <div className="flex justify-center mb-4">
+                  <button
+                    type="button"
+                    onClick={loadOlder}
+                    disabled={loadingOlder}
+                    className="text-xs font-semibold text-neutral-600 hover:text-neutral-950 bg-white border border-black/10 px-4 py-1.5 rounded-full shadow-xs flex items-center gap-2 cursor-pointer"
+                  >
+                    {loadingOlder && <Loader2 size={12} className="animate-spin" aria-hidden="true" />}
+                    Load earlier messages
+                  </button>
+                </div>
+              )}
 
               {messages.map((m, index) => {
-                const isMe = user && m.senderId === user._id
-                const time = new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-
-                const nextMsg = messages[index + 1]
-                const isNextSameSender = nextMsg && nextMsg.senderId === m.senderId
-                const timeDiff = nextMsg ? new Date(nextMsg.createdAt) - new Date(m.createdAt) : 0
-                const isGroupedWithNext = isNextSameSender && timeDiff < 60000
-
-                if (m.type === 'call_declined' || m.type === 'call_missed') {
-                  return (
-                    <motion.div
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      key={m._id}
-                      className={`flex flex-col mb-4 ${isMe ? 'items-end' : 'items-start'}`}
-                    >
-                      <div className="bg-white border border-red-200 rounded-2xl px-4 py-3 shadow-xs max-w-[280px]">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center text-red-500 shrink-0">
-                            <PhoneOff size={18} />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-neutral-900 font-semibold text-sm truncate">{m.text}</p>
-                            <p className="text-neutral-400 text-xs mt-0.5">{time}</p>
-                          </div>
-                        </div>
-                        {!isMe && role !== 'wellness_coach' && contactInfo?.role !== 'wellness_coach' && (
-                          <button
-                            onClick={handleVideoCall}
-                            className="mt-3 w-full py-2 bg-black hover:bg-neutral-800 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                          >
-                            <PhoneCall size={14} />
-                            Call back
-                          </button>
-                        )}
-                      </div>
-                    </motion.div>
-                  )
-                }
+                const isMe = same(m.senderId, myId)
+                const time = new Date(m.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+                const prev = messages[index - 1]
+                const showDay = !prev || new Date(prev.createdAt).toDateString() !== new Date(m.createdAt).toDateString()
+                const next = messages[index + 1]
+                const isGroupedWithNext = next && same(next.senderId, m.senderId) &&
+                  new Date(next.createdAt) - new Date(m.createdAt) < 60000 &&
+                  new Date(next.createdAt).toDateString() === new Date(m.createdAt).toDateString()
 
                 return (
-                  <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    key={m._id}
-                    className={`flex flex-col ${isGroupedWithNext ? 'mb-1' : 'mb-4'} ${isMe ? 'items-end' : 'items-start'}`}
-                  >
-                    <div className={`flex items-end ${isMe ? 'flex-row-reverse' : 'flex-row'} max-w-[85%] sm:max-w-[70%]`}>
-                      {!isMe && (
-                        <div className="flex-shrink-0 w-8 mr-2 flex justify-center">
-                          {!isGroupedWithNext ? (
-                            (contactInfo?.profilePhoto || contactInfo?.profileImage || contactInfo?.avatar) ? (
-                              <img src={contactInfo.profilePhoto || contactInfo.profileImage || contactInfo.avatar} alt={contactInfo.name} className="w-7 h-7 rounded-full object-cover shadow-xs" />
-                            ) : (
-                              <div className="w-7 h-7 bg-neutral-200 text-neutral-800 rounded-full flex items-center justify-center text-[11px] font-bold uppercase shadow-xs">
-                                {contactInfo ? contactInfo.name.charAt(0) : 'U'}
-                              </div>
-                            )
-                          ) : (
-                            <div className="w-7" />
+                  <div key={m._id}>
+                    {showDay && (
+                      <div className="flex items-center gap-3 my-5">
+                        <div className="flex-1 h-px bg-black/[0.06]" />
+                        <span className="text-xs font-bold text-neutral-500 bg-white border border-black/10 px-3 py-1 rounded-full uppercase tracking-wider shadow-xs">
+                          {dayLabel(m.createdAt)}
+                        </span>
+                        <div className="flex-1 h-px bg-black/[0.06]" />
+                      </div>
+                    )}
+
+                    {m.type === 'call_declined' || m.type === 'call_missed' ? (
+                      // Older call notices (calling no longer exists); shown as a plain note.
+                      <div className="flex justify-center mb-4">
+                        <span className="inline-flex items-center gap-2 text-xs text-neutral-500 bg-white border border-black/10 rounded-full px-3 py-1">
+                          <PhoneOff size={12} aria-hidden="true" /> {m.text} · {time}
+                        </span>
+                      </div>
+                    ) : (
+                      <motion.div
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className={`flex flex-col ${isGroupedWithNext ? 'mb-1' : 'mb-4'} ${isMe ? 'items-end' : 'items-start'}`}
+                      >
+                        <div className={`flex items-end ${isMe ? 'flex-row-reverse' : 'flex-row'} max-w-[85%] sm:max-w-[70%]`}>
+                          {!isMe && (
+                            <div className="flex-shrink-0 w-8 mr-2 flex justify-center">
+                              {!isGroupedWithNext ? <Avatar src={contactPhoto} name={contactName} size="xs" className="w-7 h-7" /> : <div className="w-7" />}
+                            </div>
                           )}
-                        </div>
-                      )}
 
-                      <div className={`flex flex-col ${isMe ? 'items-end' : 'items-start'} min-w-0`}>
-                        {/* Bubble */}
-                        <div
-                          className={`px-4 py-2.5 text-[14.5px] leading-relaxed shadow-xs break-words ${
-                            isMe
-                              ? `bg-black text-white ${isGroupedWithNext ? 'rounded-2xl rounded-tr-xs rounded-br-xs' : 'rounded-2xl rounded-tr-xs'}`
-                              : `bg-white border border-black/[0.08] text-neutral-900 ${isGroupedWithNext ? 'rounded-2xl rounded-tl-xs rounded-bl-xs' : 'rounded-2xl rounded-tl-xs'}`
-                          }`}
-                        >
-                          {m.text}
-                        </div>
+                          <div className={`flex flex-col ${isMe ? 'items-end' : 'items-start'} min-w-0`}>
+                            <div
+                              className={`px-4 py-2.5 text-[14.5px] leading-relaxed shadow-xs break-words whitespace-pre-wrap rounded-2xl ${
+                                isMe
+                                  ? `bg-black text-white rounded-tr-sm ${isGroupedWithNext ? 'rounded-br-sm' : ''}`
+                                  : `bg-white border border-black/[0.08] text-neutral-900 rounded-tl-sm ${isGroupedWithNext ? 'rounded-bl-sm' : ''}`
+                              }`}
+                            >
+                              {m.text}
+                            </div>
 
-                        {/* Meta */}
-                        {!isGroupedWithNext && (
-                          <div className={`flex items-center gap-1.5 mt-1 text-[11px] font-semibold text-neutral-400 ${isMe ? 'flex-row-reverse' : 'ml-1'}`}>
-                            <span>{time}</span>
-                            {isMe && (
-                              <>
-                                {m.status === 'read' ? (
-                                  <CheckCheck size={14} className="text-blue-500" />
-                                ) : m.status === 'delivered' ? (
-                                  <CheckCheck size={14} className="text-neutral-400" />
-                                ) : (
-                                  <Check size={14} className="text-neutral-400" />
-                                )}
-                              </>
+                            {!isGroupedWithNext && (
+                              <div className={`flex items-center gap-1.5 mt-1 text-xs font-semibold text-neutral-400 ${isMe ? 'flex-row-reverse' : 'ml-1'}`}>
+                                <span>{time}</span>
+                                {isMe && (m.status === 'read' || m.isRead
+                                  ? <CheckCheck size={14} className="text-neutral-900" aria-label="Read" />
+                                  : <Check size={14} className="text-neutral-400" aria-label="Sent" />)}
+                              </div>
                             )}
                           </div>
-                        )}
-                      </div>
-                    </div>
-                  </motion.div>
+                        </div>
+                      </motion.div>
+                    )}
+                  </div>
                 )
               })}
             </>
           ) : (
-            /* Empty State */
-            <div className="flex-1 h-full flex flex-col items-center justify-center py-16 text-center">
+            <div className="h-full flex flex-col items-center justify-center py-16 text-center">
               <div className="w-14 h-14 rounded-2xl bg-neutral-100 border border-black/10 flex items-center justify-center mb-4 text-neutral-800 shadow-xs">
-                <MessageCircle size={26} strokeWidth={2} />
+                <MessageCircle size={26} strokeWidth={2} aria-hidden="true" />
               </div>
-              <p className="font-bold text-[16px] text-neutral-950 mb-1">
-                No messages yet
-              </p>
+              <p className="font-bold text-[16px] text-neutral-950 mb-1">No messages yet</p>
               <p className="text-xs text-neutral-500 max-w-xs leading-relaxed">
-                Send a message below to start your conversation with your coach.
+                {blockedMessage ? 'Messages you exchange will appear here.' : `Send a message below to start your conversation with ${contactName}.`}
               </p>
             </div>
           )}
-          <div ref={bottomRef} />
         </div>
 
-        {/* ── Input Bar ── */}
-        <div className="p-4 bg-white border-t border-black/[0.08] shrink-0">
-          <div className="flex items-end gap-2.5">
-            <button
-              className="p-2.5 text-neutral-500 hover:text-neutral-950 hover:bg-black/5 rounded-full transition-all shrink-0 cursor-pointer"
-              title="Attach File"
-            >
-              <Paperclip size={19} />
-            </button>
-
-            <div className="flex-1 bg-neutral-100 border border-black/10 rounded-2xl flex items-end overflow-hidden focus-within:border-black focus-within:ring-1 focus-within:ring-black focus-within:bg-white transition-all shadow-xs">
-              <textarea
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={handleKey}
-                placeholder="Type a message..."
-                className="w-full bg-transparent text-neutral-950 px-4 py-3 min-h-[46px] max-h-[120px] resize-none focus:outline-none text-[14.5px] placeholder-neutral-400 font-medium"
-                rows={1}
-              />
+        {/* ── Input ── */}
+        {!loadState.error && (
+          blockedMessage ? (
+            <div className="p-4 bg-white border-t border-black/[0.08] shrink-0 flex flex-col sm:flex-row items-center justify-between gap-3" role="status">
+              <div className="flex items-center gap-3 text-sm text-neutral-700">
+                <Lock size={16} className="shrink-0" aria-hidden="true" />
+                <span>{blockedMessage}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/plans')}
+                className="px-6 py-2.5 bg-black hover:bg-neutral-800 text-white rounded-full text-xs font-bold shadow-sm cursor-pointer shrink-0"
+              >
+                See plans
+              </button>
             </div>
+          ) : (
+            <div className="p-4 bg-white border-t border-black/[0.08] shrink-0">
+              <div className="flex items-end gap-2.5">
+                <div className="flex-1 bg-neutral-100 border border-black/10 rounded-2xl flex items-end overflow-hidden focus-within:border-black focus-within:ring-1 focus-within:ring-black focus-within:bg-white transition-all shadow-xs">
+                  <label htmlFor="chat-input" className="sr-only">Message {contactName}</label>
+                  <textarea
+                    id="chat-input"
+                    value={input}
+                    maxLength={2000}
+                    onChange={(e) => setInput(e.target.value)}
+                    onKeyDown={handleKey}
+                    placeholder="Type a message..."
+                    disabled={loadState.loading}
+                    className="w-full bg-transparent text-neutral-950 px-4 py-3 min-h-[46px] max-h-[120px] resize-none focus:outline-none text-[14.5px] placeholder-neutral-400 font-medium"
+                    rows={1}
+                  />
+                </div>
 
-            <button
-              onClick={sendMessage}
-              disabled={!input.trim()}
-              className="p-3 bg-black hover:bg-neutral-800 disabled:opacity-30 disabled:bg-neutral-200 disabled:text-neutral-400 text-white rounded-xl transition-all shadow-sm shrink-0 cursor-pointer active:scale-95"
-              aria-label="Send message"
-            >
-              <Send size={18} className={input.trim() ? 'translate-x-0.5' : ''} />
-            </button>
-          </div>
-        </div>
-
+                <button
+                  type="button"
+                  onClick={sendMessage}
+                  disabled={!input.trim() || sending || loadState.loading}
+                  className="p-3 bg-black hover:bg-neutral-800 disabled:opacity-30 disabled:bg-neutral-200 disabled:text-neutral-400 text-white rounded-xl transition-all shadow-sm shrink-0 cursor-pointer active:scale-95"
+                  aria-label="Send message"
+                >
+                  {sending ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : <Send size={18} aria-hidden="true" />}
+                </button>
+              </div>
+            </div>
+          )
+        )}
       </div>
     </div>
   )

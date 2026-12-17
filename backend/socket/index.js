@@ -5,6 +5,7 @@ import { loadSessionAccount } from '../middleware/authenticate.js'
 import { SESSION_COOKIE } from '../shared/security/session.js'
 import { authorizeVideoRoom } from '../modules/schedule/videoAccess.js'
 import { findConversationBetween } from '../modules/chat/chat.service.js'
+import { Message } from '../modules/chat/chat.model.js'
 
 /**
  * Socket.IO.
@@ -141,6 +142,11 @@ export const attachSocket = (httpServer) => {
     on('mark_messages_read', async ({ otherUserId }) => {
       const conv = await findConversationBetween(uid, otherUserId)
       if (!conv) return
+      const r = await Message.updateMany(
+        { conversationId: conv._id, senderId: otherUserId, isRead: false },
+        { $set: { isRead: true, status: 'read' } }
+      )
+      if (!r.modifiedCount) return
       io.to(otherUserId).emit('messages_read_by_receiver', { conversationId: String(conv._id), readerId: uid })
     })
 

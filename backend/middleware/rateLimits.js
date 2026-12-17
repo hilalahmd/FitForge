@@ -11,12 +11,13 @@ const disabled = () => process.env.DISABLE_RATE_LIMIT === 'true'
 
 const keyByUserOrIp = (req) => (req.user?._id ? `u:${req.user._id}` : `ip:${ipKeyGenerator(req.ip || '')}`)
 
-const make = (windowMs, limit, message, { byUser = false } = {}) => rateLimit({
+const make = (windowMs, limit, message, { byUser = false, failuresOnly = false } = {}) => rateLimit({
   windowMs,
   limit,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   skip: disabled,
+  skipSuccessfulRequests: failuresOnly,
   ...(byUser ? { keyGenerator: keyByUserOrIp } : {}),
   handler: (req, res) => res.status(429).json({ success: false, message })
 })
@@ -24,9 +25,14 @@ const make = (windowMs, limit, message, { byUser = false } = {}) => rateLimit({
 const MIN = 60 * 1000
 const HOUR = 60 * MIN
 
-export const globalLimiter = make(15 * MIN, 600, 'Too many requests. Please slow down and try again shortly.')
+// Per IP, so it must leave room for several people behind one office/campus NAT; the
+// expensive and abusable routes have their own tighter per-account limiters below.
+export const globalLimiter = make(15 * MIN, 2000, 'Too many requests. Please slow down and try again shortly.')
 
 export const authLimiter = make(15 * MIN, 20, 'Too many attempts from this network. Please try again in 15 minutes.')
+// Sign-in: only failed attempts count, so many people behind one IP can still sign in,
+// while password guessing is held to 20 failures per 15 minutes per network.
+export const loginLimiter = make(15 * MIN, 20, 'Too many failed sign-in attempts from this network. Please try again in 15 minutes.', { failuresOnly: true })
 export const passwordLimiter = make(HOUR, 8, 'Too many password requests. Please try again in an hour.')
 export const otpLimiter = make(15 * MIN, 10, 'Too many verification attempts. Please try again later.')
 

@@ -1,30 +1,39 @@
-import React from 'react'
-import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import { useState } from 'react'
+import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import GlobalLoader from './GlobalLoader'
 import Button from './Button'
+import { homePathFor, loginPathWithReturn } from '../utils/navigation'
 
 const ProtectedRoute = ({ allowedRoles }) => {
-  const { user, role, loading, logout } = useAuth()
+  const { user, role, loading, logout, refreshUser } = useAuth()
   const location = useLocation()
+  const navigate = useNavigate()
+  const [checking, setChecking] = useState(false)
+  const signOut = async () => {
+    await logout()
+    navigate('/auth/trainer-login', { replace: true })
+  }
+  const checkAgain = async () => {
+    setChecking(true)
+    await refreshUser()
+    setChecking(false)
+  }
 
   if (loading) {
     return <GlobalLoader />
   }
 
   if (!user) {
-    // Not logged in, redirect to login page with the return url
-    return <Navigate to="/auth/login" state={{ from: location }} replace />
+    // Not signed in: go to login and come back here afterwards.
+    return <Navigate to={loginPathWithReturn(location.pathname + location.search)} replace />
   }
 
   const userRole = user?.role || role
 
   if (allowedRoles && !allowedRoles.includes(userRole)) {
-    // Logged in but doesn't have the right role
-    if (userRole === 'admin') return <Navigate to="/admin" replace />
-    if (userRole === 'manager') return <Navigate to="/manager/dashboard" replace />
-    if (userRole === 'trainer' || userRole === 'wellness_coach') return <Navigate to="/trainer/dashboard" replace />
-    return <Navigate to="/dashboard" replace />
+    // Signed in, but this area belongs to another role.
+    return <Navigate to={homePathFor(user)} replace />
   }
 
   // Trainer Status Guard
@@ -37,24 +46,21 @@ const ProtectedRoute = ({ allowedRoles }) => {
               ⏳
             </div>
             <div>
-              <h2 className="text-2xl font-bold text-[#0B0B0C] font-['Inter_Tight'] tracking-tight">
+              <h2 className="text-2xl font-bold text-[#0B0B0C] font-sans tracking-tight">
                 Application Under Review
               </h2>
-              <p className="text-sm text-[#55595F] mt-2 font-['Inter_Tight'] leading-relaxed">
-                Your trainer application is currently being reviewed by our administration team. You will be notified once it is approved.
+              <p className="text-sm text-[#55595F] mt-2 font-sans leading-relaxed">
+                Your coach application is being reviewed. You'll get a notification when it's decided; you can also check again here.
               </p>
             </div>
-            <Button
-              onClick={async () => {
-                await logout()
-                window.location.href = '/auth/trainer-login'
-              }}
-              variant="primary"
-              size="md"
-              fullWidth
-            >
-              Sign Out
-            </Button>
+            <div className="flex flex-col gap-3">
+              <Button onClick={checkAgain} loading={checking} variant="primary" size="md" fullWidth>
+                Check again
+              </Button>
+              <Button onClick={signOut} variant="secondary" size="md" fullWidth>
+                Sign out
+              </Button>
+            </div>
           </div>
         </div>
       )
@@ -68,23 +74,15 @@ const ProtectedRoute = ({ allowedRoles }) => {
               ⚠️
             </div>
             <div>
-              <h2 className="text-2xl font-bold text-[#B42318] font-['Inter_Tight'] tracking-tight">
+              <h2 className="text-2xl font-bold text-[#B42318] font-sans tracking-tight">
                 Account Suspended
               </h2>
-              <p className="text-sm text-[#55595F] mt-2 font-['Inter_Tight'] leading-relaxed">
+              <p className="text-sm text-[#55595F] mt-2 font-sans leading-relaxed">
                 Your trainer account has been suspended by administration. Please contact support for assistance.
               </p>
             </div>
-            <Button
-              onClick={async () => {
-                await logout()
-                window.location.href = '/auth/trainer-login'
-              }}
-              variant="primary"
-              size="md"
-              fullWidth
-            >
-              Sign Out
+            <Button onClick={signOut} variant="primary" size="md" fullWidth>
+              Sign out
             </Button>
           </div>
         </div>

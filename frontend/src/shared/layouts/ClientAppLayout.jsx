@@ -8,7 +8,7 @@ export default function ClientAppLayout() {
   const isDashboardHero = location.pathname === '/dashboard'
 
   return (
-    <div className="flex flex-col min-h-[100dvh] h-[100dvh] overflow-hidden text-[#0B0B0C] font-['Inter_Tight'] selection:bg-[#0B0B0C] selection:text-white relative bg-canvas">
+    <div className="flex flex-col min-h-[100dvh] h-[100dvh] overflow-hidden text-[#0B0B0C] font-sans selection:bg-[#0B0B0C] selection:text-white relative bg-canvas">
       {/* ── Athlete Hero Image — Only on /dashboard hero per Hard Rule 5 ── */}
       {isDashboardHero && (
         <div 
@@ -25,7 +25,7 @@ export default function ClientAppLayout() {
           <div className="h-[75%] sm:h-[85%] lg:h-[92%] w-auto max-w-[56%] flex items-end justify-end pr-2 md:pr-8 pointer-events-none">
             <img 
               src="/images/hero/hero-athlete-cutout.png" 
-              alt="Athlete" 
+              alt="" 
               loading="eager"
               decoding="async"
               className="h-full w-auto object-contain object-bottom pointer-events-none select-none opacity-50 lg:opacity-75"
@@ -50,7 +50,8 @@ export default function ClientAppLayout() {
         </motion.div>
       </main>
 
-      {/* ── Floating AI Robot FAB ── */}
+      {/* ── Floating AI Robot FAB (hidden on the assistant page itself) ── */}
+      {location.pathname !== '/dashboard/ai' && (
       <Link
         to="/dashboard/ai"
         aria-label="Ask FitForge AI"
@@ -64,6 +65,7 @@ export default function ClientAppLayout() {
           className="relative z-10 group-hover:rotate-12 transition-transform duration-200"
         />
       </Link>
+      )}
     </div>
   )
 }

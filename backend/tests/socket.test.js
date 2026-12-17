@@ -120,3 +120,22 @@ describe('#4 Socket.IO authorisation', () => {
     coachSock.close()
   })
 })
+
+describe('read receipts', () => {
+  it('mark_messages_read saves the read state and tells the sender', async () => {
+    const { Message } = await import('../modules/chat/chat.model.js')
+    const { user: coachUser, trainer } = await makeTrainer()
+    const client = await makeSubscribedClient(trainer)
+    const coachCookie = await cookieFor(coachUser)
+    const sent = await request(app).post('/api/chat/send').set('X-Requested-With', 'fetch').set('Cookie', coachCookie).send({ receiverId: String(client._id), text: 'Plan is ready' })
+    expect(sent.status).toBe(201)
+
+    const coachSock = await connect(coachCookie)
+    const clientSock = await connect(await cookieFor(client))
+    const receipt = once(coachSock, 'messages_read_by_receiver')
+    clientSock.emit('mark_messages_read', { otherUserId: String(coachUser._id) })
+    expect((await receipt)?.readerId).toBe(String(client._id))
+    expect(await Message.countDocuments({ senderId: coachUser._id, isRead: false })).toBe(0)
+    coachSock.close(); clientSock.close()
+  })
+})

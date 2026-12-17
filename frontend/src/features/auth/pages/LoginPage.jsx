@@ -1,23 +1,20 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { ArrowRight, Target, Dumbbell, Activity, Heart, ShieldCheck, AlertCircle } from 'lucide-react'
 import { useAuth } from '../../../shared/context/AuthContext'
-import { GoogleLogin } from '@react-oauth/google'
 import { z } from 'zod'
 import Button from '../../../shared/components/Button'
 import Card from '../../../shared/components/Card'
 import { Input, PasswordInput } from '../../../shared/components/Input'
 import { EditorialHeadline, LabelBox, MetaCorner, PlusChip } from '../../../shared/components/EditorialPrimitives'
+import GoogleSignIn from '../components/GoogleSignIn'
+import {
+  emailSchema, zodFieldErrors, signInFailureMessage, destinationAfterSignIn, verifyEmailTarget
+} from '../components/authHelpers'
 
-// Zod login schema — mirrors backend loginSchema
 const loginSchema = z.object({
-  email: z
-    .string()
-    .min(1, 'Email is required.')
-    .email('Please enter a valid email address.'),
-  password: z
-    .string()
-    .min(1, 'Password is required.'),
+  email: emailSchema,
+  password: z.string().min(1, 'Password is required.').max(128, 'Password is too long.'),
 })
 
 export default function LoginPage() {
@@ -28,44 +25,45 @@ export default function LoginPage() {
   const [generalError, setGeneralError] = useState('')
   const { login, googleAuth } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  // Keep ?redirect= when switching to sign-up so the user comes back to the same place.
+  const registerLink = `/auth/register${location.search}`
 
-  const executeLogin = async (loginEmail, loginPass) => {
-    setLoading(true)
-    setGeneralError('')
-    try {
-      const data = await login(loginEmail, loginPass)
-      if (data.user) {
-        const role = data.user.role
-        if (role === 'trainer' || role === 'wellness_coach') navigate('/trainer/dashboard')
-        else if (role === 'admin') navigate('/admin')
-        else if (role === 'manager') navigate('/manager/dashboard')
-        else navigate('/dashboard')
-      } else {
-        setGeneralError(data.message || 'Login failed. Please verify credentials.')
-      }
-    } catch {
-      setGeneralError('Invalid email or password. Please try again.')
-    } finally {
-      setLoading(false)
+  const handleResult = (result, typedEmail) => {
+    if (result.success && result.user) {
+      navigate(destinationAfterSignIn(location.search, result.user), { replace: true })
+      return
     }
+    if (result.code === 'EMAIL_UNVERIFIED') {
+      const target = verifyEmailTarget(result, typedEmail, location.search)
+      navigate(target.to, { state: target.state })
+      return
+    }
+    setGeneralError(signInFailureMessage(result))
   }
 
   const handleLogin = async (e) => {
     e?.preventDefault()
     setGeneralError('')
 
-    const result = loginSchema.safeParse({ email, password })
-    if (!result.success) {
-      const errs = {}
-      for (const issue of result.error.issues) {
-        const field = issue.path[0]
-        if (field && !errs[field]) errs[field] = issue.message
-      }
-      setFieldErrors(errs)
+    const parsed = loginSchema.safeParse({ email, password })
+    if (!parsed.success) {
+      setFieldErrors(zodFieldErrors(parsed.error))
       return
     }
     setFieldErrors({})
-    executeLogin(email, password)
+    setLoading(true)
+    const result = await login(parsed.data.email, password)
+    setLoading(false)
+    handleResult(result, parsed.data.email)
+  }
+
+  const handleGoogle = async (credential) => {
+    setLoading(true)
+    setGeneralError('')
+    const result = await googleAuth(credential)
+    setLoading(false)
+    handleResult(result, '')
   }
 
   return (
@@ -81,7 +79,7 @@ export default function LoginPage() {
           </span>
         </Link>
         <Link
-          to="/auth/register"
+          to={registerLink}
           className="text-xs font-bold text-ink-700 hover:text-ink-950 uppercase tracking-wider transition-colors border-b border-ink-950/20 hover:border-ink-950 pb-0.5"
         >
           Create account &rarr;
@@ -93,7 +91,7 @@ export default function LoginPage() {
         {/* Left Column: Editorial Presentation */}
         <div className="w-full lg:w-1/2 flex flex-col items-center lg:items-start text-center lg:text-left">
           <div className="w-full max-w-lg mb-4">
-            <MetaCorner leftText="ATHLETE AUTHENTICATION" rightText="500+ COACHES ONLINE" />
+            <MetaCorner leftText="ATHLETE AUTHENTICATION" rightText="MEMBER SIGN-IN" />
           </div>
 
           <div className="mb-4">
@@ -150,13 +148,13 @@ export default function LoginPage() {
             </div>
 
             {generalError && (
-              <div className="mb-4 p-3.5 rounded-[16px] bg-[#B42318]/10 border border-[#B42318]/25 text-[#B42318] text-xs font-semibold flex items-center gap-2 animate-shake">
+              <div role="alert" className="mb-4 p-3.5 rounded-[16px] bg-[#B42318]/10 border border-[#B42318]/25 text-[#B42318] text-xs font-semibold flex items-center gap-2 animate-shake">
                 <AlertCircle size={16} className="shrink-0" />
                 <span>{generalError}</span>
               </div>
             )}
 
-            <form onSubmit={handleLogin} className="space-y-4">
+            <form onSubmit={handleLogin} className="space-y-4" noValidate>
               <Input
                 label="Email Address"
                 type="email"
@@ -206,43 +204,7 @@ export default function LoginPage() {
                 Sign In <ArrowRight size={15} className="ml-1.5" />
               </Button>
 
-              <div className="flex items-center gap-3 py-2">
-                <div className="flex-1 h-px bg-line" />
-                <span className="text-[10px] font-bold text-ink-500 uppercase tracking-widest">
-                  OR
-                </span>
-                <div className="flex-1 h-px bg-line" />
-              </div>
-
-              {/* Google Login Component */}
-              <div className="flex justify-center w-full">
-                <GoogleLogin
-                  onSuccess={async (credentialResponse) => {
-                    try {
-                      setLoading(true)
-                      setGeneralError('')
-                      const data = await googleAuth(credentialResponse.credential)
-                      if (data.user) {
-                        navigate('/dashboard')
-                      } else {
-                        setGeneralError(data.message || 'Google authentication was not recognized.')
-                      }
-                    } catch {
-                      setGeneralError('Google login failed. Please try standard sign in.')
-                    } finally {
-                      setLoading(false)
-                    }
-                  }}
-                  onError={() => {
-                    setGeneralError('Google login was cancelled or failed.')
-                  }}
-                  theme="outline"
-                  shape="pill"
-                  size="large"
-                  text="continue_with"
-                  width="100%"
-                />
-              </div>
+              <GoogleSignIn onCredential={handleGoogle} onError={setGeneralError} />
 
               <div className="flex items-center justify-center gap-1.5 py-1 text-[10px] font-bold text-ink-500 uppercase tracking-widest">
                 <ShieldCheck size={13} /> Encrypted Session Guard
@@ -252,7 +214,7 @@ export default function LoginPage() {
               <div className="text-center space-y-1.5 pt-2 border-t border-line">
                 <p className="text-xs text-ink-500 font-medium">
                   New member?{' '}
-                  <Link to="/auth/register" className="text-ink-950 font-bold hover:underline ml-1">
+                  <Link to={registerLink} className="text-ink-950 font-bold hover:underline ml-1">
                     Create account
                   </Link>
                 </p>
@@ -261,6 +223,12 @@ export default function LoginPage() {
                   <Link to="/auth/trainer-login" className="text-ink-950 font-bold hover:underline ml-1">
                     Coach Portal &rarr;
                   </Link>
+                </p>
+                <p className="text-[11px] text-ink-500 font-medium">
+                  Staff:{' '}
+                  <Link to="/auth/admin/login" className="text-ink-700 font-semibold hover:underline">Admin sign-in</Link>
+                  {' · '}
+                  <Link to="/manager/login" className="text-ink-700 font-semibold hover:underline">Manager sign-in</Link>
                 </p>
               </div>
             </form>

@@ -79,6 +79,7 @@ export default function ExerciseSelectorModal({
             <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400" />
             <input
               type="text"
+              aria-label="Search exercises"
               placeholder="Search by exercise name (e.g. Bench, Squat, Lat Pulldown)..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -89,6 +90,7 @@ export default function ExerciseSelectorModal({
               <button
                 type="button"
                 onClick={() => setSearchTerm('')}
+                aria-label="Clear search"
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-black cursor-pointer"
               >
                 <X size={14} />
@@ -210,7 +212,7 @@ export default function ExerciseSelectorModal({
                       <Dumbbell size={15} />
                     </div>
                     <div className="min-w-0">
-                      <h4 className="text-xs sm:text-sm font-bold text-black font-['Syne'] truncate">
+                      <h4 className="text-xs sm:text-sm font-bold text-black font-syne truncate">
                         {ex.name}
                       </h4>
                       <div className="flex items-center gap-1.5 mt-0.5 text-[10px] font-bold text-zinc-400 uppercase tracking-wider">

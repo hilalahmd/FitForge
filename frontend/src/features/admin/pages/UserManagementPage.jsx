@@ -1,274 +1,326 @@
-import { useState, useEffect } from 'react'
-import { Search, Eye, Ban, Trash2, X, ChevronLeft, ChevronRight, User } from 'lucide-react'
-import API from '../../../shared/utils/api'
-import { PageHeader, LabelBox, StatusPill } from '../../../shared/components/EditorialPrimitives'
-import Card from '../../../shared/components/Card'
+import { useEffect, useState } from 'react'
+import { Eye, ChevronLeft, ChevronRight, Send, Trash2 } from 'lucide-react'
+import { PageHeader, StatusPill } from '../../../shared/components/EditorialPrimitives'
 import Modal from '../../../shared/components/Modal'
 import Button from '../../../shared/components/Button'
+import Avatar from '../../../shared/components/Avatar'
 import { Input, Select } from '../../../shared/components/Input'
 import Table from '../../../shared/components/Table'
+import { useAuth } from '../../../shared/context/AuthContext'
+import { useToast, useConfirm } from '../../../shared/context/ToastContext'
+import { apiClient } from '../../../shared/utils/api'
+import { useApiData } from '../utils/useApiData'
+import { formatDate, roleLabel, tierLabel, timeAgo } from '../utils/format'
+import ReasonModal from '../components/ReasonModal'
+import NotifyModal from '../components/NotifyModal'
+import ErrorPanel from '../components/ErrorPanel'
+
+const PAGE_SIZE = 20
+
+/** Plan text for a client row: effective tier plus expiry. */
+function PlanCell({ u }) {
+  if (u.role !== 'user') return <span className="text-xs text-[#55595F]">—</span>
+  const paidRaw = u.subscriptionTier && u.subscriptionTier !== 'free'
+  const expired = paidRaw && u.activeTier === 'free'
+  return (
+    <div className="text-xs">
+      <p className="font-bold text-[#0B0B0C]">{tierLabel(u.activeTier || 'free')}</p>
+      {expired ? (
+        <p className="text-[#55595F]">{tierLabel(u.subscriptionTier)} expired {formatDate(u.subscriptionExpiresAt)}</p>
+      ) : paidRaw ? (
+        <p className="text-[#55595F]">{u.subscriptionExpiresAt ? `Until ${formatDate(u.subscriptionExpiresAt)}` : 'No expiry date'}</p>
+      ) : null}
+    </div>
+  )
+}
 
 export default function UserManagementPage() {
-  const [selectedUser, setSelectedUser] = useState(null)
-  const [users, setUsers] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [searchTerm, setSearchTerm] = useState('')
-  const [roleFilter, setRoleFilter] = useState('All Roles')
-  const [statusFilter, setStatusFilter] = useState('All Statuses')
+  const { user: me, role: myRole } = useAuth()
+  const isAdmin = myRole === 'admin'
+  const toast = useToast()
+  const confirm = useConfirm()
+
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [roleFilter, setRoleFilter] = useState('')
+  const [statusFilter, setStatusFilter] = useState('')
   const [page, setPage] = useState(1)
-  const [totalPages, setTotalPages] = useState(1)
 
+  const [selectedUser, setSelectedUser] = useState(null)
+  const [reasonAction, setReasonAction] = useState(null) // { kind: 'suspend'|'activate'|'delete', user }
+  const [notifyTarget, setNotifyTarget] = useState(null)
+
+  // Debounce the search box.
   useEffect(() => {
-    setPage(1)
-  }, [searchTerm, roleFilter, statusFilter])
-
-  useEffect(() => {
-    const fetchUsers = async () => {
-      try {
-        const params = new URLSearchParams()
-        params.append('page', page)
-        params.append('limit', 10)
-        if (searchTerm) params.append('search', searchTerm)
-        if (roleFilter !== 'All Roles') params.append('role', roleFilter)
-        if (statusFilter !== 'All Statuses') params.append('status', statusFilter)
-
-        const res = await fetch(`${API}/admin/users?${params.toString()}`, { credentials: 'include' })
-        if (res.ok) {
-          const result = await res.json()
-          setUsers(result.data || [])
-          if (result.pagination) {
-            setTotalPages(result.pagination.totalPages)
-          }
-        }
-      } catch (err) {
-        console.error("Failed to load users", err)
-      } finally {
-        setLoading(false)
-      }
-    }
-    const timer = setTimeout(fetchUsers, 300)
+    const timer = setTimeout(() => {
+      setSearch(searchInput.trim())
+      setPage(1)
+    }, 350)
     return () => clearTimeout(timer)
-  }, [page, searchTerm, roleFilter, statusFilter])
+  }, [searchInput])
 
-  const handleSuspend = async (userId, currentStatus) => {
-    try {
-      const res = await fetch(`${API}/admin/users/${userId}/suspend`, {
-        method: 'PUT',
-        credentials: 'include'
-      })
-      if (res.ok) {
-        setUsers(prev => prev.map(u => u._id === userId ? { ...u, status: currentStatus === 'active' ? 'suspended' : 'active' } : u))
-        if (selectedUser && selectedUser._id === userId) {
-          setSelectedUser(prev => ({ ...prev, status: currentStatus === 'active' ? 'suspended' : 'active' }))
-        }
-      }
-    } catch (err) {
-      console.error("Failed to update status", err)
+  const { data, error, loading, refreshing, reload, mutate } = useApiData('/admin/users', {
+    page,
+    limit: PAGE_SIZE,
+    search: search || undefined,
+    role: roleFilter || undefined,
+    status: statusFilter || undefined
+  })
+  const users = data?.data || []
+  const pagination = data?.pagination || { currentPage: page, totalPages: 1, totalRecords: 0 }
+
+  const isSelf = (u) => me?._id && String(u._id) === String(me._id)
+  // Managers cannot act on admins; nobody acts on their own account (the server refuses both).
+  const canChangeStatus = (u) => !isSelf(u) && (isAdmin || u.role !== 'admin')
+  const canDelete = (u) => isAdmin && !isSelf(u)
+  const canNotify = (u) => ['user', 'trainer', 'wellness_coach'].includes(u.role)
+
+  const patchUser = (id, patch) => {
+    mutate((prev) => (prev ? { ...prev, data: (prev.data || []).map((u) => (u._id === id ? { ...u, ...patch } : u)) } : prev))
+    setSelectedUser((s) => (s?._id === id ? { ...s, ...patch } : s))
+  }
+
+  const startSuspend = async (u) => {
+    const ok = await confirm({
+      title: 'Suspend this account?',
+      message: `${u.name || u.email} will be signed out everywhere and cannot sign in until reactivated. You will be asked for a reason.`,
+      confirmText: 'Continue',
+      type: 'danger'
+    })
+    if (ok) setReasonAction({ kind: 'suspend', user: u })
+  }
+
+  const startDelete = async (u) => {
+    const ok = await confirm({
+      title: 'Delete this account permanently?',
+      message: `${u.name || u.email} and all of their data (messages, plans, logs, bookings) will be removed. This cannot be undone. You will be asked for a reason.`,
+      confirmText: 'Continue',
+      type: 'danger'
+    })
+    if (ok) setReasonAction({ kind: 'delete', user: u })
+  }
+
+  const submitReason = async (text) => {
+    const { kind, user: target } = reasonAction
+    if (kind === 'delete') {
+      const { data: res } = await apiClient.delete(`/admin/users/${target._id}`, { reason: text })
+      toast.success(res.message || 'Account deleted')
+      setReasonAction(null)
+      setSelectedUser(null)
+      reload()
+      return
     }
+    const body = kind === 'activate' ? (text ? { reason: text } : {}) : { reason: text }
+    const { data: res } = await apiClient.put(`/admin/users/${target._id}/${kind}`, body)
+    toast.success(res.message || 'Saved')
+    patchUser(target._id, { status: res.user?.status || (kind === 'suspend' ? 'suspended' : 'active') })
+    setReasonAction(null)
+  }
+
+  const reasonCopy = {
+    suspend: { title: 'Suspend account', label: 'Reason', confirmLabel: 'Suspend account', variant: 'danger', description: 'Saved in the audit log.' },
+    activate: { title: 'Reactivate account', label: 'Note', confirmLabel: 'Reactivate', variant: 'primary', description: 'The person can sign in again.' },
+    delete: { title: 'Delete account', label: 'Reason', confirmLabel: 'Delete permanently', variant: 'danger', description: 'Saved in the audit log. Coaches with a pending payout or unpaid balance cannot be deleted.' }
+  }[reasonAction?.kind || 'suspend']
+
+  const statusButton = (u, size = 'sm') => {
+    if (!canChangeStatus(u)) return null
+    const cls = size === 'sm' ? 'text-xs py-1.5 px-3' : ''
+    return u.status === 'suspended' ? (
+      <Button size={size} variant="secondary" onClick={() => setReasonAction({ kind: 'activate', user: u })} className={cls}>
+        Reactivate
+      </Button>
+    ) : (
+      <Button size={size} variant="danger" onClick={() => startSuspend(u)} className={cls}>
+        Suspend
+      </Button>
+    )
   }
 
   const columns = [
     {
-      header: 'Account Identity',
+      header: 'Account',
       render: (u) => (
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-black/5 border border-black/10 flex items-center justify-center font-bold text-sm text-[#0B0B0C] shrink-0">
-            {u.name?.charAt(0) || 'U'}
-          </div>
-          <div>
-            <p className="font-bold text-sm text-[#0B0B0C]">{u.name || 'Anonymous'}</p>
-            <p className="text-xs text-[#55595F]">{u.email}</p>
+          <Avatar src={u.avatar} name={u.name || u.email} />
+          <div className="min-w-0">
+            <p className="font-bold text-sm text-[#0B0B0C]">{u.name || 'No name'}{isSelf(u) ? ' (you)' : ''}</p>
+            <p className="text-xs text-[#55595F] break-all">{u.email}</p>
           </div>
         </div>
       )
     },
     {
-      header: 'Assigned Role',
+      header: 'Role',
       render: (u) => (
-        <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-black/5 text-[#0B0B0C] border border-black/10">
-          {u.role}
+        <span className="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-black/5 text-[#0B0B0C] border border-black/10 whitespace-nowrap">
+          {roleLabel(u.role)}
         </span>
       )
     },
+    { header: 'Plan', render: (u) => <PlanCell u={u} /> },
     {
-      header: 'Account Status',
-      render: (u) => {
-        const variant = u.status === 'active' ? 'success' : 'danger'
-        return <StatusPill label={(u.status || 'ACTIVE').toUpperCase()} variant={variant} />
-      }
-    },
-    {
-      header: 'Registered Date',
+      header: 'Status',
       render: (u) => (
-        <span className="text-xs text-[#55595F]">
-          {u.createdAt ? new Date(u.createdAt).toLocaleDateString() : '—'}
-        </span>
+        <div className="flex flex-col items-start gap-1">
+          <StatusPill status={u.status || 'active'} />
+          {u.isVerified === false && <span className="text-[11px] text-[#55595F]">Email not verified</span>}
+        </div>
       )
     },
+    { header: 'Joined', render: (u) => <span className="text-xs text-[#55595F]">{formatDate(u.createdAt)}</span> },
+    { header: 'Last active', render: (u) => <span className="text-xs text-[#55595F]">{timeAgo(u.lastActive)}</span> },
     {
       header: 'Actions',
       render: (u) => (
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => setSelectedUser(u)}
-            className="text-xs py-1.5 px-3 flex items-center gap-1"
-          >
-            <Eye size={14} /> Profile
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="secondary" onClick={() => setSelectedUser(u)} className="text-xs py-1.5 px-3 flex items-center gap-1">
+            <Eye size={14} aria-hidden="true" /> Details
           </Button>
-          <Button
-            size="sm"
-            variant={u.status === 'active' ? 'danger' : 'secondary'}
-            onClick={() => handleSuspend(u._id, u.status)}
-            className="text-xs py-1.5 px-3"
-          >
-            {u.status === 'active' ? 'Suspend' : 'Activate'}
-          </Button>
+          {statusButton(u)}
         </div>
       )
     }
   ]
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8 font-['Inter_Tight'] text-[#0B0B0C] pb-12">
+    <div className="max-w-7xl mx-auto space-y-8 font-sans text-[#0B0B0C] pb-12">
       <PageHeader
         eyebrow="MEMBERSHIP DIRECTORY"
         title="User Management"
-        subtitle="Manage all platform member accounts, role privileges, and suspension controls."
+        subtitle={isAdmin
+          ? 'Find accounts, check plans, and suspend, reactivate or delete accounts.'
+          : 'Find client and coach accounts, check plans, and suspend or reactivate accounts.'}
       />
 
-      {/* Filter Row */}
-      <div className="flex flex-col sm:flex-row gap-4 items-center justify-between">
-        <div className="w-full sm:max-w-md">
+      <div className="flex flex-col lg:flex-row gap-4 lg:items-end justify-between">
+        <div className="w-full lg:max-w-md">
           <Input
-            type="text"
-            placeholder="Search by member name or email..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="h-11"
+            label="Search"
+            type="search"
+            placeholder="Name or email"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
           />
         </div>
-
-        <div className="flex gap-3 w-full sm:w-auto">
-          <Select
-            value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value)}
-            className="h-11"
-          >
-            <option value="All Roles">All Roles</option>
-            <option value="user">Clients (User)</option>
-            <option value="trainer">Personal Trainers</option>
-            <option value="wellness_coach">Wellness Coaches</option>
-            <option value="manager">Desk Managers</option>
-            <option value="admin">Administrators</option>
+        <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
+          <Select label="Role" value={roleFilter} onChange={(e) => { setRoleFilter(e.target.value); setPage(1) }} className="sm:w-52">
+            <option value="">All roles{isAdmin ? ' (except admins)' : ''}</option>
+            <option value="user">Clients</option>
+            <option value="trainer">Trainers</option>
+            <option value="wellness_coach">Wellness coaches</option>
+            {isAdmin && <option value="admin">Admins</option>}
           </Select>
-
-          <Select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-11"
-          >
-            <option value="All Statuses">All Statuses</option>
+          <Select label="Status" value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1) }} className="sm:w-44">
+            <option value="">All statuses</option>
             <option value="active">Active</option>
             <option value="suspended">Suspended</option>
           </Select>
         </div>
       </div>
 
-      {/* Users Table */}
-      <Table
-        columns={columns}
-        data={users}
-        loading={loading}
-        emptyTitle="No members found"
-        emptyMessage="Try adjusting your search criteria or role filters."
-      />
-
-      {/* Pagination Controls */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between px-2 pt-2">
-          <p className="text-xs font-bold uppercase tracking-wider text-[#55595F]">
-            Page {page} of {totalPages}
-          </p>
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={page <= 1}
-              onClick={() => setPage(prev => Math.max(prev - 1, 1))}
-              className="px-3"
-            >
-              <ChevronLeft size={16} /> Previous
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={page >= totalPages}
-              onClick={() => setPage(prev => Math.min(prev + 1, totalPages))}
-              className="px-3"
-            >
-              Next <ChevronRight size={16} />
-            </Button>
-          </div>
+      {error ? (
+        <ErrorPanel error={error} title="Could not load accounts" onRetry={reload} />
+      ) : (
+        <div className={refreshing ? 'opacity-60 transition-opacity' : 'transition-opacity'} aria-busy={refreshing}>
+          <Table
+            columns={columns}
+            data={users}
+            loading={loading}
+            emptyTitle="No accounts found"
+            emptyMessage={search || roleFilter || statusFilter ? 'Try a different search or filter.' : 'There are no accounts yet.'}
+          />
         </div>
       )}
 
-      {/* User Details Slide-out Drawer / Modal */}
-      <Modal
-        isOpen={Boolean(selectedUser)}
-        onClose={() => setSelectedUser(null)}
-        title="Member Dossier"
-      >
+      {!error && !loading && pagination.totalRecords > 0 && (
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-2 pt-2">
+          <p className="text-xs font-bold uppercase tracking-wider text-[#55595F]">
+            Page {pagination.currentPage} of {Math.max(pagination.totalPages, 1)} · {pagination.totalRecords} accounts
+          </p>
+          {pagination.totalPages > 1 && (
+            <div className="flex gap-2">
+              <Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => setPage((p) => Math.max(p - 1, 1))} className="px-3">
+                <ChevronLeft size={16} aria-hidden="true" /> Previous
+              </Button>
+              <Button size="sm" variant="secondary" disabled={page >= pagination.totalPages} onClick={() => setPage((p) => p + 1)} className="px-3">
+                Next <ChevronRight size={16} aria-hidden="true" />
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+
+      <Modal isOpen={Boolean(selectedUser)} onClose={() => setSelectedUser(null)} title="Account details">
         {selectedUser && (
           <div className="space-y-6">
             <div className="flex items-center gap-4 border-b border-black/10 pb-5">
-              <div className="w-16 h-16 rounded-full bg-[#0B0B0C] text-white flex items-center justify-center font-black font-['Syne'] text-xl">
-                {selectedUser.name?.charAt(0) || 'U'}
-              </div>
-              <div>
-                <h3 className="text-xl font-bold text-[#0B0B0C]">{selectedUser.name}</h3>
-                <p className="text-sm text-[#55595F]">{selectedUser.email}</p>
-                <div className="flex items-center gap-2 mt-1">
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-black/5 text-[#0B0B0C] border border-black/10">
-                    {selectedUser.role}
+              <Avatar src={selectedUser.avatar} name={selectedUser.name || selectedUser.email} size="lg" />
+              <div className="min-w-0">
+                <h3 className="text-xl font-bold text-[#0B0B0C]">{selectedUser.name || 'No name'}</h3>
+                <p className="text-sm text-[#55595F] break-all">{selectedUser.email}</p>
+                <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-black/5 border border-black/10">
+                    {roleLabel(selectedUser.role)}
                   </span>
-                  <StatusPill
-                    label={(selectedUser.status || 'ACTIVE').toUpperCase()}
-                    variant={selectedUser.status === 'active' ? 'success' : 'danger'}
-                  />
+                  <StatusPill status={selectedUser.status || 'active'} />
                 </div>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 text-xs">
-              <div className="p-3.5 rounded-xl glass-l1 border border-black/5">
-                <span className="text-[10px] font-bold uppercase text-[#55595F] block mb-1">Account ID</span>
-                <span className="font-mono text-[11px] text-[#0B0B0C] break-all">{selectedUser._id}</span>
-              </div>
-              <div className="p-3.5 rounded-xl glass-l1 border border-black/5">
-                <span className="text-[10px] font-bold uppercase text-[#55595F] block mb-1">Creation Date</span>
-                <span className="font-medium text-[#0B0B0C]">{selectedUser.createdAt ? new Date(selectedUser.createdAt).toLocaleDateString() : '—'}</span>
-              </div>
+            <div className="grid grid-cols-2 gap-3 text-sm">
+              <Fact label="Plan"><PlanCell u={selectedUser} /></Fact>
+              <Fact label="Coach assigned">{selectedUser.role === 'user' ? (selectedUser.assignedTrainer ? (selectedUser.assignedTrainer.name || 'Yes') : 'No') : '—'}</Fact>
+              <Fact label="Email verified">{selectedUser.isVerified ? 'Yes' : 'No'}</Fact>
+              <Fact label="Sign-in method">{selectedUser.authProvider === 'google' ? 'Google' : 'Password'}</Fact>
+              <Fact label="Joined">{formatDate(selectedUser.createdAt)}</Fact>
+              <Fact label="Last active">{timeAgo(selectedUser.lastActive)}</Fact>
             </div>
+            <p className="text-xs text-[#55595F]">Account ID <span className="font-mono break-all">{selectedUser._id}</span></p>
 
-            <div className="flex justify-end gap-3 pt-2">
-              <Button
-                variant="secondary"
-                onClick={() => setSelectedUser(null)}
-              >
-                Close
-              </Button>
-              <Button
-                variant={selectedUser.status === 'active' ? 'danger' : 'primary'}
-                onClick={() => handleSuspend(selectedUser._id, selectedUser.status)}
-              >
-                {selectedUser.status === 'active' ? 'Suspend Account' : 'Reactivate Account'}
-              </Button>
+            <div className="flex flex-wrap justify-end gap-3 pt-2 border-t border-black/10">
+              {canNotify(selectedUser) && (
+                <Button variant="secondary" onClick={() => setNotifyTarget({ _id: selectedUser._id, name: selectedUser.name || selectedUser.email })} className="flex items-center gap-2">
+                  <Send size={14} aria-hidden="true" /> Notify
+                </Button>
+              )}
+              {statusButton(selectedUser, 'md')}
+              {canDelete(selectedUser) && (
+                <Button variant="danger" onClick={() => startDelete(selectedUser)} className="flex items-center gap-2">
+                  <Trash2 size={14} aria-hidden="true" /> Delete account
+                </Button>
+              )}
             </div>
           </div>
         )}
       </Modal>
+
+      <ReasonModal
+        isOpen={Boolean(reasonAction)}
+        onClose={() => setReasonAction(null)}
+        title={reasonCopy.title}
+        description={reasonCopy.description}
+        label={reasonCopy.label}
+        optional={reasonAction?.kind === 'activate'}
+        confirmLabel={reasonCopy.confirmLabel}
+        confirmVariant={reasonCopy.variant}
+        onSubmit={submitReason}
+      >
+        {reasonAction && (
+          <p className="text-sm font-bold">{reasonAction.user.name || reasonAction.user.email} · {roleLabel(reasonAction.user.role)}</p>
+        )}
+      </ReasonModal>
+
+      <NotifyModal isOpen={Boolean(notifyTarget)} target={notifyTarget} onClose={() => setNotifyTarget(null)} />
+    </div>
+  )
+}
+
+function Fact({ label, children }) {
+  return (
+    <div className="p-3.5 rounded-xl glass-l1 border border-black/5">
+      <span className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#55595F] block mb-1">{label}</span>
+      <div className="font-medium text-[#0B0B0C]">{children}</div>
     </div>
   )
 }

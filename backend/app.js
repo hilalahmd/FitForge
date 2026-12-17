@@ -30,6 +30,7 @@ import scheduleRoutes from './modules/schedule/schedule.routes.js'
 import paymentRoutes from './modules/payment/payment.routes.js'
 import payoutRoutes from './modules/payouts/payout.routes.js'
 import ragRoutes from './modules/rag/rag.routes.js'
+import { setRealtime } from './shared/services/notify.service.js'
 
 // Reject query operators hidden in user input (e.g. {"$ne": null}) at the driver layer.
 // Legitimate operator filters in the code are wrapped in mongoose.trusted().
@@ -97,6 +98,7 @@ export const createApp = ({ io } = {}) => {
   app.use(rejectOperatorKeys)
   app.use('/api', csrfGuard)
 
+  setRealtime(io)
   if (io) {
     app.use((req, res, next) => { req.io = io; next() })
   } else {

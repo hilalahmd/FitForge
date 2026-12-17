@@ -1,10 +1,13 @@
 import { useState, useRef, useEffect } from 'react'
-import { Plus, Lock, Loader2, MessageSquare, Menu, Bot, Trash2, ArrowUp, Sparkles, ChevronRight, Dumbbell, Apple, Flame, TrendingUp, X } from 'lucide-react'
+import { Plus, Lock, MessageSquare, Menu, Bot, Trash2, ArrowUp, ChevronRight, Dumbbell, Apple, Flame, TrendingUp, X, AlertCircle } from 'lucide-react'
 import { useAuth } from '../../../shared/context/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { useConfirm } from '../../../shared/context/ToastContext'
-import API from '../../../shared/utils/api'
+import { useConfirm, useToast } from '../../../shared/context/ToastContext'
+import { apiClient, errorMessage } from '../../../shared/utils/api'
+import Skeleton from '../../../shared/components/Skeleton'
+
+const isPlanError = (err) => err?.status === 402 || err?.code === 'PLAN_REQUIRED'
 
 // Clean Markdown Parser for AI output
 const renderFormattedText = (text) => {
@@ -46,90 +49,91 @@ export default function AIAssistantPage() {
   const navigate = useNavigate()
   const { subscriptionTier } = useAuth()
   const confirm = useConfirm()
+  const toast = useToast()
   const [input, setInput] = useState('')
   const [started, setStarted] = useState(false)
-  const [messages, setMessages] = useState([])
+  const [messages, setMessages] = useState([]) // { text, isUser, isError? }
   const [isLoading, setIsLoading] = useState(false)
   const [history, setHistory] = useState([])
+  const [historyState, setHistoryState] = useState({ loading: true, error: null })
+  const [historyKey, setHistoryKey] = useState(0)
   const [currentChatId, setCurrentChatId] = useState(null)
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
+  const [remainingToday, setRemainingToday] = useState(null)
+  const [planBlocked, setPlanBlocked] = useState(null)
   const messagesEndRef = useRef(null)
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }
+  // The assistant is part of the Wellness and Personal Training plans (feature ai_assistant).
+  const isFree = subscriptionTier !== 'wellness' && subscriptionTier !== 'personal_training'
+  const locked = isFree || Boolean(planBlocked)
 
   useEffect(() => {
-    scrollToBottom()
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages, isLoading])
 
-  // Fetch chat history list
-  const fetchHistoryList = async () => {
-    try {
-      const res = await fetch(`${API}/ai/chat/history`, { credentials: 'include' })
-      const data = await res.json()
-      if (data.success) {
+  // ── Conversation list ──────────────────────────────────────────────────────
+  useEffect(() => {
+    if (isFree) return undefined
+    let active = true
+    apiClient.get('/ai/chat/history')
+      .then(({ data }) => {
+        if (!active) return
         setHistory(data.data || [])
-      }
-    } catch (error) {
-      console.error('Failed to fetch chat history list', error)
-    }
+        setHistoryState({ loading: false, error: null })
+      })
+      .catch((err) => {
+        if (!active) return
+        if (isPlanError(err)) setPlanBlocked(errorMessage(err))
+        setHistoryState({ loading: false, error: errorMessage(err) })
+      })
+    return () => { active = false }
+  }, [isFree, historyKey])
+
+  const refreshHistory = () => setHistoryKey(k => k + 1)
+  const retryHistory = () => {
+    setHistoryState({ loading: true, error: null })
+    refreshHistory()
   }
 
-  useEffect(() => {
-    fetchHistoryList()
-  }, [])
-
-  // Load a specific chat
+  // ── Open a saved conversation ──────────────────────────────────────────────
   const loadChat = async (chatId) => {
     setIsLoading(true)
     setStarted(true)
     setCurrentChatId(chatId)
+    setMessages([])
     setMobileSidebarOpen(false)
     try {
-      const res = await fetch(`${API}/ai/chat/history/${chatId}`, { credentials: 'include' })
-      const data = await res.json()
-      if (data.success && data.data) {
-        const formattedMessages = data.data.messages.map(m => ({
-          text: m.text,
-          isUser: m.role === 'user'
-        }))
-        setMessages(formattedMessages)
-      }
-    } catch (error) {
-      console.error('Failed to load chat', error)
+      const { data } = await apiClient.get(`/ai/chat/history/${chatId}`)
+      setMessages((data.data?.messages || []).map(m => ({ text: m.text, isUser: m.role === 'user' })))
+    } catch (err) {
+      if (isPlanError(err)) setPlanBlocked(errorMessage(err))
+      setMessages([{ text: errorMessage(err), isUser: false, isError: true }])
     } finally {
       setIsLoading(false)
     }
   }
 
-  const deleteChat = async (chatId, e) => {
-    e.stopPropagation()
+  const deleteChat = async (chatId) => {
     const ok = await confirm({
-      title: 'Delete Chat Thread?',
-      message: 'Are you sure you want to permanently delete this chat thread and its messages?',
-      confirmText: 'Delete Thread',
+      title: 'Delete this conversation?',
+      message: 'The conversation and its messages will be deleted permanently.',
+      confirmText: 'Delete',
       cancelText: 'Cancel',
       type: 'danger'
     })
     if (!ok) return
 
     try {
-      const res = await fetch(`${API}/ai/chat/history/${chatId}`, {
-        method: 'DELETE',
-        credentials: 'include'
-      })
-      const data = await res.json()
-      if (data.success) {
-        setHistory(prev => prev.filter(c => c._id !== chatId))
-        if (currentChatId === chatId) {
-          setStarted(false)
-          setMessages([])
-          setCurrentChatId(null)
-        }
+      await apiClient.delete(`/ai/chat/history/${chatId}`)
+      setHistory(prev => prev.filter(c => c._id !== chatId))
+      if (currentChatId === chatId) {
+        setStarted(false)
+        setMessages([])
+        setCurrentChatId(null)
       }
-    } catch (error) {
-      console.error('Failed to delete chat', error)
+      toast.success('Conversation deleted')
+    } catch (err) {
+      toast.error(errorMessage(err))
     }
   }
 
@@ -141,54 +145,42 @@ export default function AIAssistantPage() {
   }
 
   const handleSendMessage = async (text) => {
-    if (!text.trim() || isLoading) return
+    const message = text.trim()
+    if (!message || isLoading || locked) return
 
     setStarted(true)
-    const userMessage = text
     setInput('')
-
-    setMessages(prev => [...prev, { text: userMessage, isUser: true }])
+    setMessages(prev => [...prev, { text: message, isUser: true }])
     setIsLoading(true)
 
     try {
-      const res = await fetch(`${API}/ai/chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ message: userMessage, chatId: currentChatId })
-      })
-
-      const data = await res.json()
-
-      if (!res.ok) throw new Error(data.message || 'Failed to get answer')
-
+      const { data } = await apiClient.post('/ai/chat', { message, ...(currentChatId ? { chatId: currentChatId } : {}) })
       setMessages(prev => [...prev, { text: data.answer, isUser: false }])
-
-      // If it's a new chat, update ID and refresh history list
+      if (typeof data.remainingToday === 'number') setRemainingToday(data.remainingToday)
       if (!currentChatId && data.chatId) {
         setCurrentChatId(data.chatId)
-        fetchHistoryList()
+        refreshHistory()
       }
-    } catch (error) {
-      console.error('AI Assistant Error:', error)
-      setMessages(prev => [...prev, { text: "Sorry, I'm having trouble connecting right now. Please try again.", isUser: false }])
+    } catch (err) {
+      if (isPlanError(err)) setPlanBlocked(errorMessage(err))
+      if (err.status === 429) setRemainingToday(0)
+      // 429 = daily limit reached, 503 = assistant unavailable: show the server's message as a notice.
+      setMessages(prev => [...prev, { text: errorMessage(err), isUser: false, isError: true }])
     } finally {
       setIsLoading(false)
     }
   }
 
-  const isFree = subscriptionTier === 'free'
-
   return (
-    <div className="w-full h-[calc(100dvh-5.5rem)] max-w-7xl mx-auto p-3 sm:p-5 lg:p-6 flex flex-col font-['Inter']">
+    <div className="w-full h-[calc(100dvh-5.5rem)] max-w-7xl mx-auto p-3 sm:p-5 lg:p-6 flex flex-col font-sans">
       <motion.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
         className="relative w-full h-full bg-white/95 backdrop-blur-2xl rounded-3xl border border-black/10 shadow-[0_20px_50px_rgba(0,0,0,0.06)] overflow-hidden flex flex-col md:flex-row"
       >
-        {/* Free Tier Lock Overlay */}
-        {isFree && (
+        {/* Plan lock overlay (402 / no coaching plan) */}
+        {locked && (
           <div className="absolute inset-0 z-50 bg-white/80 backdrop-blur-xl flex flex-col items-center justify-center text-center p-6">
             <motion.div
               initial={{ scale: 0.9, opacity: 0 }}
@@ -197,11 +189,11 @@ export default function AIAssistantPage() {
             >
               <Lock size={28} strokeWidth={2} />
             </motion.div>
-            <h3 className="text-2xl font-black text-neutral-950 mb-2 tracking-tight font-['Syne']">
-              FitForge AI Locked
+            <h3 className="text-2xl font-black text-neutral-950 mb-2 tracking-tight font-syne">
+              FitForge AI needs a coaching plan
             </h3>
             <p className="text-neutral-600 max-w-md mb-8 leading-relaxed text-sm">
-              Unlock our intelligent fitness companion to design personalized workout plans, calculate Indian meal macros, and get instant 24/7 coaching insights.
+              {planBlocked || 'The AI assistant is included in the Wellness and Personal Training plans, with up to 60 messages a day. Ask about workouts, food and recovery.'}
             </p>
             <motion.button
               whileHover={{ scale: 1.02 }}
@@ -209,7 +201,7 @@ export default function AIAssistantPage() {
               onClick={() => navigate('/plans')}
               className="px-8 py-3.5 bg-black hover:bg-neutral-800 text-white rounded-full text-sm font-bold shadow-lg transition-all cursor-pointer"
             >
-              Upgrade to Premium
+              See plans
             </motion.button>
           </div>
         )}
@@ -238,31 +230,49 @@ export default function AIAssistantPage() {
               Recent Conversations
             </div>
 
-            {history.length > 0 ? (
-              history.map((chat) => {
-                const isActive = currentChatId === chat._id
-                return (
-                  <button
-                    key={chat._id}
-                    onClick={() => loadChat(chat._id)}
-                    className={`w-full text-left p-3 rounded-xl transition-all border group relative flex items-center gap-3 cursor-pointer ${
-                      isActive
-                        ? 'bg-white border-black/10 text-neutral-950 font-semibold shadow-xs'
-                        : 'border-transparent text-neutral-600 hover:bg-black/5 hover:text-neutral-950 font-medium'
-                    }`}
-                  >
-                    <MessageSquare size={15} className={`shrink-0 ${isActive ? 'text-black' : 'text-neutral-400'}`} />
-                    <span className="text-xs sm:text-[13px] truncate flex-1">{chat.title}</span>
-                    <span
-                      onClick={(e) => deleteChat(chat._id, e)}
-                      className="opacity-0 group-hover:opacity-100 p-1 text-neutral-400 hover:text-red-600 hover:bg-red-50 rounded-md transition-all cursor-pointer"
-                      title="Delete chat"
+            {historyState.loading && !isFree ? (
+              <div className="space-y-2 px-1" aria-hidden="true">
+                {[0, 1, 2].map(i => <Skeleton key={i} className="h-10 w-full" rounded="rounded-xl" />)}
+              </div>
+            ) : historyState.error && !planBlocked ? (
+              <div className="text-center py-8 px-4 space-y-3" role="alert">
+                <p className="text-xs text-neutral-500 font-medium">{historyState.error}</p>
+                <button type="button" onClick={retryHistory} className="text-xs font-bold text-neutral-950 underline cursor-pointer">Retry</button>
+              </div>
+            ) : history.length > 0 ? (
+              <ul className="space-y-1">
+                {history.map((chat) => {
+                  const isActive = currentChatId === chat._id
+                  return (
+                    <li
+                      key={chat._id}
+                      className={`group relative flex items-center rounded-xl border transition-all ${
+                        isActive
+                          ? 'bg-white border-black/10 text-neutral-950 font-semibold shadow-xs'
+                          : 'border-transparent text-neutral-600 hover:bg-black/5 hover:text-neutral-950 font-medium'
+                      }`}
                     >
-                      <Trash2 size={13} />
-                    </span>
-                  </button>
-                )
-              })
+                      <button
+                        type="button"
+                        onClick={() => loadChat(chat._id)}
+                        aria-current={isActive ? 'true' : undefined}
+                        className="flex-1 min-w-0 text-left p-3 flex items-center gap-3 cursor-pointer"
+                      >
+                        <MessageSquare size={15} className={`shrink-0 ${isActive ? 'text-black' : 'text-neutral-400'}`} aria-hidden="true" />
+                        <span className="text-[13px] truncate flex-1">{chat.title}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteChat(chat._id)}
+                        aria-label={`Delete conversation: ${chat.title}`}
+                        className="mr-2 p-1.5 text-neutral-400 hover:text-red-600 hover:bg-red-50 rounded-md transition-all cursor-pointer md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 group-focus-within:opacity-100"
+                      >
+                        <Trash2 size={13} aria-hidden="true" />
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
             ) : (
               <div className="text-center py-8 px-4">
                 <p className="text-xs text-neutral-400 font-medium">No previous conversations</p>
@@ -292,12 +302,9 @@ export default function AIAssistantPage() {
                 <Menu size={18} />
               </button>
               <div className="flex items-center gap-2.5">
-                <h2 className="font-['Syne'] font-black text-lg sm:text-xl text-neutral-950 tracking-tight flex items-center gap-2.5">
+                <h2 className="font-syne font-black text-lg sm:text-xl text-neutral-950 tracking-tight flex items-center gap-2.5">
                   FitForge AI
                 </h2>
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold text-neutral-600 bg-black/5 border border-black/10 tracking-wide">
-                  Gemini 2.0
-                </span>
               </div>
             </div>
 
@@ -340,7 +347,7 @@ export default function AIAssistantPage() {
                     <Bot size={30} strokeWidth={2} />
                   </div>
 
-                  <h3 className="text-3xl sm:text-4xl font-black text-neutral-950 mb-3 tracking-tight font-['Syne']">
+                  <h3 className="text-3xl sm:text-4xl font-black text-neutral-950 mb-3 tracking-tight font-syne">
                     How can I help you today?
                   </h3>
                   <p className="text-neutral-500 mb-10 text-sm sm:text-base max-w-md">
@@ -362,6 +369,7 @@ export default function AIAssistantPage() {
                           whileHover={{ y: -2 }}
                           whileTap={{ scale: 0.98 }}
                           onClick={() => handleSendMessage(chip.title)}
+                          disabled={locked || remainingToday === 0}
                           className="p-4 sm:p-5 flex items-center gap-3.5 bg-white hover:bg-neutral-50/80 border border-black/[0.08] hover:border-black/30 rounded-2xl transition-all shadow-xs hover:shadow-md text-left cursor-pointer group"
                         >
                           <div className="w-10 h-10 rounded-xl bg-neutral-100 border border-black/5 flex items-center justify-center text-ink-950 shrink-0 group-hover:scale-105 transition-transform">
@@ -393,19 +401,22 @@ export default function AIAssistantPage() {
                       className={`flex gap-3 sm:gap-4 w-full ${m.isUser ? 'justify-end' : 'justify-start'}`}
                     >
                       {!m.isUser && (
-                        <div className="w-8 h-8 rounded-xl bg-black text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
-                          <Bot size={16} strokeWidth={2} />
+                        <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 shadow-xs ${m.isError ? 'bg-black/10 text-neutral-800' : 'bg-black text-white'}`}>
+                          {m.isError ? <AlertCircle size={16} aria-hidden="true" /> : <Bot size={16} strokeWidth={2} aria-hidden="true" />}
                         </div>
                       )}
                       <div
                         className={`px-5 py-3.5 sm:py-4 text-sm sm:text-[15px] leading-relaxed ${
                           m.isUser
                             ? 'bg-black text-white rounded-2xl rounded-tr-xs max-w-[85%] sm:max-w-[75%] shadow-sm break-words font-normal'
-                            : 'bg-white border border-black/[0.08] text-neutral-900 rounded-2xl rounded-tl-xs w-full shadow-xs break-words'
+                            : m.isError
+                              ? 'bg-black/[0.04] border border-black/10 text-neutral-800 rounded-2xl rounded-tl-xs w-full break-words'
+                              : 'bg-white border border-black/[0.08] text-neutral-900 rounded-2xl rounded-tl-xs w-full shadow-xs break-words'
                         }`}
+                        role={m.isError ? 'alert' : undefined}
                       >
                         <div className="whitespace-pre-wrap leading-relaxed">
-                          {m.isUser ? m.text : renderFormattedText(m.text)}
+                          {m.isUser || m.isError ? m.text : renderFormattedText(m.text)}
                         </div>
                       </div>
                     </motion.div>
@@ -438,10 +449,14 @@ export default function AIAssistantPage() {
           <div className="p-4 sm:p-6 bg-gradient-to-t from-white via-white/95 to-transparent absolute bottom-0 left-0 right-0 z-20">
             <div className="max-w-3xl mx-auto relative group">
               <div className="relative flex items-center bg-white border border-black/15 rounded-full pr-2 pl-5 sm:pl-6 py-1.5 focus-within:border-black focus-within:ring-1 focus-within:ring-black shadow-[0_10px_35px_rgba(0,0,0,0.08)] transition-all">
+                <label htmlFor="ai-input" className="sr-only">Message FitForge AI</label>
                 <input
+                  id="ai-input"
                   type="text"
-                  placeholder="Message FitForge AI..."
+                  maxLength={1000}
+                  placeholder={remainingToday === 0 ? 'Daily limit reached' : 'Message FitForge AI...'}
                   value={input}
+                  disabled={locked || remainingToday === 0}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleSendMessage(input)}
                   className="w-full bg-transparent py-2.5 sm:py-3 text-sm sm:text-[15px] text-neutral-950 placeholder:text-neutral-400 focus:outline-none font-medium"
@@ -449,7 +464,7 @@ export default function AIAssistantPage() {
                 <motion.button
                   whileTap={{ scale: 0.92 }}
                   onClick={() => handleSendMessage(input)}
-                  disabled={isLoading || !input.trim()}
+                  disabled={isLoading || !input.trim() || locked || remainingToday === 0}
                   className="p-3 min-w-[42px] min-h-[42px] flex items-center justify-center bg-black hover:bg-neutral-800 disabled:bg-neutral-100 disabled:text-neutral-400 text-white rounded-full transition-all shadow-md disabled:shadow-none cursor-pointer shrink-0"
                   aria-label="Send message"
                 >
@@ -457,8 +472,9 @@ export default function AIAssistantPage() {
                 </motion.button>
               </div>
               <div className="text-center mt-2.5">
-                <span className="text-[11px] font-medium text-neutral-400">
-                  FitForge AI can make mistakes. Verify important information.
+                <span className="text-xs font-medium text-neutral-400">
+                  {remainingToday != null && `${remainingToday} ${remainingToday === 1 ? 'message' : 'messages'} left today · `}
+                  FitForge AI can make mistakes. Check important information with your coach.
                 </span>
               </div>
             </div>

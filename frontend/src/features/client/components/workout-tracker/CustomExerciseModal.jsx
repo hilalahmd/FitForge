@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import Modal from '../../../../shared/components/Modal'
-import API from '../../../../shared/utils/api'
+import { apiClient, errorMessage } from '../../../../shared/utils/api'
 
 const MUSCLES = ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core', 'Full Body', 'Cardio', 'Other']
 const EQUIPMENTS = ['Barbell', 'Dumbbell', 'Machine', 'Cable', 'Bodyweight', 'Kettlebell', 'Other']
@@ -14,31 +14,21 @@ export default function CustomExerciseModal({ isOpen, onClose, onExerciseCreated
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!name.trim()) {
-      setError('Please provide an exercise name')
+    const trimmed = name.trim()
+    if (trimmed.length < 2 || trimmed.length > 60) {
+      setError('The exercise name must be 2 to 60 characters.')
       return
     }
 
     try {
       setLoading(true)
       setError('')
-      const res = await fetch(`${API}/progress/exercises/custom`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: name.trim(), muscle, equipment }),
-        credentials: 'include'
-      })
-
-      const data = await res.json()
-      if (data.success) {
-        onExerciseCreated(data.exercise)
-        setName('')
-        onClose()
-      } else {
-        setError(data.message || 'Failed to create custom exercise')
-      }
+      const { data } = await apiClient.post('/progress/exercises/custom', { name: trimmed, muscle, equipment })
+      onExerciseCreated(data.exercise)
+      setName('')
+      onClose()
     } catch (err) {
-      setError('Connection error. Please try again.')
+      setError(errorMessage(err, 'Could not create that exercise.'))
     } finally {
       setLoading(false)
     }
@@ -48,18 +38,21 @@ export default function CustomExerciseModal({ isOpen, onClose, onExerciseCreated
     <Modal isOpen={isOpen} onClose={onClose} title="Create Custom Exercise">
       <form onSubmit={handleSubmit} className="space-y-5">
         {error && (
-          <div className="p-3 bg-red-50 border border-red-200 text-red-600 rounded-xl text-xs font-bold">
+          <div className="p-3 bg-red-50 border border-red-200 text-red-600 rounded-xl text-xs font-bold" role="alert">
             {error}
           </div>
         )}
 
         <div>
-          <label className="block text-[11px] font-bold text-ink-500 uppercase tracking-wider mb-2">
+          <label htmlFor="custom-exercise-name" className="block text-[11px] font-bold text-ink-500 uppercase tracking-wider mb-2">
             Exercise Name
           </label>
           <input
+            id="custom-exercise-name"
             type="text"
             required
+            minLength={2}
+            maxLength={60}
             placeholder="e.g. Incline Smith Machine Press"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -69,10 +62,11 @@ export default function CustomExerciseModal({ isOpen, onClose, onExerciseCreated
 
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-[11px] font-bold text-ink-500 uppercase tracking-wider mb-2">
+            <label htmlFor="custom-exercise-muscle" className="block text-[11px] font-bold text-ink-500 uppercase tracking-wider mb-2">
               Target Muscle
             </label>
             <select
+              id="custom-exercise-muscle"
               value={muscle}
               onChange={(e) => setMuscle(e.target.value)}
               className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-[#0B0B0C] transition-colors cursor-pointer"
@@ -84,10 +78,11 @@ export default function CustomExerciseModal({ isOpen, onClose, onExerciseCreated
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-ink-500 uppercase tracking-wider mb-2">
+            <label htmlFor="custom-exercise-equipment" className="block text-[11px] font-bold text-ink-500 uppercase tracking-wider mb-2">
               Equipment
             </label>
             <select
+              id="custom-exercise-equipment"
               value={equipment}
               onChange={(e) => setEquipment(e.target.value)}
               className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-[#0B0B0C] transition-colors cursor-pointer"

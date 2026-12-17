@@ -7,6 +7,7 @@ import Trainer from '../trainers/trainer.model.js'
 import { sessionUser } from '../auth/auth.controller.js'
 import { nextExpiry, effectiveTier } from '../../shared/security/plans.js'
 import { AppError, badRequest, notFound, conflict, forbidden } from '../../shared/http/errors.js'
+import { pushNotification } from '../../shared/services/notify.service.js'
 
 const T = mongoose.trusted
 
@@ -132,20 +133,15 @@ export const settlePayment = async ({ orderId, paymentId, via, owner, amountPais
     const claimEarn = await Payment.updateOne({ _id: payment._id, earningsCredited: false }, { $set: { earningsCredited: true, platformFee: fee, trainerEarning: earning } })
     if (claimEarn.modifiedCount) {
       await Trainer.updateOne({ _id: payment.trainer }, { $inc: { 'earnings.balance': earning, 'earnings.totalEarned': earning } })
-      try {
-        const { default: Notification } = await import('../notifications/notification.model.js')
-        const trainer = await Trainer.findById(payment.trainer).select('userId').lean()
-        if (trainer) {
-          await Notification.create({
+      const trainer = await Trainer.findById(payment.trainer).select('userId').lean()
+      if (trainer) {
+        await pushNotification({
             user: trainer.userId,
             title: 'New client payment',
             message: `A client bought your ${payment.planTier.replace('_', ' ')} plan for ₹${payment.amount.toLocaleString('en-IN')}. After the ${PLATFORM_COMMISSION * 100}% platform fee, ₹${earning.toLocaleString('en-IN')} was added to your balance.`,
             type: 'payment',
             link: '/trainer/earnings'
-          })
-        }
-      } catch (err) {
-        console.error('[payment] notification failed:', err?.message)
+        })
       }
     }
   }

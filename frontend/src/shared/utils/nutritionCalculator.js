@@ -47,19 +47,33 @@ export const calculateDynamicTargets = (user) => {
   let proteinPerKg = 1.8
   let fatPerKg = 1.0
 
-  if (userGoal.includes('muscle') || userGoal.includes('build')) {
-    targetCalories = tdee + 500
+  // Profile and diet generator store 'gain' | 'loss' | 'maintain'; older data uses free text.
+  if (userGoal === 'gain' || userGoal.includes('muscle') || userGoal.includes('build') || userGoal.includes('bulk')) {
+    targetCalories = tdee + Math.min(400, tdee * 0.15)
     proteinPerKg = 2.0 // High protein for building
     fatPerKg = 1.0
   } else if (userGoal.includes('loss') || userGoal.includes('lose') || userGoal.includes('cut')) {
-    targetCalories = tdee - 500
-    proteinPerKg = 2.2 // Higher protein to preserve muscle in deficit
+    // Moderate deficit: at most 20% of TDEE (and never more than 500 kcal)
+    targetCalories = tdee - Math.min(500, tdee * 0.2)
+    proteinPerKg = 2.0 // Higher protein to preserve muscle in deficit
     fatPerKg = 0.8 // Lower fat in deficit
   }
 
-  // Calculate Macros in Grams
-  const targetProtein = weight * proteinPerKg
-  const targetFat = weight * fatPerKg
+  // Never suggest an intake below common unsupervised minimums.
+  const floor = userGender === 'female' ? 1200 : 1500
+  targetCalories = Math.max(targetCalories, Math.min(floor, tdee))
+
+  // Calculate Macros in Grams; keep at least ~40% of calories for carbohydrate by trimming
+  // protein/fat proportionally on small calorie budgets.
+  let targetProtein = weight * proteinPerKg
+  let targetFat = weight * fatPerKg
+  const pfBudget = targetCalories * 0.6
+  const pfCals = targetProtein * 4 + targetFat * 9
+  if (pfCals > pfBudget) {
+    const scale = pfBudget / pfCals
+    targetProtein *= scale
+    targetFat *= scale
+  }
   
   // Carbs fill the remaining calories
   // Protein = 4 kcal/g, Fat = 9 kcal/g, Carb = 4 kcal/g

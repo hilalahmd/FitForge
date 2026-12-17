@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Calendar, Clock, Trophy, Trash2, ChevronDown, ChevronUp, TrendingUp } from 'lucide-react'
+import { Calendar, Trophy, Trash2, ChevronDown, ChevronUp, TrendingUp } from 'lucide-react'
+import { formatDay } from '../../utils/localDay'
 
 export default function PastWorkoutsFeed({ workouts = [], onDeleteWorkout, onViewExerciseHistory }) {
   const [expandedId, setExpandedId] = useState(null)
@@ -12,7 +13,7 @@ export default function PastWorkoutsFeed({ workouts = [], onDeleteWorkout, onVie
         <div className="w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center mx-auto text-gray-400 mb-2">
           <Calendar size={18} />
         </div>
-        <h4 className="text-sm font-bold text-ink-950 font-['Syne']">No Past Workouts</h4>
+        <h4 className="text-sm font-bold text-ink-950 font-syne">No Past Workouts</h4>
         <p className="text-xs text-gray-400 mt-0.5">
           Complete your first workout session to view your history log here.
         </p>
@@ -27,7 +28,7 @@ export default function PastWorkoutsFeed({ workouts = [], onDeleteWorkout, onVie
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between px-1">
-        <h3 className="text-base font-bold text-ink-950 font-['Syne']">Workout Log History</h3>
+        <h3 className="text-base font-bold text-ink-950 font-syne">Workout Log History</h3>
         <span className="text-xs text-gray-500 font-semibold">{safeWorkouts.length} sessions</span>
       </div>
 
@@ -42,29 +43,34 @@ export default function PastWorkoutsFeed({ workouts = [], onDeleteWorkout, onVie
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 text-[11px] text-gray-400 font-medium mb-0.5">
-                    <span>{w.date}</span>
+                    <span>{formatDay(w.date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}</span>
                     <span>•</span>
                     <span>{w.durationMinutes || 0}m</span>
                     <span>•</span>
                     <span className="font-semibold text-gray-600">{(w.totalVolume || 0).toLocaleString()} kg</span>
                   </div>
 
-                  <h4 className="text-sm font-bold text-ink-950 truncate font-['Syne']">
+                  <h4 className="text-sm font-bold text-ink-950 truncate font-syne">
                     {w.title}
                   </h4>
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0">
                   <button
+                    type="button"
                     onClick={() => onDeleteWorkout(w._id)}
-                    className="p-1.5 text-gray-300 hover:text-red-500 rounded-lg transition-colors cursor-pointer"
+                    className="p-1.5 text-gray-400 hover:text-red-500 rounded-lg transition-colors cursor-pointer"
                     title="Delete"
+                    aria-label={`Delete workout ${w.title}`}
                   >
                     <Trash2 size={14} />
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => toggleExpand(w._id)}
+                    aria-expanded={isExpanded}
+                    aria-label={isExpanded ? `Hide details of ${w.title}` : `Show details of ${w.title}`}
                     className="p-1.5 text-gray-400 hover:text-ink-950 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
                   >
                     {isExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}

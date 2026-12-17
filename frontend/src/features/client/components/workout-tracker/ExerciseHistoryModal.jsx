@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import Modal from '../../../../shared/components/Modal'
-import API from '../../../../shared/utils/api'
+import { apiClient, errorMessage } from '../../../../shared/utils/api'
 import { Calendar, Trophy, TrendingUp, Flame, Dumbbell, ChevronDown, Search } from 'lucide-react'
 
 export default function ExerciseHistoryModal({
@@ -17,45 +17,34 @@ export default function ExerciseHistoryModal({
   const [isSwitcherOpen, setIsSwitcherOpen] = useState(false)
   const [switcherSearch, setSwitcherSearch] = useState('')
 
-  // Sync prop changes
+  // Follow the exercise chosen by the parent (adjusting state during render, not in an effect)
+  const [syncedName, setSyncedName] = useState(exerciseName)
+  if (exerciseName !== syncedName) {
+    setSyncedName(exerciseName)
+    if (exerciseName) setCurrentExercise(exerciseName)
+  }
+
+  // Load the exercise's progression history
+  const [requested, setRequested] = useState(null)
+  const requestKey = isOpen && currentExercise ? currentExercise : null
+  if (requestKey !== requested) {
+    setRequested(requestKey)
+    setStats(null)
+    setError('')
+    setLoading(Boolean(requestKey))
+  }
+
   useEffect(() => {
-    if (exerciseName) {
-      setCurrentExercise(exerciseName)
-    }
-  }, [exerciseName])
+    if (!requestKey) return undefined
+    let alive = true
+    apiClient.get(`/progress/exercise-stats/${encodeURIComponent(requestKey.slice(0, 100))}`).then(
+      ({ data }) => { if (alive) { setStats(data.stats); setLoading(false) } },
+      (err) => { if (alive) { setError(errorMessage(err, 'Could not load this exercise history.')); setLoading(false) } }
+    )
+    return () => { alive = false }
+  }, [requestKey])
 
-  // Fetch exercise progression history from MongoDB
-  useEffect(() => {
-    if (!isOpen || !currentExercise) {
-      setStats(null)
-      setError('')
-      return
-    }
-
-    const fetchHistory = async () => {
-      try {
-        setLoading(true)
-        setError('')
-        const res = await fetch(`${API}/progress/exercise-stats/${encodeURIComponent(currentExercise)}`, {
-          credentials: 'include'
-        })
-        const data = await res.json()
-        if (data.success) {
-          setStats(data.stats)
-        } else {
-          setError(data.message || 'Could not load exercise history')
-        }
-      } catch (err) {
-        setError('Network error loading history')
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    fetchHistory()
-  }, [isOpen, currentExercise])
-
-  const historyList = stats?.history || []
+  const historyList = useMemo(() => stats?.history || [], [stats])
 
   // Helper to format date nicely
   const formatDate = (dateStr) => {
@@ -130,7 +119,7 @@ export default function ExerciseHistoryModal({
                 <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
                   Current Movement
                 </span>
-                <h3 className="text-sm sm:text-base font-black text-black font-['Syne'] truncate">
+                <h3 className="text-sm sm:text-base font-black text-black font-syne truncate">
                   {currentExercise || 'Select Exercise'}
                 </h3>
               </div>
@@ -140,6 +129,7 @@ export default function ExerciseHistoryModal({
               <button
                 type="button"
                 onClick={() => setIsSwitcherOpen(!isSwitcherOpen)}
+                aria-expanded={isSwitcherOpen}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-zinc-200 hover:border-black rounded-lg text-xs font-bold text-zinc-800 transition-colors cursor-pointer shrink-0"
               >
                 Change Movement
@@ -155,6 +145,7 @@ export default function ExerciseHistoryModal({
                 <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400" />
                 <input
                   type="text"
+                  aria-label="Search exercises"
                   placeholder="Search exercises..."
                   value={switcherSearch}
                   onChange={(e) => setSwitcherSearch(e.target.value)}
@@ -190,7 +181,7 @@ export default function ExerciseHistoryModal({
             <p className="text-xs text-zinc-400 font-medium">Loading progression logs...</p>
           </div>
         ) : error ? (
-          <div className="py-10 text-center text-xs text-red-500 font-medium bg-red-50/50 rounded-xl border border-red-200">
+          <div className="py-10 text-center text-xs text-red-500 font-medium bg-red-50/50 rounded-xl border border-red-200" role="alert">
             {error}
           </div>
         ) : (
@@ -201,7 +192,7 @@ export default function ExerciseHistoryModal({
                 <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1">
                   <Trophy size={11} className="text-amber-500 shrink-0" /> Max Weight
                 </span>
-                <p className="text-base sm:text-lg font-black text-black font-['Syne']">
+                <p className="text-base sm:text-lg font-black text-black font-syne">
                   {stats?.maxWeight || 0} <span className="text-xs font-normal text-zinc-500">kg</span>
                 </p>
               </div>
@@ -210,7 +201,7 @@ export default function ExerciseHistoryModal({
                 <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1">
                   <TrendingUp size={11} className="text-emerald-500 shrink-0" /> Est. 1RM
                 </span>
-                <p className="text-base sm:text-lg font-black text-black font-['Syne']">
+                <p className="text-base sm:text-lg font-black text-black font-syne">
                   {stats?.best1RM || 0} <span className="text-xs font-normal text-zinc-500">kg</span>
                 </p>
               </div>
@@ -219,7 +210,7 @@ export default function ExerciseHistoryModal({
                 <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1">
                   <Calendar size={11} className="text-zinc-500 shrink-0" /> Total Logged
                 </span>
-                <p className="text-base sm:text-lg font-black text-black font-['Syne']">
+                <p className="text-base sm:text-lg font-black text-black font-syne">
                   {stats?.timesPerformed || 0} <span className="text-xs font-normal text-zinc-500">sessions</span>
                 </p>
               </div>
@@ -228,7 +219,7 @@ export default function ExerciseHistoryModal({
                 <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1">
                   <Flame size={11} className="text-indigo-500 shrink-0" /> Peak Vol
                 </span>
-                <p className="text-base sm:text-lg font-black text-black font-['Syne'] truncate">
+                <p className="text-base sm:text-lg font-black text-black font-syne truncate">
                   {(stats?.bestVolume || 0).toLocaleString()} <span className="text-xs font-normal text-zinc-500">kg</span>
                 </p>
               </div>
@@ -238,7 +229,7 @@ export default function ExerciseHistoryModal({
             {chartSessions.length > 0 && (
               <div className="p-3.5 bg-zinc-50 border border-zinc-200 rounded-xl space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-zinc-700 flex items-center gap-1.5 font-['Syne']">
+                  <span className="font-bold text-zinc-700 flex items-center gap-1.5 font-syne">
                     <TrendingUp size={13} className="text-emerald-600" />
                     Overload Trajectory (Last {chartSessions.length} Sessions)
                   </span>
@@ -313,7 +304,7 @@ export default function ExerciseHistoryModal({
                   <div className="w-10 h-10 rounded-full bg-white border border-zinc-200 flex items-center justify-center mx-auto text-zinc-400">
                     <Calendar size={18} />
                   </div>
-                  <h5 className="text-sm font-bold text-black font-['Syne']">
+                  <h5 className="text-sm font-bold text-black font-syne">
                     No Past Sessions Logged
                   </h5>
                   <p className="text-xs text-zinc-500 max-w-sm mx-auto">
@@ -339,7 +330,7 @@ export default function ExerciseHistoryModal({
                         {/* Session Header */}
                         <div className="flex items-center justify-between gap-2 border-b border-zinc-100 pb-2">
                           <div className="flex items-center gap-2">
-                            <span className="text-xs font-black text-black font-['Syne']">
+                            <span className="text-xs font-black text-black font-syne">
                               {formatDate(session.date)}
                             </span>
                             {relativeTime && (

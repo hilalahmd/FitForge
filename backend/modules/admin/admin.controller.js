@@ -7,6 +7,7 @@ import { audit } from '../../shared/utils/audit.logger.js'
 import { escapeRegex } from '../../utils/escapeRegex.js'
 import { deleteUserData } from '../users/user.cleanup.js'
 import { disconnectUser } from '../../socket/index.js'
+import { pushNotification } from '../../shared/services/notify.service.js'
 import { effectiveTier } from '../../shared/security/plans.js'
 import { badRequest, forbidden, notFound, conflict } from '../../shared/http/errors.js'
 
@@ -15,14 +16,7 @@ const T = mongoose.trusted
 /** Fields an admin or manager may see about an account. Never secrets. */
 const USER_FIELDS = 'name email role status avatar subscriptionTier subscriptionExpiresAt assignedTrainer isVerified lastActive createdAt authProvider'
 
-const notify = async (userId, title, message, link) => {
-  try {
-    const { default: Notification } = await import('../notifications/notification.model.js')
-    await Notification.create({ user: userId, title, message, type: 'system', link })
-  } catch (err) {
-    console.error('[admin] notification failed:', err?.message)
-  }
-}
+const notify = (userId, title, message, link) => pushNotification({ user: userId, title, message, type: 'system', link })
 
 // ── Coach applications ───────────────────────────────────────────────────
 
@@ -61,7 +55,7 @@ export const rejectTrainer = async (req, res) => {
     status: 'rejected', rejectionReason: reason, reviewedBy: req.user._id, reviewedAt: new Date()
   }, 'Only pending applications can be rejected')
   await audit(req, 'REJECT_TRAINER', { model: 'Trainer', id: trainer._id, label: trainer.userId?.email }, `Rejected application. Reason: ${reason}`)
-  await notify(trainer.userId?._id, 'Application needs changes', `Your coach application was not approved: ${reason}. You can update it and resubmit.`, '/trainer/resubmit')
+  await notify(trainer.userId?._id, 'Application needs changes', `Your coach application was not approved: ${reason}. You can update it and resubmit.`, '/auth/trainer-resubmit')
   res.json({ success: true, message: 'Application rejected', trainer })
 }
 
@@ -70,6 +64,8 @@ export const suspendTrainer = async (req, res) => {
   const trainer = await transition(req.params.id, ['approved'], {
     status: 'suspended', reason, suspendedBy: req.user._id, suspendedAt: new Date()
   }, 'Only approved coaches can be suspended')
+  // End every session of the coach's account (login is refused while suspended).
+  await User.updateOne({ _id: trainer.userId?._id }, { $inc: { tokenVersion: 1 } })
   disconnectUser(req.io, trainer.userId?._id)
   await audit(req, 'SUSPEND_TRAINER', { model: 'Trainer', id: trainer._id, label: trainer.userId?.email }, `Suspended coach. Reason: ${reason}`)
   res.json({ success: true, message: 'Coach suspended', trainer })
@@ -182,7 +178,7 @@ export const getAllUsers = async (req, res) => {
     filter.$or = [{ name: T({ $regex: rx, $options: 'i' }) }, { email: T({ $regex: rx, $options: 'i' }) }]
   }
   const [users, totalRecords] = await Promise.all([
-    User.find(filter).select(USER_FIELDS).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+    User.find(filter).select(USER_FIELDS).populate('assignedTrainer', 'name').sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
     User.countDocuments(filter)
   ])
   for (const u of users) u.activeTier = effectiveTier(u)

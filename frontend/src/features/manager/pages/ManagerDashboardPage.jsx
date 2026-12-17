@@ -1,257 +1,159 @@
-import { useState, useEffect } from 'react'
-import { AlertCircle, Clock, Search, Bell, Send, UserX, X, CheckCircle, ChevronRight } from 'lucide-react'
-import { useAuth } from '../../../shared/context/AuthContext'
-import { useNavigate, Link } from 'react-router-dom'
-import API from '../../../shared/utils/api'
-import { PageHeader, LabelBox, StatTile, StatusPill } from '../../../shared/components/EditorialPrimitives'
+import { useState } from 'react'
+import { Send, ChevronRight } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { PageHeader, StatTile } from '../../../shared/components/EditorialPrimitives'
 import Card from '../../../shared/components/Card'
-import Modal from '../../../shared/components/Modal'
 import Button from '../../../shared/components/Button'
-import { Input, Textarea } from '../../../shared/components/Input'
+import Avatar from '../../../shared/components/Avatar'
+import Skeleton, { SkeletonStat } from '../../../shared/components/Skeleton'
+import { useApiData } from '../../admin/utils/useApiData'
+import { formatDate, timeAgo } from '../../admin/utils/format'
+import NotifyModal from '../../admin/components/NotifyModal'
+import ErrorPanel from '../../admin/components/ErrorPanel'
+
+const INACTIVE_LIMIT = 20 // the API returns at most 20 inactive clients
 
 export default function ManagerDashboardPage() {
-  const [stats, setStats] = useState({
-    pendingReportsCount: 0,
-    recentReports: [],
-    inactiveUsers: [],
-    trainerStats: { pending: 0, approved: 0, rejected: 0 }
-  })
-  const [loading, setLoading] = useState(true)
-  const { user } = useAuth()
   const navigate = useNavigate()
-  
-  // Notification Modal State
-  const [showNotifyModal, setShowNotifyModal] = useState(false)
-  const [notifyUser, setNotifyUser] = useState(null)
-  const [notifyTitle, setNotifyTitle] = useState('We miss you at FitForge!')
-  const [notifyBody, setNotifyBody] = useState('Come back and crush your fitness goals. Your coach is waiting!')
-  const [isSending, setIsSending] = useState(false)
-  const [notificationSuccess, setNotificationSuccess] = useState(false)
+  const { data: stats, error, loading, reload } = useApiData('/managers/dashboard')
+  const [notifyTarget, setNotifyTarget] = useState(null)
 
-  useEffect(() => {
-    fetchStats()
-  }, [])
-
-  const fetchStats = async () => {
-    try {
-      const res = await fetch(`${API}/managers/dashboard`, { credentials: 'include' })
-      const data = await res.json()
-      if (res.ok) {
-        setStats(data)
-      }
-    } catch (error) {
-      console.error('Failed to fetch dashboard stats', error)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handleNotifyClick = (targetUser) => {
-    setNotifyUser(targetUser)
-    setNotificationSuccess(false)
-    setShowNotifyModal(true)
-  }
-
-  const handleSendNotification = async (e) => {
-    e.preventDefault()
-    setIsSending(true)
-    try {
-      const res = await fetch(`${API}/managers/notify`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
-          userId: notifyUser._id,
-          title: notifyTitle,
-          body: notifyBody
-        })
-      })
-      if (res.ok) {
-        setNotificationSuccess(true)
-        setTimeout(() => setShowNotifyModal(false), 1200)
-      }
-    } catch (err) {
-      console.error(err)
-    } finally {
-      setIsSending(false)
-    }
-  }
+  const inactive = stats?.inactiveUsers || []
+  const recentReports = stats?.recentReports || []
+  const inactiveCount = inactive.length >= INACTIVE_LIMIT ? `${INACTIVE_LIMIT}+` : String(inactive.length)
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8 font-['Inter_Tight'] text-[#0B0B0C] pb-12">
+    <div className="max-w-7xl mx-auto space-y-8 font-sans text-[#0B0B0C] pb-12">
       <PageHeader
         eyebrow="SUPERVISORY COMMAND"
         title="Manager Desk"
-        subtitle="Operations monitoring, compliance complaints, trainer queues, and client retention."
+        subtitle="Open reports, the coach application queue, and clients who have gone quiet."
       />
 
-      {/* 4 Stat Tiles */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-        <StatTile
-          label="Pending Incident Reports"
-          value={loading ? '...' : stats.pendingReportsCount}
-          meta="REQUIRES AUDIT"
-        />
-        <StatTile
-          label="Pending Coach Applications"
-          value={loading ? '...' : (stats.trainerStats?.pending || 0)}
-          meta="GATEWAY QUEUE"
-        />
-        <StatTile
-          label="Active Verified Coaches"
-          value={loading ? '...' : (stats.trainerStats?.approved || 0)}
-          meta="ON DUTY"
-        />
-        <StatTile
-          label="At-Risk Inactive Clients"
-          value={loading ? '...' : (stats.inactiveUsers?.length || 0)}
-          meta="RE-ENGAGE"
-        />
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
-        {/* Recent Reports Queue */}
-        <Card className="p-6 sm:p-8 space-y-6">
-          <div className="flex items-center justify-between border-b border-black/10 pb-4">
-            <div>
-              <span className="text-[10px] font-bold uppercase tracking-widest text-[#55595F]">INCIDENT AUDIT</span>
-              <h3 className="text-lg font-bold text-[#0B0B0C]">Flagged Reports</h3>
-            </div>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => navigate('/manager/reports')}
-              className="text-xs"
-            >
-              All Reports <ChevronRight size={14} />
-            </Button>
+      {error ? (
+        <ErrorPanel error={error} title="Could not load the dashboard" onRetry={reload} />
+      ) : (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+            {loading ? (
+              <>
+                <SkeletonStat />
+                <SkeletonStat />
+                <SkeletonStat />
+                <SkeletonStat />
+              </>
+            ) : (
+              <>
+                <StatTile label="Open reports" value={stats.pendingReportsCount || 0} subtext="Waiting for a decision" />
+                <StatTile label="Coach applications" value={stats.trainerStats?.pending || 0} subtext="Waiting for review" />
+                <StatTile
+                  label="Approved coaches"
+                  value={stats.trainerStats?.approved || 0}
+                  subtext={stats.trainerStats?.suspended ? `${stats.trainerStats.suspended} suspended` : 'None suspended'}
+                />
+                <StatTile label="Inactive clients" value={inactiveCount} subtext="No activity for 10+ days" />
+              </>
+            )}
           </div>
 
-          {loading ? (
-            <p className="text-sm text-[#55595F] text-center py-8">Loading reports...</p>
-          ) : (!stats.recentReports || stats.recentReports.length === 0) ? (
-            <div className="text-center py-12 space-y-2">
-              <p className="text-sm font-bold text-[#0B0B0C]">Clean record</p>
-              <p className="text-xs text-[#55595F]">No pending client complaints or trainer violations logged.</p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {stats.recentReports.slice(0, 5).map((r) => (
-                <div key={r._id} className="p-4 rounded-2xl glass-l1 border border-black/10 flex items-center justify-between">
-                  <div>
-                    <p className="font-bold text-sm text-[#0B0B0C]">{r.reason || 'Client Grievance'}</p>
-                    <p className="text-xs text-[#55595F]">Reported by {r.reportedBy?.name || 'Client'}</p>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => navigate('/manager/reports')}
-                    className="text-xs py-1.5 px-3"
-                  >
-                    Investigate
-                  </Button>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
+            <Card className="p-6 sm:p-8 space-y-6">
+              <div className="flex items-center justify-between border-b border-black/10 pb-4">
+                <div>
+                  <span className="text-[12px] font-bold uppercase tracking-widest text-[#55595F]">OPEN REPORTS</span>
+                  <h3 className="text-lg font-bold text-[#0B0B0C]">Latest reports about coaches</h3>
                 </div>
-              ))}
-            </div>
-          )}
-        </Card>
+                <Button size="sm" variant="secondary" onClick={() => navigate('/manager/reports')} className="text-xs">
+                  All reports <ChevronRight size={14} aria-hidden="true" />
+                </Button>
+              </div>
 
-        {/* Inactive Clients Retention Queue */}
-        <Card className="p-6 sm:p-8 space-y-6">
-          <div className="flex items-center justify-between border-b border-black/10 pb-4">
-            <div>
-              <span className="text-[10px] font-bold uppercase tracking-widest text-[#55595F]">RETENTION PIPELINE</span>
-              <h3 className="text-lg font-bold text-[#0B0B0C]">Inactive Members (14+ Days)</h3>
-            </div>
-            <span className="text-xs font-bold text-[#55595F]">
-              {stats.inactiveUsers?.length || 0} Clients
-            </span>
-          </div>
-
-          {loading ? (
-            <p className="text-sm text-[#55595F] text-center py-8">Auditing activity records...</p>
-          ) : (!stats.inactiveUsers || stats.inactiveUsers.length === 0) ? (
-            <div className="text-center py-12 space-y-2">
-              <p className="text-sm font-bold text-[#0B0B0C]">High Engagement</p>
-              <p className="text-xs text-[#55595F]">All active clients have logged sessions within the past fortnight.</p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {stats.inactiveUsers.slice(0, 5).map((u) => (
-                <div key={u._id} className="p-4 rounded-2xl glass-l1 border border-black/10 flex items-center justify-between">
-                  <div>
-                    <p className="font-bold text-sm text-[#0B0B0C]">{u.name}</p>
-                    <p className="text-xs text-[#55595F]">{u.email}</p>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    onClick={() => handleNotifyClick(u)}
-                    className="text-xs py-1.5 px-3 flex items-center gap-1.5"
-                  >
-                    <Send size={12} /> Ping Client
-                  </Button>
+              {loading ? (
+                <div className="space-y-3">
+                  <Skeleton className="h-16" />
+                  <Skeleton className="h-16" />
+                  <Skeleton className="h-16" />
                 </div>
-              ))}
-            </div>
-          )}
-        </Card>
-      </div>
+              ) : recentReports.length === 0 ? (
+                <div className="text-center py-12 space-y-2">
+                  <p className="text-sm font-bold text-[#0B0B0C]">No open reports</p>
+                  <p className="text-xs text-[#55595F]">Nothing is waiting for review.</p>
+                </div>
+              ) : (
+                <ul className="space-y-3">
+                  {recentReports.map((r) => (
+                    <li key={r._id} className="p-4 rounded-2xl glass-l1 border border-black/10 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-bold text-sm text-[#0B0B0C]">{r.reason}</p>
+                        <p className="text-xs text-[#55595F]">
+                          About {r.reportedTrainer?.userId?.name || 'a coach'} · from {r.reporter?.name || 'a client'} · {formatDate(r.createdAt)}
+                        </p>
+                      </div>
+                      <Button size="sm" variant="secondary" onClick={() => navigate('/manager/reports')} className="text-xs py-1.5 px-3 shrink-0">
+                        Review
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
 
-      {/* Re-engagement Notification Modal */}
-      <Modal
-        isOpen={showNotifyModal}
-        onClose={() => setShowNotifyModal(false)}
-        title="Send Re-engagement Reminder"
-      >
-        {notificationSuccess ? (
-          <div className="py-8 text-center space-y-2">
-            <div className="w-12 h-12 rounded-full bg-black/5 border border-black/10 flex items-center justify-center mx-auto text-[#067647]">
-              <CheckCircle size={24} />
-            </div>
-            <p className="font-bold text-sm text-[#0B0B0C]">Notification Transmitted</p>
-            <p className="text-xs text-[#55595F]">Direct push message sent to {notifyUser?.name}.</p>
+            <Card className="p-6 sm:p-8 space-y-6">
+              <div className="flex items-center justify-between border-b border-black/10 pb-4">
+                <div>
+                  <span className="text-[12px] font-bold uppercase tracking-widest text-[#55595F]">RETENTION</span>
+                  <h3 className="text-lg font-bold text-[#0B0B0C]">Inactive clients (10+ days)</h3>
+                </div>
+                {!loading && <span className="text-xs font-bold text-[#55595F]">{inactiveCount} clients</span>}
+              </div>
+
+              {loading ? (
+                <div className="space-y-3">
+                  <Skeleton className="h-16" />
+                  <Skeleton className="h-16" />
+                  <Skeleton className="h-16" />
+                </div>
+              ) : inactive.length === 0 ? (
+                <div className="text-center py-12 space-y-2">
+                  <p className="text-sm font-bold text-[#0B0B0C]">No inactive clients</p>
+                  <p className="text-xs text-[#55595F]">Every client has been active in the last 10 days.</p>
+                </div>
+              ) : (
+                <ul className="space-y-3 max-h-[28rem] overflow-y-auto pr-1">
+                  {inactive.map((u) => (
+                    <li key={u._id} className="p-4 rounded-2xl glass-l1 border border-black/10 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <Avatar name={u.name} size="sm" />
+                        <div className="min-w-0">
+                          <p className="font-bold text-sm text-[#0B0B0C] truncate">{u.name}</p>
+                          <p className="text-xs text-[#55595F] truncate">Last active: {timeAgo(u.lastActive)} · {u.email}</p>
+                        </div>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onClick={() => setNotifyTarget({ _id: u._id, name: u.name })}
+                        className="text-xs py-1.5 px-3 flex items-center gap-1.5 shrink-0"
+                        aria-label={`Send a notification to ${u.name}`}
+                      >
+                        <Send size={12} aria-hidden="true" /> Notify
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
           </div>
-        ) : (
-          <form onSubmit={handleSendNotification} className="space-y-4">
-            <p className="text-xs text-[#55595F]">
-              Send an encouraging motivational nudge to {notifyUser?.name}.
-            </p>
+        </>
+      )}
 
-            <Input
-              label="Subject Line"
-              value={notifyTitle}
-              onChange={(e) => setNotifyTitle(e.target.value)}
-              required
-            />
-
-            <Textarea
-              label="Notification Body"
-              rows={3}
-              value={notifyBody}
-              onChange={(e) => setNotifyBody(e.target.value)}
-              required
-            />
-
-            <div className="flex justify-end gap-3 pt-2">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => setShowNotifyModal(false)}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                disabled={isSending}
-              >
-                {isSending ? 'Transmitting...' : 'Dispatch Notification'}
-              </Button>
-            </div>
-          </form>
-        )}
-      </Modal>
+      <NotifyModal
+        isOpen={Boolean(notifyTarget)}
+        target={notifyTarget}
+        onClose={() => setNotifyTarget(null)}
+        defaultTitle="We miss you at FitForge"
+        defaultBody="It has been a while since your last visit. Log a workout or check in with your coach today."
+      />
     </div>
   )
 }

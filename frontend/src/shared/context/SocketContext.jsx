@@ -1,129 +1,82 @@
-import React, { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 import { io } from 'socket.io-client'
 import { useAuth } from './AuthContext'
 import API from '../utils/api'
 
-const SocketContext = createContext()
-
+const SocketContext = createContext(null)
 export const useSocket = () => useContext(SocketContext)
 
-// ── Browser Notification Permission ─────────────────────────────────────────
-// One-time request when app loads — browser shows "Allow/Block" popup
-const requestNotificationPermission = async () => {
-  if (!('Notification' in window)) return false
-  if (Notification.permission === 'granted') return true
-  if (Notification.permission === 'denied') return false
-  const permission = await Notification.requestPermission()
-  return permission === 'granted'
+/**
+ * Where the realtime server lives:
+ * - VITE_SOCKET_URL if set (e.g. https://api.example.com for WebSocket transport);
+ * - otherwise the API's origin when VITE_API_URL is absolute (local development);
+ * - otherwise this site's own origin, where /socket.io is proxied to the API.
+ */
+const socketUrl = () => {
+  if (import.meta.env.VITE_SOCKET_URL) return import.meta.env.VITE_SOCKET_URL
+  if (/^https?:\/\//.test(API)) return new URL(API).origin
+  return undefined
 }
 
-// ── Show Browser Notification ────────────────────────────────────────────────
-// Only shows when tab is NOT focused (user on another tab/window)
-const showMessageNotification = (senderName, messageText, onClickPath) => {
-  if (document.hasFocus()) return                    // User already watching — skip
-  if (Notification.permission !== 'granted') return  // No permission — skip
+/** Browser notifications are shown only if the user turned them on in Settings and allowed them. */
+const canNotify = (user) =>
+  Boolean(user?.notificationPrefs?.push) && typeof Notification !== 'undefined' && Notification.permission === 'granted'
 
-  const notification = new Notification(`💬 ${senderName}`, {
-    body: messageText.length > 80
-      ? messageText.substring(0, 80) + '...'
-      : messageText,
-    icon: '/logo.png',
-    tag: `chat-${senderName}`,   // Stack per-sender — no spam
-    requireInteraction: false,
-  })
-
-  notification.onclick = () => {
-    window.focus()
-    if (onClickPath) window.location.href = onClickPath
-    notification.close()
-  }
-
-  setTimeout(() => notification.close(), 5000)
+/** Asks the browser for permission. Call this only from a user action (the Settings toggle). */
+export const requestNotificationPermission = async () => {
+  if (typeof Notification === 'undefined') return 'unsupported'
+  if (Notification.permission !== 'default') return Notification.permission
+  return Notification.requestPermission()
 }
 
-// ── Show Booking Notification ────────────────────────────────────────────────
-const showBookingNotification = (title, body) => {
-  if (Notification.permission !== 'granted') return
-  const n = new Notification(title, {
-    body,
-    icon: '/logo.png',
-    tag: 'booking-notification',
-    requireInteraction: false,
-  })
+const notify = (title, body, path) => {
+  if (document.hasFocus()) return
+  const n = new Notification(title, { body: body.length > 100 ? `${body.slice(0, 100)}…` : body, icon: '/favicon.svg', tag: path || title })
+  n.onclick = () => { window.focus(); if (path) window.location.assign(path); n.close() }
   setTimeout(() => n.close(), 6000)
 }
 
 export const SocketProvider = ({ children }) => {
   const [socket, setSocket] = useState(null)
   const { user } = useAuth()
+  const userId = user?._id
+  const role = user?.role
 
-  // Request browser notification permission once on mount
+  // The server identifies the user from the session cookie; reconnect only when the account changes.
   useEffect(() => {
-    requestNotificationPermission()
-  }, [])
+    if (!userId || role === 'manager') return undefined
+    const s = io(socketUrl(), { withCredentials: true, transports: ['polling', 'websocket'] })
+    // Publishing the connection created for this account is the effect's purpose (external system sync).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSocket(s)
+    return () => {
+      s.disconnect()
+      setSocket(null)
+    }
+  }, [userId, role])
 
-  // Only reconnect when the user's ID changes (login/logout), not on every user object update.
-  // WHY: if we depend on the full `user` object, any field update (e.g. subscriptionTier)
-  //      causes the socket to disconnect and reconnect, interrupting live messages.
+  // Optional browser notifications (off by default).
   useEffect(() => {
-    if (!user?._id) return
+    if (!socket || !canNotify(user)) return undefined
+    const isCoach = user.role === 'trainer' || user.role === 'wellness_coach'
+    const onMessage = (m) => {
+      if (user.notificationPrefs?.messages === false) return
+      notify(m.senderName || 'New message', m.text || 'Sent you a message', `${isCoach ? '/trainer/chat' : '/dashboard/chat'}/${m.senderId}`)
+    }
+    const onAccepted = (b) => user.notificationPrefs?.sessionReminders !== false && notify('Session confirmed', b.message || 'Your coach accepted your booking.', '/dashboard/schedule')
+    const onRejected = (b) => user.notificationPrefs?.sessionReminders !== false && notify('Booking declined', b.reason || b.message || 'Your coach declined the booking.', '/dashboard/schedule')
+    const onRequested = (b) => notify('New booking request', `${b.clientName || 'A client'} asked for a session.`, '/trainer/schedule')
+    socket.on('receive_message', onMessage)
+    socket.on('booking_accepted', onAccepted)
+    socket.on('booking_rejected', onRejected)
+    socket.on('booking_requested', onRequested)
+    return () => {
+      socket.off('receive_message', onMessage)
+      socket.off('booking_accepted', onAccepted)
+      socket.off('booking_rejected', onRejected)
+      socket.off('booking_requested', onRequested)
+    }
+  }, [socket, user])
 
-    const socketUrl = API.replace('/api', '')
-    const newSocket = io(socketUrl, {
-      withCredentials: true
-    })
-    setSocket(newSocket)
-
-    newSocket.on('connect', () => {
-      newSocket.emit('setup_user', user._id)
-    })
-
-    // ── Chat Message Notification ────────────────────────────────────────────
-    // Global listener — works on ANY page, not just ChatWindowPage
-    // ChatWindowPage handles its own receive_message to add message to UI.
-    // Here we ONLY handle the browser notification part.
-    newSocket.on('receive_message', (data) => {
-      // Don't pop up browser notifications if the user is already viewing this chat in focus
-      if (document.hasFocus() && data.senderId && window.location.pathname.includes(data.senderId)) {
-        return
-      }
-
-      const senderName = data.senderName || 'New Message'
-      const messageText = data.text || 'Sent you a message'
-
-      // Build the correct chat path based on role
-      const isTrainer = user.role === 'trainer' || user.role === 'wellness_coach'
-      const chatPath = `${isTrainer ? '/trainer/chat' : '/dashboard/chat'}/${data.senderId}`
-
-      showMessageNotification(senderName, messageText, chatPath)
-    })
-
-    // ── Booking Rejected Notification ────────────────────────────────────────
-    newSocket.on('booking_rejected', (data) => {
-      if (!document.hasFocus()) {
-        showBookingNotification(
-          '❌ Booking Request Rejected',
-          data.reason || 'Your booking was rejected. You have one free rebook.'
-        )
-      }
-    })
-
-    // ── Booking Accepted Notification ────────────────────────────────────────
-    newSocket.on('booking_accepted', (data) => {
-      if (!document.hasFocus()) {
-        showBookingNotification(
-          '✅ Booking Accepted!',
-          data.message || 'Your training session is confirmed!'
-        )
-      }
-    })
-
-    return () => newSocket.disconnect()
-  }, [user?._id]) // Only reconnect when user ID changes, not on every user object update
-
-  return (
-    <SocketContext.Provider value={socket}>
-      {children}
-    </SocketContext.Provider>
-  )
+  return <SocketContext.Provider value={socket}>{children}</SocketContext.Provider>
 }

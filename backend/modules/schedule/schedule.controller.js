@@ -5,6 +5,7 @@ import Trainer from '../trainers/trainer.model.js'
 import { authorizeVideoRoom } from './videoAccess.js'
 import { zonedToUtc, dayIn, dayRange, addDays, DEFAULT_TZ } from '../../shared/time.js'
 import { AppError, badRequest, forbidden, notFound, conflict } from '../../shared/http/errors.js'
+import { pushNotification } from '../../shared/services/notify.service.js'
 
 const T = mongoose.trusted
 const MAX_ACTIVE_BOOKINGS = 3
@@ -106,6 +107,7 @@ export const cancelSlot = async (req, res) => {
   await SlotBooking.updateMany({ slotId: slot._id, status: T({ $in: ACTIVE }) }, { $set: { status: 'rejected', rejectionReason: reason } })
   for (const b of affected) {
     req.io.to(String(b.clientId)).emit('booking_rejected', { bookingId: b._id, slotId: slot._id, reason, message: 'Your coach cancelled a session you booked.' })
+    await pushNotification({ user: b.clientId, title: 'Session cancelled', message: `Your coach cancelled a session you booked. Reason: ${reason}`, type: 'booking', link: '/dashboard/schedule' })
   }
   res.json({ success: true, message: 'Slot cancelled', affectedBookings: affected.length })
 }
@@ -131,7 +133,8 @@ export const getIncomingBookings = async (req, res) => {
     .sort({ createdAt: -1 })
     .limit(200)
     .lean()
-  res.json({ success: true, count: bookings.length, data: bookings.filter(b => b.slotId) })
+  const data = bookings.filter(b => b.slotId)
+  res.json({ success: true, count: data.length, data })
 }
 
 /**
@@ -158,8 +161,10 @@ export const respondToBooking = async (req, res) => {
       { updatePipeline: true }
     )
     req.io.to(String(booking.clientId)).emit('booking_rejected', { bookingId: booking._id, slotId: booking.slotId, reason: rejectionReason, message: 'Your booking request was declined.' })
+    await pushNotification({ user: booking.clientId, title: 'Booking declined', message: `Your coach declined your session request. Reason: ${rejectionReason}`, type: 'booking', link: '/dashboard/schedule' })
   } else {
     req.io.to(String(booking.clientId)).emit('booking_accepted', { bookingId: booking._id, slotId: booking.slotId, message: 'Your session booking was accepted.' })
+    await pushNotification({ user: booking.clientId, title: 'Session confirmed', message: 'Your coach accepted your session request.', type: 'booking', link: '/dashboard/schedule' })
   }
   res.json({ success: true, message: `Booking ${next}`, data: booking })
 }
@@ -242,6 +247,7 @@ export const requestBooking = async (req, res) => {
   }
 
   req.io.to(String(slot.trainerId)).emit('booking_requested', { bookingId: booking._id, slotId, clientName: req.user.name })
+  await pushNotification({ user: slot.trainerId, title: 'New session request', message: `${req.user.name} asked to join one of your sessions.`, type: 'booking', link: '/trainer/schedule' })
   res.status(201).json({ success: true, message: 'Booking requested. Your coach will confirm it.', data: booking })
 }
 
@@ -253,7 +259,8 @@ export const getMyBookings = async (req, res) => {
     .sort({ createdAt: -1 })
     .limit(100)
     .lean()
-  res.json({ success: true, count: bookings.length, data: bookings.filter(b => b.slotId) })
+  const data = bookings.filter(b => b.slotId)
+  res.json({ success: true, count: data.length, data })
 }
 
 /** PATCH /api/schedule/bookings/:bookingId/cancel — pending or accepted, before the session starts. */
@@ -275,6 +282,7 @@ export const cancelBooking = async (req, res) => {
     { updatePipeline: true }
   )
   req.io.to(String(booking.trainerId)).emit('booking_cancelled', { bookingId: booking._id, slotId: booking.slotId })
+  await pushNotification({ user: booking.trainerId, title: 'Booking cancelled', message: `${req.user.name} cancelled their session booking.`, type: 'booking', link: '/trainer/schedule' })
   res.json({ success: true, message: 'Booking cancelled', data: booking })
 }
 

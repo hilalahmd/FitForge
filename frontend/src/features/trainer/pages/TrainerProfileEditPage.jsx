@@ -1,90 +1,145 @@
-import { useState, useEffect, useRef } from 'react'
-import { Camera, Plus, X, Upload, Check } from 'lucide-react'
-import API from '../../../shared/utils/api'
+import { useState, useEffect, useRef, useCallback } from 'react'
+import { Link } from 'react-router-dom'
+import { Camera, Plus, X, ExternalLink } from 'lucide-react'
+import { apiClient, errorMessage } from '../../../shared/utils/api'
 import { useAuth } from '../../../shared/context/AuthContext'
-import { PageHeader, LabelBox, MetaCorner } from '../../../shared/components/EditorialPrimitives'
+import { useToast } from '../../../shared/context/ToastContext'
+import { PageHeader } from '../../../shared/components/EditorialPrimitives'
+import Avatar from '../../../shared/components/Avatar'
+import Button from '../../../shared/components/Button'
+import Skeleton from '../../../shared/components/Skeleton'
+import { Input, Select, Textarea } from '../../../shared/components/Input'
+import LoadError from '../components/LoadError'
+
+// Limits from PUT /trainers/profile and the platform plan minimums.
+const MIN_PRICE = { wellness: 999, personal: 2499 }
+const MAX_PRICE = 100000
+const MAX_SPECIALTIES = 12
+const MAX_LANGUAGES = 10
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const LANGUAGE_OPTIONS = ['English', 'Hindi', 'Malayalam', 'Tamil', 'Kannada', 'Telugu', 'Marathi', 'Bengali', 'Gujarati', 'Punjabi', 'Urdu', 'Arabic']
 
 export default function TrainerProfileEditPage() {
   const { user } = useAuth()
+  const toast = useToast()
+  const isTrainer = user?.role === 'trainer' // wellness coaches sell only the Wellness plan
+
+  const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(null)
+  const [reloadKey, setReloadKey] = useState(0)
   const [saving, setSaving] = useState(false)
-  const [message, setMessage] = useState('')
+  const [formError, setFormError] = useState('')
 
   const [bio, setBio] = useState('')
+  const [experience, setExperience] = useState('')
   const [tags, setTags] = useState([])
   const [newTag, setNewTag] = useState('')
+  const [languages, setLanguages] = useState([])
   const [wellnessPrice, setWellnessPrice] = useState('')
   const [personalPrice, setPersonalPrice] = useState('')
-  const [languages, setLanguages] = useState([])
-  
-  const [profilePhotoUrl, setProfilePhotoUrl] = useState('')
+
   const [selectedFile, setSelectedFile] = useState(null)
   const [previewUrl, setPreviewUrl] = useState(null)
-  
   const fileInputRef = useRef(null)
 
-  useEffect(() => {
-    const fetchProfile = async () => {
-      try {
-        setLoading(true)
-        const res = await fetch(`${API}/trainers/me/profile`, {
-          credentials: 'include'
-        })
-        if (!res.ok) {
-          if (res.status === 404) return
-          throw new Error('Failed to load profile')
-        }
-        const data = await res.json()
-
-        setBio(data.bio || '')
-        setTags(data.specialties || [])
-        setLanguages(data.languagesSpoken || [])
-        setWellnessPrice(data.pricing?.wellnessMonthly || '')
-        setPersonalPrice(data.pricing?.personalTrainingMonthly || '')
-        setProfilePhotoUrl(data.profilePhoto || '')
-      } catch (err) {
-        setMessage(err.message)
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    fetchProfile()
+  const applyProfile = useCallback((data) => {
+    setProfile(data)
+    setBio(data.bio || '')
+    setExperience(data.experience != null ? String(data.experience) : '')
+    setTags(data.specialties || [])
+    setLanguages(data.languagesSpoken || [])
+    // rawPricing is what the coach set; pricing is what clients see (raised to the platform minimum).
+    setWellnessPrice(String(data.rawPricing?.wellnessMonthly || data.pricing?.wellnessMonthly || MIN_PRICE.wellness))
+    setPersonalPrice(String(data.rawPricing?.personalTrainingMonthly || data.pricing?.personalTrainingMonthly || MIN_PRICE.personal))
   }, [])
 
-  const handleFileChange = (e) => {
-    const file = e.target.files[0]
-    if (file) {
-      setSelectedFile(file)
-      setPreviewUrl(URL.createObjectURL(file))
+  useEffect(() => {
+    let alive = true
+    const run = async () => {
+      try {
+        const { data } = await apiClient.get('/trainers/me/profile')
+        if (!alive) return
+        applyProfile(data.data || {})
+        setLoadError(null)
+      } catch (err) {
+        if (alive) setLoadError(err)
+      } finally {
+        if (alive) setLoading(false)
+      }
     }
+    run()
+    return () => { alive = false }
+  }, [reloadKey, applyProfile])
+
+  // Free the preview object URL when it changes or the page closes.
+  useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl) }, [previewUrl])
+
+  const retry = () => {
+    setLoading(true)
+    setLoadError(null)
+    setReloadKey(k => k + 1)
   }
 
-  const saveProfile = async () => {
-    try {
-      setSaving(true)
-      
-      const formData = new FormData()
-      formData.append('bio', bio)
-      formData.append('wellnessPrice', wellnessPrice)
-      formData.append('personalPrice', personalPrice)
-      formData.append('specialties', tags.join(','))
-      formData.append('languagesSpoken', languages.join(','))
-      
-      if (selectedFile) {
-        formData.append('profilePhoto', selectedFile)
-      }
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (!PHOTO_TYPES.includes(file.type)) return toast.error('Choose a JPEG, PNG or WebP image.')
+    if (file.size > MAX_PHOTO_BYTES) return toast.error('The photo must be under 5 MB.')
+    setSelectedFile(file)
+    setPreviewUrl(URL.createObjectURL(file))
+  }
 
-      const res = await fetch(`${API}/trainers/profile`, {
-        method: 'PUT',
-        credentials: 'include',
-        body: formData
-      })
-      if (!res.ok) throw new Error('Failed to save profile')
-      setMessage('Profile saved successfully')
-      setTimeout(() => setMessage(''), 3000)
+  const addTag = () => {
+    const value = newTag.replace(/,/g, ' ').trim()
+    if (!value) return
+    if (value.length > 40) return toast.warning('A specialty can be at most 40 characters.')
+    if (tags.length >= MAX_SPECIALTIES) return toast.warning(`You can list up to ${MAX_SPECIALTIES} specialties.`)
+    if (!tags.some(t => t.toLowerCase() === value.toLowerCase())) setTags(prev => [...prev, value])
+    setNewTag('')
+  }
+
+  const addLanguage = (value) => {
+    if (!value || languages.includes(value)) return
+    if (languages.length >= MAX_LANGUAGES) return toast.warning(`You can list up to ${MAX_LANGUAGES} languages.`)
+    setLanguages(prev => [...prev, value])
+  }
+
+  const saveProfile = async (e) => {
+    e.preventDefault()
+    setFormError('')
+    const wPrice = Number(wellnessPrice)
+    const pPrice = Number(personalPrice)
+    const exp = experience === '' ? null : Number(experience)
+    if (bio.length > 1500) return setFormError('Your bio can be at most 1500 characters.')
+    if (exp !== null && (!Number.isInteger(exp) || exp < 0 || exp > 60)) return setFormError('Years of experience must be a whole number from 0 to 60.')
+    if (!Number.isInteger(wPrice) || wPrice < MIN_PRICE.wellness || wPrice > MAX_PRICE) {
+      return setFormError(`The Wellness price must be a whole number from ₹${MIN_PRICE.wellness.toLocaleString('en-IN')} to ₹${MAX_PRICE.toLocaleString('en-IN')}.`)
+    }
+    if (isTrainer && (!Number.isInteger(pPrice) || pPrice < MIN_PRICE.personal || pPrice > MAX_PRICE)) {
+      return setFormError(`The Personal Training price must be a whole number from ₹${MIN_PRICE.personal.toLocaleString('en-IN')} to ₹${MAX_PRICE.toLocaleString('en-IN')}.`)
+    }
+
+    const formData = new FormData()
+    formData.append('bio', bio.trim())
+    if (exp !== null) formData.append('experience', String(exp))
+    formData.append('wellnessPrice', String(wPrice))
+    if (isTrainer) formData.append('personalPrice', String(pPrice))
+    formData.append('specialties', tags.join(','))
+    formData.append('languagesSpoken', languages.join(','))
+    if (selectedFile) formData.append('profilePhoto', selectedFile)
+
+    setSaving(true)
+    try {
+      const { data } = await apiClient.put('/trainers/profile', formData)
+      if (data.trainer) applyProfile(data.trainer)
+      setSelectedFile(null)
+      setPreviewUrl(null)
+      toast.success('Profile saved')
     } catch (err) {
-      setMessage(err.message)
+      setFormError(errorMessage(err))
     } finally {
       setSaving(false)
     }
@@ -92,161 +147,183 @@ export default function TrainerProfileEditPage() {
 
   if (loading) {
     return (
-      <div className="max-w-3xl mx-auto py-24 text-center text-xs text-ink-500 font-semibold">
-        Loading coach profile...
+      <div className="space-y-6 max-w-3xl mx-auto pb-20 pt-2" aria-busy="true">
+        <Skeleton className="h-16 w-2/3" />
+        <Skeleton className="h-96 w-full" />
       </div>
     )
   }
 
-  const displayImage = previewUrl || profilePhotoUrl || user?.avatar || null
+  if (loadError) {
+    return (
+      <div className="space-y-6 max-w-3xl mx-auto pb-20 pt-2">
+        <PageHeader eyebrow="PUBLIC PROFILE" title="Coach Profile" />
+        <LoadError error={loadError} onRetry={retry} title="Could not load your profile" />
+      </div>
+    )
+  }
+
+  const displayImage = previewUrl || profile?.profilePhoto || profile?.avatar || null
+  const displayName = profile?.name || user?.name || 'Coach'
 
   return (
     <div className="space-y-6 max-w-3xl mx-auto pb-20 pt-2">
       <PageHeader
-        eyebrow="PUBLIC ROSTER LISTING"
-        title="Trainer Profile"
-        callout="Configure bio, specialty tags, pricing tiers & profile photography"
-        action={<MetaCorner section="PUBLIC CARD" counter="PREVIEW" />}
+        eyebrow="PUBLIC PROFILE"
+        title="Coach Profile"
+        callout="What clients see on your public coach page"
+        action={profile?._id && (
+          <Link to={`/trainers/${profile._id}`} className="btn-secondary text-xs py-2 px-3 flex items-center gap-1.5">
+            <ExternalLink size={13} aria-hidden="true" /> View public page
+          </Link>
+        )}
       />
 
-      {message && (
-        <div className="flex items-center gap-2 p-3 rounded-tile bg-white/80 border border-black/10 text-xs font-semibold text-ink-950">
-          <Check size={14} />
-          <span>{message}</span>
-        </div>
-      )}
+      <form onSubmit={saveProfile} className="glass-l2 rounded-panel p-6 sm:p-8 space-y-6" noValidate>
+        {formError && (
+          <div role="alert" className="p-3 bg-red-50 text-[#B42318] border border-red-200 rounded-tile text-sm font-semibold">{formError}</div>
+        )}
 
-      <div className="glass-l2 rounded-panel p-6 sm:p-8 space-y-6">
-        {/* Photo Upload */}
+        {/* Photo */}
         <div className="flex items-center gap-5 border-b border-line pb-6">
           <div className="relative">
-            <div className="w-20 h-20 bg-ink-950 text-white flex items-center justify-center text-2xl font-bold font-display rounded-full border border-black/10 overflow-hidden shrink-0">
-              {displayImage ? (
-                <img src={displayImage} alt="Profile" className="w-full h-full object-cover" />
-              ) : (
-                user?.name?.charAt(0) || 'U'
-              )}
-            </div>
-            <button 
-              onClick={() => fileInputRef.current?.click()}
-              className="absolute -bottom-1 -right-1 w-7 h-7 bg-ink-950 text-white rounded-full flex items-center justify-center hover:bg-black transition-colors shadow-md border border-white"
-              title="Upload New Photo"
-              aria-label="Upload New Photo"
-            >
-              <Camera size={13} />
-            </button>
-            <input 
-              type="file" 
-              ref={fileInputRef} 
-              onChange={handleFileChange} 
-              accept="image/jpeg, image/png, image/webp" 
-              className="hidden" 
-            />
-          </div>
-          <div>
-            <h3 className="text-base font-bold text-ink-950">{user?.name || 'Trainer Name'}</h3>
-            <p className="text-xs text-ink-500">{user?.email || 'trainer@example.com'}</p>
-            <p className="text-[11px] text-ink-300 mt-1">Click camera badge to update portrait (under 5MB)</p>
-          </div>
-        </div>
-
-        <div className="space-y-5">
-          <div>
-            <label className="eyebrow block mb-1 text-ink-700">Biography & Coaching Philosophy</label>
-            <textarea
-              rows={4}
-              value={bio}
-              onChange={e => setBio(e.target.value)}
-              placeholder="Outline your athletic credentials, training style, and coaching methodology..."
-              className="w-full p-3 rounded-control text-xs font-medium bg-white border border-black/15 text-ink-950 focus:outline-none focus:ring-2 focus:ring-ink-950/20 resize-none"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            <div>
-              <label className="eyebrow block mb-1 text-ink-700">Wellness Plan Price (₹/mo)</label>
-              <input
-                type="number"
-                value={wellnessPrice}
-                onChange={e => setWellnessPrice(e.target.value)}
-                className="w-full h-11 px-3 rounded-control text-xs font-semibold bg-white border border-black/15 text-ink-950 focus:outline-none focus:ring-2 focus:ring-ink-950/20"
-              />
-            </div>
-            <div>
-              <label className="eyebrow block mb-1 text-ink-700">Personal Training Price (₹/mo)</label>
-              <input
-                type="number"
-                value={personalPrice}
-                onChange={e => setPersonalPrice(e.target.value)}
-                className="w-full h-11 px-3 rounded-control text-xs font-semibold bg-white border border-black/15 text-ink-950 focus:outline-none focus:ring-2 focus:ring-ink-950/20"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="eyebrow block mb-2 text-ink-700">Specialties</label>
-            <div className="flex flex-wrap gap-2 mb-3">
-              {tags.map(t => (
-                <span key={t} className="inline-flex items-center gap-1.5 px-3 py-1 bg-black/5 text-ink-950 rounded-full text-xs font-semibold">
-                  {t}
-                  <button onClick={() => setTags(prev => prev.filter(x => x !== t))} className="text-ink-400 hover:text-ink-950"><X size={12} /></button>
-                </span>
-              ))}
-            </div>
-            <div className="flex gap-2">
-              <input
-                value={newTag}
-                onChange={e => setNewTag(e.target.value)}
-                placeholder="Add specialty (e.g. Strength Training, Calisthenics)..."
-                className="flex-1 h-10 px-3 rounded-control text-xs font-medium bg-white border border-black/15 text-ink-950 focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => { if (newTag.trim()) { setTags(prev => [...prev, newTag.trim()]); setNewTag('') } }}
-                className="btn-secondary text-xs px-4"
-              >
-                <Plus size={14} className="mr-1 inline" /> Add
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <label className="eyebrow block mb-2 text-ink-700">Languages Spoken</label>
-            <div className="flex flex-wrap gap-2 mb-3">
-              {languages.map(l => (
-                <span key={l} className="inline-flex items-center gap-1.5 px-3 py-1 bg-black/5 text-ink-950 rounded-full text-xs font-semibold">
-                  {l}
-                  <button onClick={() => setLanguages(prev => prev.filter(x => x !== l))} className="text-ink-400 hover:text-ink-950"><X size={12} /></button>
-                </span>
-              ))}
-            </div>
-            <select
-              onChange={e => {
-                if (e.target.value && !languages.includes(e.target.value)) {
-                  setLanguages(prev => [...prev, e.target.value])
-                }
-                e.target.value = ''
-              }}
-              className="w-full h-11 px-3 rounded-control text-xs font-semibold bg-white border border-black/15 text-ink-950 focus:outline-none focus:ring-2 focus:ring-ink-950/20"
-            >
-              <option value="">Select language to add...</option>
-              {['English', 'Malayalam', 'Hindi', 'Tamil', 'Kannada', 'Telugu'].map(l => (
-                <option key={l} value={l}>{l}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="pt-4 border-t border-line flex justify-end">
+            <Avatar src={displayImage} name={displayName} size="xl" />
             <button
-              onClick={saveProfile}
-              disabled={saving}
-              className="btn-primary text-xs py-2 px-5"
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="absolute -bottom-1 -right-1 w-8 h-8 bg-ink-950 text-white rounded-full flex items-center justify-center hover:bg-black transition-colors shadow-md border border-white"
+              aria-label="Choose a new profile photo"
             >
-              {saving ? 'Saving...' : 'Save Profile Changes'}
+              <Camera size={14} aria-hidden="true" />
             </button>
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileChange}
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              tabIndex={-1}
+              aria-hidden="true"
+            />
+          </div>
+          <div>
+            <h2 className="text-base font-bold text-ink-950">{displayName}</h2>
+            <p className="text-xs text-ink-500">{profile?.email || user?.email}</p>
+            <p className="text-xs text-ink-500 mt-1">
+              {selectedFile ? `New photo selected: ${selectedFile.name} (saved when you press Save)` : 'JPEG, PNG or WebP, under 5 MB'}
+            </p>
           </div>
         </div>
-      </div>
+
+        <Textarea
+          label="Bio"
+          rows={5}
+          maxLength={1500}
+          value={bio}
+          onChange={(e) => setBio(e.target.value)}
+          helperText={`${bio.length} / 1500`}
+          placeholder="Your background, how you coach, and who you work best with"
+        />
+
+        <Input
+          label="Years of coaching experience"
+          type="number"
+          min={0}
+          max={60}
+          step={1}
+          value={experience}
+          onChange={(e) => setExperience(e.target.value)}
+          className="sm:max-w-xs"
+        />
+
+        <div className={`grid grid-cols-1 ${isTrainer ? 'sm:grid-cols-2' : ''} gap-5`}>
+          <Input
+            label="Wellness plan price (₹ / month)"
+            type="number"
+            min={MIN_PRICE.wellness}
+            max={MAX_PRICE}
+            step={1}
+            required
+            value={wellnessPrice}
+            onChange={(e) => setWellnessPrice(e.target.value)}
+            helperText={`At least ₹${MIN_PRICE.wellness.toLocaleString('en-IN')}`}
+          />
+          {isTrainer && (
+            <Input
+              label="Personal Training price (₹ / month)"
+              type="number"
+              min={MIN_PRICE.personal}
+              max={MAX_PRICE}
+              step={1}
+              required
+              value={personalPrice}
+              onChange={(e) => setPersonalPrice(e.target.value)}
+              helperText={`At least ₹${MIN_PRICE.personal.toLocaleString('en-IN')}. Includes live video sessions.`}
+            />
+          )}
+        </div>
+        {!isTrainer && (
+          <p className="text-xs text-ink-500 -mt-3">As a wellness coach you offer the Wellness plan only (no live sessions).</p>
+        )}
+
+        <fieldset>
+          <legend className="text-[12px] font-bold uppercase tracking-[0.16em] text-[#55595F] mb-2">
+            Specialties ({tags.length}/{MAX_SPECIALTIES})
+          </legend>
+          {tags.length > 0 && (
+            <ul className="flex flex-wrap gap-2 mb-3">
+              {tags.map(t => (
+                <li key={t} className="inline-flex items-center gap-1.5 px-3 py-1 bg-black/5 text-ink-950 rounded-full text-xs font-semibold">
+                  {t}
+                  <button type="button" onClick={() => setTags(prev => prev.filter(x => x !== t))} className="text-ink-500 hover:text-ink-950" aria-label={`Remove specialty ${t}`}>
+                    <X size={12} aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex gap-2 items-end">
+            <Input
+              aria-label="New specialty"
+              className="h-10"
+              maxLength={40}
+              value={newTag}
+              onChange={(e) => setNewTag(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTag() } }}
+              placeholder="e.g. Strength training"
+            />
+            <Button variant="secondary" size="sm" onClick={addTag}>
+              <Plus size={14} className="mr-1" aria-hidden="true" /> Add
+            </Button>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend className="text-[12px] font-bold uppercase tracking-[0.16em] text-[#55595F] mb-2">
+            Languages ({languages.length}/{MAX_LANGUAGES})
+          </legend>
+          {languages.length > 0 && (
+            <ul className="flex flex-wrap gap-2 mb-3">
+              {languages.map(l => (
+                <li key={l} className="inline-flex items-center gap-1.5 px-3 py-1 bg-black/5 text-ink-950 rounded-full text-xs font-semibold">
+                  {l}
+                  <button type="button" onClick={() => setLanguages(prev => prev.filter(x => x !== l))} className="text-ink-500 hover:text-ink-950" aria-label={`Remove language ${l}`}>
+                    <X size={12} aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Select aria-label="Add a language" value="" onChange={(e) => addLanguage(e.target.value)}>
+            <option value="">Add a language…</option>
+            {LANGUAGE_OPTIONS.filter(l => !languages.includes(l)).map(l => <option key={l} value={l}>{l}</option>)}
+          </Select>
+        </fieldset>
+
+        <div className="pt-4 border-t border-line flex justify-end">
+          <Button type="submit" size="sm" loading={saving} disabled={saving}>Save Profile</Button>
+        </div>
+      </form>
     </div>
   )
 }

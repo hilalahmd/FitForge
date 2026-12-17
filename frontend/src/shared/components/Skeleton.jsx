@@ -1,15 +1,29 @@
-export default function Skeleton({ className = '', rounded = 'rounded-xl' }) {
+/**
+ * Skeleton: shimmering placeholder block (aria-hidden).
+ * @param {string} [className] size/shape classes
+ * @param {string} [rounded='rounded-xl'] radius class
+ * @param {React.CSSProperties} [style] inline style (e.g. explicit width/height)
+ * @param {...any} rest forwarded to the <div>
+ */
+export default function Skeleton({ className = '', rounded = 'rounded-xl', style, ...props }) {
   return (
     <div
       aria-hidden="true"
+      style={style}
       className={`
         shimmer-bg border border-white/50 relative overflow-hidden
         ${rounded} ${className}
       `}
+      {...props}
     />
   )
 }
 
+/**
+ * SkeletonCard: card-shaped placeholder.
+ * @param {number} [lines=3] number of text lines
+ * @param {string} [className]
+ */
 export function SkeletonCard({ lines = 3, className = '' }) {
   return (
     <div className={`glass-l2 p-6 rounded-[24px] space-y-4 ${className}`} aria-hidden="true">
@@ -23,6 +37,10 @@ export function SkeletonCard({ lines = 3, className = '' }) {
   )
 }
 
+/**
+ * SkeletonStat: StatTile-shaped placeholder.
+ * @param {string} [className]
+ */
 export function SkeletonStat({ className = '' }) {
   return (
     <div className={`glass-l2 p-6 rounded-[24px] space-y-3 ${className}`} aria-hidden="true">
@@ -36,6 +54,11 @@ export function SkeletonStat({ className = '' }) {
   )
 }
 
+/**
+ * SkeletonAvatar: round placeholder.
+ * @param {number} [size=48] diameter in px
+ * @param {string} [className]
+ */
 export function SkeletonAvatar({ size = 48, className = '' }) {
   return (
     <Skeleton
@@ -46,6 +69,12 @@ export function SkeletonAvatar({ size = 48, className = '' }) {
   )
 }
 
+/**
+ * SkeletonTable: table-shaped placeholder.
+ * @param {number} [rows=5]
+ * @param {number} [cols=4]
+ * @param {string} [className]
+ */
 export function SkeletonTable({ rows = 5, cols = 4, className = '' }) {
   return (
     <div className={`glass-l2 p-6 rounded-[24px] space-y-4 ${className}`} aria-hidden="true">

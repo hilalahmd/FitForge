@@ -10,6 +10,7 @@ import SlotBooking from '../schedule/slotBooking.model.js'
 import { audit } from '../../shared/utils/audit.logger.js'
 import { disconnectUser } from '../../socket/index.js'
 import { conflict, notFound } from '../../shared/http/errors.js'
+import { pushNotification } from '../../shared/services/notify.service.js'
 
 const T = mongoose.trusted
 const publicManager = (m) => ({ _id: m._id, name: m.name, email: m.email, role: 'manager', status: m.status, createdAt: m.createdAt, updatedAt: m.updatedAt })
@@ -46,9 +47,18 @@ export const updateManager = async (req, res) => {
       action = 'ACTIVATE_MANAGER'
     }
   }
+  if (req.body.password) {
+    // Admin-set password (managers have no self-service reset). Ends the manager's sessions.
+    manager.password = await bcrypt.hash(req.body.password, 12)
+    manager.passwordChangedAt = new Date()
+    manager.tokenVersion = (manager.tokenVersion || 0) + 1
+    manager.loginAttempts = 0
+    manager.loginLockUntil = undefined
+    changes.push('password reset')
+  }
   if (!changes.length) return res.json({ success: true, message: 'Nothing to change', manager: publicManager(manager) })
   await manager.save()
-  if (manager.status === 'suspended') disconnectUser(req.io, manager._id)
+  if (manager.status === 'suspended' || req.body.password) disconnectUser(req.io, manager._id)
   await audit(req, action, { model: 'Manager', id: manager._id, label: manager.email }, `Changed ${changes.join(', ')}${req.body.reason ? `. Reason: ${req.body.reason}` : ''}`)
   res.json({ success: true, message: 'Manager updated', manager: publicManager(manager) })
 }
@@ -85,9 +95,7 @@ export const sendNotification = async (req, res) => {
   const { userId, title, body } = req.body
   const user = await User.findOne({ _id: userId, role: T({ $in: ['user', 'trainer', 'wellness_coach'] }) }).select('email').lean()
   if (!user) throw notFound('User not found')
-  const { default: Notification } = await import('../notifications/notification.model.js')
-  const notification = await Notification.create({ user: userId, title, message: body, type: 'system', link: '' })
-  req.io.to(String(userId)).emit('receive_notification', notification)
+  const notification = await pushNotification({ user: userId, title, message: body, type: 'system' })
   await audit(req, 'NOTIFY_TRAINER', { model: 'User', id: userId, label: user.email }, `Sent notice "${title}"`)
   res.json({ success: true, message: 'Notification sent', notification })
 }

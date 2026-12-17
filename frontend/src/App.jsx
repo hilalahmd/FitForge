@@ -1,12 +1,12 @@
-import { Routes, Route } from 'react-router-dom'
-import React, { Suspense, lazy } from 'react'
+import { Routes, Route, Navigate } from 'react-router-dom'
+import { Suspense, lazy } from 'react'
 import { AuthProvider } from './shared/context/AuthContext'
 import { ThemeProvider } from './shared/context/ThemeContext'
 import { ToastProvider } from './shared/context/ToastContext'
 import { SocketProvider } from './shared/context/SocketContext'
+import { ReauthProvider } from './shared/context/ReauthContext'
 import ProtectedRoute from './shared/components/ProtectedRoute'
 import GlobalLoader from './shared/components/GlobalLoader'
-import GlobalCallListener from './shared/components/GlobalCallListener'
 import ErrorBoundary from './shared/components/ErrorBoundary'
 
 // Layouts
@@ -24,6 +24,7 @@ const TrainerResubmitPage = lazy(() => import('./features/auth/pages/TrainerResu
 
 const AdminLoginPage = lazy(() => import('./features/auth/pages/AdminLoginPage'))
 const ManagerLoginPage = lazy(() => import('./features/manager/pages/ManagerLoginPage'))
+const AccountSecurityPage = lazy(() => import('./features/account/AccountSecurityPage'))
 const ForgotPasswordPage = lazy(() => import('./features/auth/pages/ForgotPasswordPage'))
 const ResetPasswordPage = lazy(() => import('./features/auth/pages/ResetPasswordPage'))
 const EmailVerifyPage = lazy(() => import('./features/auth/pages/EmailVerifyPage'))
@@ -95,14 +96,14 @@ function NotFoundPage() {
         headline="404"
         headlineSize="display-xl"
         metaLeft="ERROR 404"
-        metaRight="OUT OF BOUNDS"
-        labels={["ENDPOINT NOT FOUND", "COORDINATES INVALID"]}
-        caption="The requested route does not exist in the FitForge platform architecture."
-        imageSrc="/images/hero/hero-runner.png"
+        metaRight="PAGE NOT FOUND"
+        labels={["PAGE NOT FOUND"]}
+        caption="This page doesn't exist or has moved. Check the address, or head back to the home page."
+        imageSrc="/images/hero/hero-athlete-cutout.png"
       >
         <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mt-6">
-          <Button variant="primary" onClick={() => window.location.href = '/'}>
-            Return to Headquarters
+          <Button variant="primary" onClick={() => window.location.assign('/')}>
+            Back to home
           </Button>
         </div>
       </HeroComposition>
@@ -115,8 +116,8 @@ function App() {
     <ThemeProvider>
       <ToastProvider>
         <AuthProvider>
+          <ReauthProvider>
           <SocketProvider>
-            <GlobalCallListener />
             <ErrorBoundary>
               <Suspense fallback={<GlobalLoader />}>
               <Routes>
@@ -129,12 +130,13 @@ function App() {
               <Route path="/auth/trainer-resubmit" element={<TrainerResubmitPage />} />
               <Route path="/auth/admin/login" element={<AdminLoginPage />} />
               <Route path="/manager/login" element={<ManagerLoginPage />} />
+              {/* Link used in "application needs changes" notifications */}
+              <Route path="/trainer/resubmit" element={<Navigate to="/auth/trainer-resubmit" replace />} />
 
               {/* ── Public routes — MainLayout (Navbar + Footer) ── */}
               <Route element={<MainLayout />}>
                 <Route path="/" element={<LandingPage />} />
                 <Route path="/free-diet-plan" element={<FreeDietPlanPage />} />
-                <Route path="/transform-preview" element={<TransformPreviewPage />} />
                 <Route path="/trainers" element={<TrainerListingPage />} />
                 <Route path="/trainers/:id" element={<TrainerPublicProfilePage />} />
                 <Route path="/plans" element={<SubscriptionPlansPage />} />
@@ -164,6 +166,8 @@ function App() {
                   <Route path="/dashboard/subscription" element={<CheckoutPage />} />
                   <Route path="/dashboard/settings" element={<ClientSettingsPage />} />
                   <Route path="/dashboard/profile" element={<ClientProfilePage />} />
+                  {/* The transformation API needs a signed-in client, so the page lives here (same URL). */}
+                  <Route path="/transform-preview" element={<TransformPreviewPage />} />
                 </Route>
               </Route>
 
@@ -183,6 +187,7 @@ function App() {
                   <Route path="/trainer/video/:sessionId" element={<GroupSessionPage />} />
                   <Route path="/trainer/profile" element={<TrainerProfileEditPage />} />
                   <Route path="/trainer/certificates" element={<CertificatesPage />} />
+                  <Route path="/trainer/security" element={<AccountSecurityPage />} />
                 </Route>
               </Route>
 
@@ -197,6 +202,7 @@ function App() {
                   <Route path="/admin/revenue" element={<RevenueReportsPage />} />
                   <Route path="/admin/subscriptions" element={<SubscriptionManagementPage />} />
                   <Route path="/admin/audit-logs" element={<AuditLogsPage />} />
+                  <Route path="/admin/security" element={<AccountSecurityPage />} />
                 </Route>
               </Route>
 
@@ -208,6 +214,7 @@ function App() {
                   <Route path="/manager/reports" element={<ManagerReportsPage />} />
                   <Route path="/manager/users" element={<UserManagementPage />} />
                   <Route path="/manager/monitor" element={<TrainerMonitorPage />} />
+                  <Route path="/manager/security" element={<AccountSecurityPage />} />
                 </Route>
               </Route>
 
@@ -218,6 +225,7 @@ function App() {
             </Suspense>
             </ErrorBoundary>
           </SocketProvider>
+          </ReauthProvider>
         </AuthProvider>
       </ToastProvider>
     </ThemeProvider>

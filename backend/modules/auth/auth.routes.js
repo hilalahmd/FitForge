@@ -5,7 +5,7 @@ import {
 } from './auth.controller.js'
 import { protect } from '../../middleware/authenticate.js'
 import { validate } from '../../middleware/validate.js'
-import { authLimiter, passwordLimiter, otpLimiter } from '../../middleware/rateLimits.js'
+import { authLimiter, loginLimiter, passwordLimiter, otpLimiter } from '../../middleware/rateLimits.js'
 import {
   registerSchema, registerCoachSchema, loginSchema, verifyOtpSchema, resendOtpSchema,
   forgotPasswordSchema, resetPasswordSchema, changePasswordSchema, reauthSchema, googleSchema
@@ -17,8 +17,8 @@ router.post('/register', authLimiter, validate({ body: registerSchema }), regist
 router.post('/register-coach', authLimiter, validate({ body: registerCoachSchema }), registerCoach)
 router.post('/verify-otp', otpLimiter, validate({ body: verifyOtpSchema }), verifyOTP)
 router.post('/resend-otp', otpLimiter, validate({ body: resendOtpSchema }), resendOTP)
-router.post('/login', authLimiter, validate({ body: loginSchema }), login)
-router.post('/google', authLimiter, validate({ body: googleSchema }), googleLogin)
+router.post('/login', loginLimiter, validate({ body: loginSchema }), login)
+router.post('/google', loginLimiter, validate({ body: googleSchema }), googleLogin)
 router.post('/logout', logout)
 router.post('/logout-all', protect, logoutAll)
 router.get('/me', protect, getMe)

@@ -1,16 +1,12 @@
-import { useState } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
-import { CheckCircle2, ChevronRight, Activity, Target, Leaf, UtensilsCrossed, Download } from 'lucide-react'
-import API from '../../../shared/utils/api'
+import { useState, useEffect } from 'react'
+import { useNavigate, Link } from 'react-router-dom'
+import { CheckCircle2, ChevronRight, Activity, Target, Leaf, UtensilsCrossed, Download, AlertCircle } from 'lucide-react'
+import { apiClient, errorMessage } from '../../../shared/utils/api'
 import { useAuth } from '../../../shared/context/AuthContext'
+import { loginPathWithReturn } from '../../../shared/utils/navigation'
 import Button from '../../../shared/components/Button'
 import { Input, Select } from '../../../shared/components/Input'
-import {
-  EditorialHeadline,
-  LabelBox,
-  MetaCorner,
-  ProgressBar
-} from '../../../shared/components/EditorialPrimitives'
+import { LabelBox, MetaCorner, ProgressBar } from '../../../shared/components/EditorialPrimitives'
 
 const COUNTRIES = [
   'India', 'United States', 'United Kingdom', 'Canada', 'Australia',
@@ -25,227 +21,323 @@ const COUNTRIES = [
   'Switzerland', 'Austria', 'Czech Republic', 'Hungary', 'Other'
 ]
 
+const GENDERS = ['Male', 'Female', 'Other']
+
+const GOALS = [
+  { id: 'loss', title: 'Lose fat', desc: 'A calorie deficit that keeps protein high', icon: Activity },
+  { id: 'gain', title: 'Build muscle', desc: 'A small calorie surplus with higher protein', icon: Target },
+  { id: 'maintain', title: 'Maintain', desc: 'Calories matched to your estimated needs', icon: CheckCircle2 }
+]
+
+const DIETS = [
+  { id: 'Vegetarian', icon: Leaf },
+  { id: 'Non-Vegetarian', icon: UtensilsCrossed },
+  { id: 'Vegan', icon: Leaf },
+  { id: 'Eggetarian', icon: Leaf }
+]
+
+// Same ranges the API validates on POST /food-ai/generate-diet.
+const BODY_RANGES = { age: [13, 100, 'Age'], height: [100, 250, 'Height'], weight: [25, 300, 'Weight'] }
+const MEASUREMENTS = [
+  { key: 'neck', label: 'Neck (cm)', min: 20, max: 70 },
+  { key: 'waist', label: 'Waist (cm)', min: 40, max: 200 },
+  { key: 'navel', label: 'Navel (cm)', min: 40, max: 200 },
+  { key: 'arm', label: 'Arm (cm)', min: 15, max: 70 },
+  { key: 'wrist', label: 'Wrist (cm)', min: 10, max: 30 },
+  { key: 'hip', label: 'Hip (cm)', min: 50, max: 200 },
+  { key: 'thigh', label: 'Thigh (cm)', min: 25, max: 110 }
+]
+
+const GOAL_LABEL = { gain: 'Build muscle', loss: 'Lose fat', maintain: 'Maintain' }
+
+const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '')
+const asField = (v) => (v === null || v === undefined || v === 0 ? '' : String(v))
+
+/** Prefills the wizard from what the profile already knows. */
+const initialForm = (user) => {
+  const bm = user?.bodyMetrics || {}
+  const m = user?.measurements || {}
+  const gender = capitalize(bm.gender)
+  return {
+    gender: GENDERS.includes(gender) ? gender : '',
+    age: asField(bm.age),
+    height: asField(bm.height),
+    weight: asField(bm.weight),
+    country: user?.country || '',
+    goal: ['gain', 'loss', 'maintain'].includes(bm.goal) ? bm.goal : '',
+    dietPref: '',
+    measurements: Object.fromEntries(MEASUREMENTS.map(({ key }) => [key, asField(m[key])]))
+  }
+}
+
+const validateBody = (form) => {
+  const errors = {}
+  if (!form.gender) errors.gender = 'Choose one.'
+  for (const [key, [min, max, label]] of Object.entries(BODY_RANGES)) {
+    const v = Number(form[key])
+    if (form[key] === '' || !Number.isFinite(v) || v < min || v > max) errors[key] = `${label} must be between ${min} and ${max}.`
+  }
+  const country = form.country.trim()
+  if (country.length < 2 || country.length > 50) errors.country = 'Choose your country.'
+  for (const { key, label, min, max } of MEASUREMENTS) {
+    const raw = form.measurements[key]
+    if (raw === '') continue
+    const v = Number(raw)
+    if (!Number.isFinite(v) || v < min || v > max) errors[`m_${key}`] = `${label.replace(' (cm)', '')} must be between ${min} and ${max} cm.`
+  }
+  return errors
+}
+
+const buildPayload = (form) => {
+  const payload = {
+    gender: form.gender,
+    age: Number(form.age),
+    height: Number(form.height),
+    weight: Number(form.weight),
+    country: form.country.trim(),
+    goal: form.goal,
+    dietPref: form.dietPref
+  }
+  const measurements = {}
+  for (const { key } of MEASUREMENTS) {
+    if (form.measurements[key] !== '') measurements[key] = Number(form.measurements[key])
+  }
+  if (Object.keys(measurements).length) payload.measurements = measurements
+  return payload
+}
+
+function ChoiceButton({ selected, onClick, children, className = '' }) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      onClick={onClick}
+      className={`border transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B0B0C] focus-visible:ring-offset-2 ${
+        selected
+          ? 'bg-[#0B0B0C] text-white border-[#0B0B0C] shadow-sm'
+          : 'bg-white/60 hover:bg-white text-[#0B0B0C] border-black/10'
+      } ${className}`}
+    >
+      {children}
+    </button>
+  )
+}
+
+function SignInGate({ onSignIn, onRegister }) {
+  return (
+    <div className="min-h-screen bg-canvas text-[#0B0B0C] font-sans flex flex-col justify-center items-center px-4 py-16">
+      <div className="w-full max-w-md glass-l3 border border-white/80 p-8 sm:p-10 rounded-[28px] shadow-[0_24px_64px_rgba(11,11,12,0.14)] text-center space-y-6">
+        <div className="w-14 h-14 rounded-full bg-black/5 border border-black/10 flex items-center justify-center mx-auto" aria-hidden="true">
+          <Leaf size={24} />
+        </div>
+        <div>
+          <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-[#55595F] mb-2">Free diet plan</p>
+          <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight">Sign in to build your plan</h1>
+          <p className="text-sm text-[#55595F] mt-2 font-medium leading-relaxed">
+            The plan is generated for your body and goal, so it needs a free FitForge account. Free accounts get 3 plans a month.
+          </p>
+        </div>
+        <div className="space-y-3 pt-2">
+          <Button onClick={onSignIn} variant="primary" size="md" fullWidth>Log in</Button>
+          <Button onClick={onRegister} variant="secondary" size="md" fullWidth>Create free account</Button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function FreeDietPlanPage() {
   const navigate = useNavigate()
-  const location = useLocation()
-  const { user } = useAuth()
+  const { user, refreshUser } = useAuth()
 
-  // ── All Hooks Declared Unconditionally (Fixes Rules of Hooks violation) ──
   const [step, setStep] = useState(1)
   const [isGenerating, setIsGenerating] = useState(false)
   const [showMeasurements, setShowMeasurements] = useState(false)
   const [dietPlan, setDietPlan] = useState(null)
+  const [generatedFor, setGeneratedFor] = useState(null)
   const [error, setError] = useState('')
-  const [expandedMeal, setExpandedMeal] = useState(0)
-  const [animateBars, setAnimateBars] = useState(false)
+  const [fieldErrors, setFieldErrors] = useState({})
+  const [expandedMeal, setExpandedMeal] = useState(null)
   const [activeDayIdx, setActiveDayIdx] = useState(0)
+  const [allowance, setAllowance] = useState(null) // { remaining, limit }
+  const [formData, setFormData] = useState(() => initialForm(user))
+  const [prefilledFor, setPrefilledFor] = useState(user?._id || null)
 
-  const [formData, setFormData] = useState({
-    gender: '',
-    age: '',
-    height: '',
-    weight: '',
-    country: '',
-    goal: '',
-    dietPref: '',
-    measurements: {
-      neck: '',
-      waist: '',
-      navel: '',
-      arm: '',
-      wrist: '',
-      hip: '',
-      thigh: ''
-    }
-  })
+  // The session can arrive after the first render; prefill once it does.
+  if (user?._id && user._id !== prefilledFor) {
+    setPrefilledFor(user._id)
+    setFormData(initialForm(user))
+  }
 
-  // ── Logged-Out Gate Screen ──
+  const isClient = user?.role === 'user'
+
+  useEffect(() => {
+    if (!isClient) return
+    let alive = true
+    apiClient.get('/food-ai/quota').then(
+      ({ data }) => { if (alive && data?.dietPlans) setAllowance(data.dietPlans) },
+      () => {} // optional: the generate call reports the allowance too
+    )
+    return () => { alive = false }
+  }, [isClient])
+
   if (!user) {
     return (
-      <div className="min-h-screen bg-canvas text-[#0B0B0C] font-['Inter_Tight'] flex flex-col justify-center items-center px-4 py-16">
-        <div className="w-full max-w-md glass-l3 border border-white/80 p-8 sm:p-10 rounded-[28px] shadow-[0_24px_64px_rgba(11,11,12,0.14)] text-center space-y-6">
-          <div className="w-14 h-14 rounded-full bg-black/5 border border-black/10 flex items-center justify-center mx-auto text-[#0B0B0C]">
-            <Leaf size={24} />
-          </div>
-          <div>
-            <span className="meta-corner block mb-2">PRECISION NUTRITION</span>
-            <h2 className="text-2xl sm:text-3xl font-black text-[#0B0B0C] font-['Inter_Tight'] uppercase tracking-tight">
-              Unlock AI Diet Generator
-            </h2>
-            <p className="text-sm text-[#55595F] mt-2 font-medium leading-relaxed">
-              To calculate custom daily caloric targets and generate an individualized meal blueprint, please log in or create your free account.
-            </p>
-          </div>
-          <div className="space-y-3 pt-2">
-            <Button
-              onClick={() => navigate('/auth/login', { state: { from: location } })}
-              variant="primary"
-              size="md"
-              fullWidth
-            >
-              Log In
-            </Button>
-            <Button
-              onClick={() => navigate('/auth/register')}
-              variant="secondary"
-              size="md"
-              fullWidth
-            >
-              Create Free Account
-            </Button>
-          </div>
+      <SignInGate
+        onSignIn={() => navigate(loginPathWithReturn('/free-diet-plan'))}
+        onRegister={() => navigate('/auth/register')}
+      />
+    )
+  }
+
+  if (!isClient) {
+    return (
+      <div className="min-h-screen bg-canvas text-[#0B0B0C] font-sans flex flex-col justify-center items-center px-4 py-16">
+        <div className="w-full max-w-md glass-l3 border border-white/80 p-8 rounded-[28px] text-center space-y-4" role="status">
+          <h1 className="text-2xl font-black uppercase tracking-tight">For client accounts</h1>
+          <p className="text-sm text-[#55595F] leading-relaxed">
+            The diet plan generator builds a plan for the signed-in client. Coach, manager and admin accounts can't use it.
+          </p>
+          <Link to="/" className="text-sm font-bold underline underline-offset-4">Back to home</Link>
         </div>
       </div>
     )
   }
 
-  const nextStep = () => setStep((prev) => Math.min(prev + 1, 4))
+  const setField = (key, value) => {
+    setFormData(prev => ({ ...prev, [key]: value }))
+    setFieldErrors(prev => ({ ...prev, [key]: undefined }))
+  }
+  const setMeasurement = (key, value) => {
+    setFormData(prev => ({ ...prev, measurements: { ...prev.measurements, [key]: value } }))
+    setFieldErrors(prev => ({ ...prev, [`m_${key}`]: undefined }))
+  }
+
+  const continueFromBody = () => {
+    const errors = validateBody(formData)
+    setFieldErrors(errors)
+    if (Object.keys(errors).length) {
+      if (Object.keys(errors).some(k => k.startsWith('m_'))) setShowMeasurements(true)
+      return
+    }
+    setStep(2)
+  }
   const prevStep = () => setStep((prev) => Math.max(prev - 1, 1))
 
+  const outOfPlans = allowance && allowance.remaining <= 0
+
   const handleGenerate = async () => {
+    const errors = validateBody(formData)
+    if (Object.keys(errors).length) { setFieldErrors(errors); setStep(1); return }
+    if (!formData.goal) { setStep(2); return }
+    if (!formData.dietPref) return
+
     setStep(4)
     setIsGenerating(true)
     setError('')
-
+    const payload = buildPayload(formData)
     try {
-      const res = await fetch(`${API}/food-ai/generate-diet`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify(formData)
-      })
-      const data = await res.json()
-
-      if (!res.ok) {
-        setError(data.message || 'Something went wrong')
-        setIsGenerating(false)
-        setStep(3)
-        return
-      }
-
+      const { data } = await apiClient.post('/food-ai/generate-diet', payload)
       setDietPlan(data.dietPlan)
-      setIsGenerating(false)
+      setGeneratedFor(payload)
+      setActiveDayIdx(0)
+      setExpandedMeal(null)
+      if (typeof data.generationsRemaining === 'number') {
+        setAllowance({ remaining: data.generationsRemaining, limit: data.monthlyLimit })
+      }
       setStep(5)
-      setTimeout(() => setAnimateBars(true), 350)
+      // The API saves height, weight, age, goal and calorie target to the profile.
+      refreshUser?.()
     } catch (err) {
-      setError('Failed to generate plan. Please try again.')
-      setIsGenerating(false)
+      if (err?.status === 429 && err?.data?.limitReached) setAllowance(prev => (prev ? { ...prev, remaining: 0 } : prev))
+      setError(errorMessage(err, 'Could not generate your plan. Please try again.'))
       setStep(3)
+    } finally {
+      setIsGenerating(false)
     }
   }
 
-  // ── Step 1: Body Metrics ──
+  const allowanceLine = allowance ? (
+    <p className="text-xs font-semibold text-[#55595F] text-center tabular-nums" aria-live="polite">
+      {allowance.remaining} of {allowance.limit} plans left this month
+    </p>
+  ) : null
+
+  // ── Step 1: Body metrics ──
   const renderStep1 = () => (
     <div className="space-y-6">
       <div className="text-center mb-6">
-        <h2 className="text-2xl sm:text-3xl font-black text-[#0B0B0C] font-['Inter_Tight'] uppercase tracking-tight mb-1">
-          Your Body Metrics
-        </h2>
-        <p className="text-sm text-[#55595F] font-medium">
-          Calculates your basal metabolic rate and daily energy requirements.
-        </p>
+        <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight mb-1">Your body metrics</h1>
+        <p className="text-sm text-[#55595F] font-medium">Used to estimate how much energy you need each day.</p>
       </div>
 
       <div>
-        <label className="block text-[11px] font-bold uppercase tracking-[0.16em] text-[#55595F] mb-2 font-['Inter_Tight']">
-          Biological Gender
-        </label>
-        <div className="grid grid-cols-2 gap-3">
-          {['Male', 'Female'].map((g) => (
-            <button
+        <p id="diet-gender-label" className="block text-[12px] font-bold uppercase tracking-[0.16em] text-[#55595F] mb-2">
+          Sex (for the calorie formula)
+        </p>
+        <div className="grid grid-cols-3 gap-3" role="radiogroup" aria-labelledby="diet-gender-label">
+          {GENDERS.map((g) => (
+            <ChoiceButton
               key={g}
-              type="button"
-              onClick={() => setFormData({ ...formData, gender: g })}
-              className={`py-3.5 px-4 rounded-[16px] text-xs font-bold uppercase tracking-wider font-['Inter_Tight'] border transition-all cursor-pointer ${
-                formData.gender === g
-                  ? 'bg-[#0B0B0C] text-white border-[#0B0B0C] shadow-xs'
-                  : 'bg-white/60 hover:bg-white text-[#2A2D31] border-black/10'
-              }`}
+              selected={formData.gender === g}
+              onClick={() => setField('gender', g)}
+              className="py-3.5 px-4 rounded-[16px] text-xs font-bold uppercase tracking-wider"
             >
               {g}
-            </button>
+            </ChoiceButton>
           ))}
         </div>
+        {fieldErrors.gender && <p className="text-xs font-semibold text-[#B42318] mt-1.5" role="alert">{fieldErrors.gender}</p>}
       </div>
 
       <div className="grid grid-cols-3 gap-3">
-        <Input
-          label="Age (yrs)"
-          type="number"
-          placeholder="25"
-          value={formData.age}
-          onChange={(e) => setFormData({ ...formData, age: e.target.value })}
-        />
-        <Input
-          label="Height (cm)"
-          type="number"
-          placeholder="175"
-          value={formData.height}
-          onChange={(e) => setFormData({ ...formData, height: e.target.value })}
-        />
-        <Input
-          label="Weight (kg)"
-          type="number"
-          placeholder="70"
-          value={formData.weight}
-          onChange={(e) => setFormData({ ...formData, weight: e.target.value })}
-        />
+        <Input label="Age (yrs)" type="number" inputMode="numeric" min="13" max="100" placeholder="25"
+          value={formData.age} onChange={(e) => setField('age', e.target.value)} error={fieldErrors.age} />
+        <Input label="Height (cm)" type="number" inputMode="numeric" min="100" max="250" placeholder="175"
+          value={formData.height} onChange={(e) => setField('height', e.target.value)} error={fieldErrors.height} />
+        <Input label="Weight (kg)" type="number" inputMode="decimal" min="25" max="300" placeholder="70"
+          value={formData.weight} onChange={(e) => setField('weight', e.target.value)} error={fieldErrors.weight} />
       </div>
 
-      <Select
-        label="Country"
-        value={formData.country}
-        onChange={(e) => setFormData({ ...formData, country: e.target.value })}
-      >
+      <Select label="Country" value={formData.country} onChange={(e) => setField('country', e.target.value)} error={fieldErrors.country}>
         <option value="">Select your country</option>
-        {COUNTRIES.map((c) => (
-          <option key={c} value={c}>
-            {c}
-          </option>
-        ))}
+        {formData.country && !COUNTRIES.includes(formData.country) && (
+          <option value={formData.country}>{formData.country}</option>
+        )}
+        {COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
       </Select>
 
-      {/* Optional Measurements Accordion */}
       <div className="rounded-[18px] border border-black/10 bg-white/40 overflow-hidden">
         <button
           type="button"
           onClick={() => setShowMeasurements(!showMeasurements)}
+          aria-expanded={showMeasurements}
+          aria-controls="diet-measurements"
           className="w-full flex items-center justify-between px-5 py-3.5 text-left text-xs font-bold uppercase tracking-wider text-[#2A2D31] hover:bg-white/60 transition-colors cursor-pointer"
         >
-          <span>Optional Measurements (Navy Body Fat Method)</span>
-          <ChevronRight
-            size={16}
-            className={`transition-transform duration-200 ${showMeasurements ? 'rotate-90' : ''}`}
-          />
+          <span>Optional measurements (body fat estimate)</span>
+          <ChevronRight size={16} aria-hidden="true" className={`transition-transform duration-200 ${showMeasurements ? 'rotate-90' : ''}`} />
         </button>
 
         {showMeasurements && (
-          <div className="p-4 border-t border-black/10 bg-white/60 space-y-3">
-            <p className="text-[11px] text-[#55595F] leading-relaxed">
-              Provides precision body fat estimation. Skip if you do not have measuring tape handy.
+          <div id="diet-measurements" className="p-4 border-t border-black/10 bg-white/60 space-y-3">
+            <p className="text-xs text-[#55595F] leading-relaxed">
+              Neck, waist and hip let us estimate body fat with the US Navy method. Skip this if you don't have a tape measure.
             </p>
             <div className="grid grid-cols-2 gap-3">
-              {[
-                { key: 'neck', label: 'Neck (cm)' },
-                { key: 'waist', label: 'Waist (cm)' },
-                { key: 'navel', label: 'Navel (cm)' },
-                { key: 'arm', label: 'Arm (cm)' },
-                { key: 'wrist', label: 'Wrist (cm)' },
-                { key: 'hip', label: 'Hip (cm)' },
-                { key: 'thigh', label: 'Thigh (cm)' }
-              ].map((m) => (
+              {MEASUREMENTS.map((m) => (
                 <Input
                   key={m.key}
                   label={m.label}
                   type="number"
+                  inputMode="decimal"
+                  min={m.min}
+                  max={m.max}
                   placeholder="cm"
                   value={formData.measurements[m.key]}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      measurements: { ...formData.measurements, [m.key]: e.target.value }
-                    })
-                  }
+                  onChange={(e) => setMeasurement(m.key, e.target.value)}
+                  error={fieldErrors[`m_${m.key}`]}
                 />
               ))}
             </div>
@@ -253,14 +345,8 @@ export default function FreeDietPlanPage() {
         )}
       </div>
 
-      <Button
-        onClick={nextStep}
-        disabled={!formData.gender || !formData.age || !formData.height || !formData.weight || !formData.country}
-        variant="primary"
-        size="lg"
-        fullWidth
-      >
-        Continue <ChevronRight size={16} className="ml-1" />
+      <Button onClick={continueFromBody} variant="primary" size="lg" fullWidth>
+        Continue <ChevronRight size={16} className="ml-1" aria-hidden="true" />
       </Button>
     </div>
   )
@@ -269,598 +355,348 @@ export default function FreeDietPlanPage() {
   const renderStep2 = () => (
     <div className="space-y-6">
       <div className="text-center mb-6">
-        <h2 className="text-2xl sm:text-3xl font-black text-[#0B0B0C] font-['Inter_Tight'] uppercase tracking-tight mb-1">
-          Primary Objective
-        </h2>
-        <p className="text-sm text-[#55595F] font-medium">
-          Determines whether your macros are set to caloric deficit, surplus, or maintenance.
-        </p>
+        <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight mb-1">Your goal</h1>
+        <p className="text-sm text-[#55595F] font-medium">Sets whether calories go below, above or at your estimated needs.</p>
       </div>
 
-      <div className="space-y-3">
-        {[
-          { id: 'loss', title: 'Weight Loss & Fat Reduction', desc: 'Caloric deficit focused on lean muscle preservation', icon: Activity },
-          { id: 'gain', title: 'Hypertrophy & Muscle Gain', desc: 'Slight caloric surplus with progressive protein targets', icon: Target },
-          { id: 'maintain', title: 'Metabolic Maintenance', desc: 'Neutral caloric balance for athletic performance and recovery', icon: CheckCircle2 }
-        ].map((goal) => {
+      <div className="space-y-3" role="radiogroup" aria-label="Goal">
+        {GOALS.map((goal) => {
           const isSelected = formData.goal === goal.id
           const Icon = goal.icon
-
           return (
-            <button
+            <ChoiceButton
               key={goal.id}
-              type="button"
-              onClick={() => setFormData({ ...formData, goal: goal.id })}
-              className={`w-full p-4 rounded-[20px] border flex items-center gap-4 transition-all text-left cursor-pointer ${
-                isSelected
-                  ? 'bg-[#0B0B0C] text-white border-[#0B0B0C] shadow-sm'
-                  : 'bg-white/60 hover:bg-white text-[#0B0B0C] border-black/10'
-              }`}
+              selected={isSelected}
+              onClick={() => setField('goal', goal.id)}
+              className="w-full p-4 rounded-[20px] flex items-center gap-4 text-left"
             >
-              <div
-                className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${
-                  isSelected ? 'bg-white/15 text-white' : 'bg-black/5 text-[#0B0B0C]'
-                }`}
-              >
+              <span className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${isSelected ? 'bg-white/15' : 'bg-black/5'}`} aria-hidden="true">
                 <Icon size={20} />
-              </div>
-              <div>
-                <div className="font-bold uppercase tracking-wider text-sm font-['Inter_Tight']">
-                  {goal.title}
-                </div>
-                <div
-                  className={`text-xs mt-0.5 font-['Inter_Tight'] ${
-                    isSelected ? 'text-white/70' : 'text-[#55595F]'
-                  }`}
-                >
-                  {goal.desc}
-                </div>
-              </div>
-            </button>
+              </span>
+              <span>
+                <span className="block font-bold uppercase tracking-wider text-sm">{goal.title}</span>
+                <span className={`block text-xs mt-0.5 ${isSelected ? 'text-white/70' : 'text-[#55595F]'}`}>{goal.desc}</span>
+              </span>
+            </ChoiceButton>
           )
         })}
       </div>
 
       <div className="flex gap-3 pt-2">
-        <Button onClick={prevStep} variant="secondary" size="md">
-          Back
-        </Button>
-        <Button onClick={nextStep} disabled={!formData.goal} variant="primary" size="md" fullWidth>
-          Continue <ChevronRight size={16} className="ml-1" />
+        <Button onClick={prevStep} variant="secondary" size="md">Back</Button>
+        <Button onClick={() => setStep(3)} disabled={!formData.goal} variant="primary" size="md" fullWidth>
+          Continue <ChevronRight size={16} className="ml-1" aria-hidden="true" />
         </Button>
       </div>
     </div>
   )
 
-  // ── Step 3: Diet Preference ──
+  // ── Step 3: Diet preference ──
   const renderStep3 = () => (
     <div className="space-y-6">
       <div className="text-center mb-6">
-        <h2 className="text-2xl sm:text-3xl font-black text-[#0B0B0C] font-['Inter_Tight'] uppercase tracking-tight mb-1">
-          Dietary Style
-        </h2>
-        <p className="text-sm text-[#55595F] font-medium">
-          Select what kinds of food sources your daily menu should prioritize.
-        </p>
+        <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight mb-1">How you eat</h1>
+        <p className="text-sm text-[#55595F] font-medium">The plan only uses foods that fit this choice.</p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        {[
-          { id: 'veg', title: 'Vegetarian', icon: Leaf },
-          { id: 'nonveg', title: 'Non-Vegetarian', icon: UtensilsCrossed },
-          { id: 'vegan', title: 'Vegan', icon: Leaf },
-          { id: 'eggetarian', title: 'Eggetarian', icon: Leaf }
-        ].map((diet) => {
+      <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Diet preference">
+        {DIETS.map((diet) => {
           const isSelected = formData.dietPref === diet.id
           const Icon = diet.icon
-
           return (
-            <button
+            <ChoiceButton
               key={diet.id}
-              type="button"
-              onClick={() => setFormData({ ...formData, dietPref: diet.id })}
-              className={`p-5 rounded-[20px] border flex flex-col items-center text-center gap-3 transition-all cursor-pointer ${
-                isSelected
-                  ? 'bg-[#0B0B0C] text-white border-[#0B0B0C] shadow-sm'
-                  : 'bg-white/60 hover:bg-white text-[#0B0B0C] border-black/10'
-              }`}
+              selected={isSelected}
+              onClick={() => setFormData(prev => ({ ...prev, dietPref: diet.id }))}
+              className="p-5 rounded-[20px] flex flex-col items-center text-center gap-3"
             >
-              <div
-                className={`w-11 h-11 rounded-full flex items-center justify-center ${
-                  isSelected ? 'bg-white/15 text-white' : 'bg-black/5 text-[#0B0B0C]'
-                }`}
-              >
+              <span className={`w-11 h-11 rounded-full flex items-center justify-center ${isSelected ? 'bg-white/15' : 'bg-black/5'}`} aria-hidden="true">
                 <Icon size={20} />
-              </div>
-              <span className="font-bold uppercase tracking-wider text-xs font-['Inter_Tight']">
-                {diet.title}
               </span>
-            </button>
+              <span className="font-bold uppercase tracking-wider text-xs">{diet.id}</span>
+            </ChoiceButton>
           )
         })}
       </div>
 
-      {error && <p className="text-xs font-bold text-[#B42318] text-center">{error}</p>}
+      {error && (
+        <p className="flex items-start gap-2 text-sm font-semibold text-[#B42318]" role="alert">
+          <AlertCircle size={16} className="shrink-0 mt-0.5" aria-hidden="true" /> {error}
+        </p>
+      )}
+      {outOfPlans && !error && (
+        <p className="text-sm font-semibold text-[#2A2D31] text-center" role="status">
+          You've used this month's plans. <Link to="/plans" className="underline underline-offset-4">See coaching plans</Link> for a higher allowance.
+        </p>
+      )}
+
+      <p className="text-xs text-[#55595F] leading-relaxed text-center">
+        Generating a plan saves your height, weight, age, goal and the plan's calorie target to your profile.
+      </p>
 
       <div className="flex gap-3 pt-2">
-        <Button onClick={prevStep} variant="secondary" size="md">
-          Back
-        </Button>
-        <Button
-          onClick={handleGenerate}
-          disabled={!formData.dietPref}
-          variant="primary"
-          size="md"
-          fullWidth
-        >
-          Generate Plan
+        <Button onClick={prevStep} variant="secondary" size="md">Back</Button>
+        <Button onClick={handleGenerate} disabled={!formData.dietPref || outOfPlans} loading={isGenerating} variant="primary" size="md" fullWidth>
+          Generate plan
         </Button>
       </div>
+      {allowanceLine}
     </div>
   )
 
-  // ── Step 4: Analyzing State ──
+  // ── Step 4: Generating ──
   const renderStep4 = () => (
-    <div className="flex flex-col items-center justify-center py-16 text-center space-y-4">
-      <div className="w-16 h-16 rounded-full border-3 border-black/15 border-t-[#0B0B0C] animate-spin" />
+    <div className="flex flex-col items-center justify-center py-16 text-center space-y-4" role="status" aria-live="polite">
+      <div className="w-16 h-16 rounded-full border-[3px] border-black/15 border-t-[#0B0B0C] animate-spin" aria-hidden="true" />
       <div>
-        <h2 className="text-xl font-bold uppercase tracking-tight text-[#0B0B0C] font-['Inter_Tight']">
-          Calculating Nutritional Target
-        </h2>
+        <h1 className="text-xl font-bold uppercase tracking-tight">Building your plan</h1>
         <p className="text-xs text-[#55595F] mt-1 font-medium max-w-xs mx-auto">
-          Structuring macros and tailoring an Indian {formData.dietPref} plan for {formData.goal}...
+          A {formData.dietPref.toLowerCase()} plan for {formData.country || 'your country'}, aimed at: {GOAL_LABEL[formData.goal]?.toLowerCase()}. This can take up to a minute.
         </p>
       </div>
     </div>
   )
 
-  // ── Step 5: Results View (Preserves print styles & exports full 7-day dossier) ──
+  // ── Step 5: Result ──
   const renderStep5 = () => {
     if (!dietPlan) return null
-
-    const pCal = dietPlan.macros ? dietPlan.macros.protein * 4 : 0
-    const cCal = dietPlan.macros ? dietPlan.macros.carbs * 4 : 0
-    const fCal = dietPlan.macros ? dietPlan.macros.fat * 9 : 0
+    const macros = dietPlan.macros || null
+    const pCal = macros ? macros.protein * 4 : 0
+    const cCal = macros ? macros.carbs * 4 : 0
+    const fCal = macros ? macros.fat * 9 : 0
     const totalCal = pCal + cCal + fCal || 1
     const pPct = Math.round((pCal / totalCal) * 100) || 0
     const cPct = Math.round((cCal / totalCal) * 100) || 0
-    const fPct = 100 - pPct - cPct
+    const fPct = macros ? Math.max(0, 100 - pPct - cPct) : 0
 
-    // Ensure we always have full 7 days available
-    const rawDays = dietPlan.days || []
-    const full7Days = rawDays.length >= 7
-      ? rawDays
-      : Array.from({ length: 7 }, (_, i) => {
-          const existing = rawDays[i]
-          if (existing) return existing
-          const baseDay = rawDays[i % (rawDays.length || 1)] || { day: `Day ${i + 1}`, meals: [] }
-          return {
-            ...baseDay,
-            day: `Day ${i + 1}`
-          }
-        })
-
-    const displayDays = full7Days
-    const currentDay = displayDays[activeDayIdx] || displayDays[0]
+    const days = Array.isArray(dietPlan.days) ? dietPlan.days : []
+    const currentDay = days[activeDayIdx] || days[0]
+    const who = generatedFor || buildPayload(formData)
+    const dayCount = days.length
+    const hasBodyFat = typeof dietPlan.estimatedBodyFatPercent === 'number' && dietPlan.estimatedBodyFatPercent > 0
 
     return (
-      <div className="w-full relative pb-12 font-['Inter_Tight']">
-        {/* Print Stylesheet: Isolates the 7-day dossier on A4 and hides screen chrome */}
+      <div className="w-full relative pb-12">
         <style>{`
           @media print {
-            @page {
-              size: A4 portrait;
-              margin: 12mm 14mm;
-            }
+            @page { size: A4 portrait; margin: 12mm 14mm; }
             html, body {
               background: #FFFFFF !important;
               color: #0B0B0C !important;
-              font-family: 'Inter Tight', -apple-system, BlinkMacSystemFont, sans-serif !important;
               -webkit-print-color-adjust: exact !important;
               print-color-adjust: exact !important;
             }
-            body * {
-              visibility: hidden;
+            body * { visibility: hidden; }
+            header, nav, footer, .navbar, .no-print { display: none !important; }
+            #fitforge-print-plan, #fitforge-print-plan * { visibility: visible !important; }
+            #fitforge-print-plan {
+              position: absolute !important; left: 0 !important; top: 0 !important;
+              width: 100% !important; display: block !important;
+              background: #FFFFFF !important; color: #0B0B0C !important;
+              padding: 0 !important; margin: 0 !important;
             }
-            header, nav, footer, .navbar, .no-print {
-              display: none !important;
-            }
-            #fitforge-print-dossier, #fitforge-print-dossier * {
-              visibility: visible !important;
-            }
-            #fitforge-print-dossier {
-              position: absolute !important;
-              left: 0 !important;
-              top: 0 !important;
-              width: 100% !important;
-              display: block !important;
-              background: #FFFFFF !important;
-              color: #0B0B0C !important;
-              padding: 0 !important;
-              margin: 0 !important;
-            }
-            .print-avoid-break {
-              page-break-inside: avoid !important;
-              break-inside: avoid !important;
-            }
-            .print-page-break {
-              page-break-before: always !important;
-              break-before: page !important;
-            }
+            .print-avoid-break { page-break-inside: avoid !important; break-inside: avoid !important; }
           }
         `}</style>
 
-        {/* ─── ON-SCREEN INTERACTIVE DASHBOARD VIEW (Hidden during print) ─── */}
-        <div id="screen-diet-plan" className="grid lg:grid-cols-12 gap-8 w-full max-w-6xl mx-auto print:hidden">
-          {/* Left Column: Targets & Macros */}
+        {/* ─── On-screen view ─── */}
+        <div className="grid lg:grid-cols-12 gap-8 w-full max-w-6xl mx-auto print:hidden">
           <div className="lg:col-span-5 space-y-6">
             <div className="glass-l3 p-6 sm:p-8 rounded-[28px] border border-white/80 shadow-sm text-left">
-              <div className="mb-4">
-                <LabelBox>PLAN GENERATED</LabelBox>
-              </div>
-
-              <h2 className="text-3xl sm:text-4xl font-black text-[#0B0B0C] font-['Inter_Tight'] uppercase tracking-tight mb-1">
-                Your Nutrition Blueprint
-              </h2>
+              <div className="mb-4"><LabelBox>Plan ready</LabelBox></div>
+              <h1 className="text-3xl sm:text-4xl font-black uppercase tracking-tight mb-1">Your nutrition plan</h1>
               <div className="flex items-baseline gap-1 my-3">
-                <span className="text-4xl font-black font-['Syne'] text-[#0B0B0C] tabular-nums">
-                  ~{dietPlan.dailyCalorieTarget}
-                </span>
-                <span className="text-xs font-bold uppercase tracking-wider text-[#55595F]">
-                  kcal / day
-                </span>
+                <span className="text-4xl font-black font-syne tabular-nums">~{Math.round(dietPlan.dailyCalorieTarget)}</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#55595F]">kcal / day</span>
               </div>
+              <p className="text-xs text-[#55595F]">Estimated from your details. Adjust it if your weight moves faster or slower than you want.</p>
 
-              {dietPlan.estimatedBodyFatPercent && (
+              {hasBodyFat && (
                 <div className="mt-4 pt-4 border-t border-black/10">
-                  <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#55595F]">
-                    ESTIMATED BODY FAT
-                  </span>
-                  <div className="text-2xl font-black font-['Syne'] text-[#0B0B0C] mt-0.5">
-                    {dietPlan.estimatedBodyFatPercent}%
-                  </div>
-                  {dietPlan.bodyFatNote && (
-                    <p className="text-xs text-[#55595F] mt-1 leading-relaxed">
-                      {dietPlan.bodyFatNote}
-                    </p>
-                  )}
+                  <span className="text-[12px] font-bold uppercase tracking-[0.16em] text-[#55595F]">Estimated body fat</span>
+                  <div className="text-2xl font-black font-syne mt-0.5">{dietPlan.estimatedBodyFatPercent}%</div>
+                  {dietPlan.bodyFatNote && <p className="text-xs text-[#55595F] mt-1 leading-relaxed">{dietPlan.bodyFatNote}</p>}
                 </div>
               )}
             </div>
 
-            {dietPlan.macros && (
+            {macros && (
               <div className="glass-l3 p-6 sm:p-8 rounded-[28px] border border-white/80 shadow-sm space-y-5">
-                <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#55595F]">
-                  DAILY MACRO SPLIT
-                </span>
-
+                <h2 className="text-[12px] font-bold uppercase tracking-[0.16em] text-[#55595F]">Daily macros</h2>
                 <div className="grid grid-cols-3 gap-3">
-                  <div className="p-3.5 rounded-[18px] bg-white/70 border border-white/80 text-center">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#55595F]">
-                      Protein
-                    </p>
-                    <p className="text-xl sm:text-2xl font-black font-['Syne'] text-[#0B0B0C] my-0.5">
-                      {dietPlan.macros.protein}g
-                    </p>
-                    <p className="text-[10px] font-bold text-[#55595F]">{pPct}%</p>
-                  </div>
-
-                  <div className="p-3.5 rounded-[18px] bg-white/70 border border-white/80 text-center">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#55595F]">
-                      Carbs
-                    </p>
-                    <p className="text-xl sm:text-2xl font-black font-['Syne'] text-[#0B0B0C] my-0.5">
-                      {dietPlan.macros.carbs}g
-                    </p>
-                    <p className="text-[10px] font-bold text-[#55595F]">{cPct}%</p>
-                  </div>
-
-                  <div className="p-3.5 rounded-[18px] bg-white/70 border border-white/80 text-center">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#55595F]">
-                      Fat
-                    </p>
-                    <p className="text-xl sm:text-2xl font-black font-['Syne'] text-[#0B0B0C] my-0.5">
-                      {dietPlan.macros.fat}g
-                    </p>
-                    <p className="text-[10px] font-bold text-[#55595F]">{fPct}%</p>
-                  </div>
+                  {[['Protein', macros.protein, pPct], ['Carbs', macros.carbs, cPct], ['Fat', macros.fat, fPct]].map(([label, grams, pct]) => (
+                    <div key={label} className="p-3.5 rounded-[18px] bg-white/70 border border-white/80 text-center">
+                      <p className="text-[12px] font-bold uppercase tracking-wider text-[#55595F]">{label}</p>
+                      <p className="text-xl sm:text-2xl font-black font-syne my-0.5 tabular-nums">{Math.round(grams)}g</p>
+                      <p className="text-[12px] font-bold text-[#55595F]">{pct}% of kcal</p>
+                    </div>
+                  ))}
                 </div>
-
-                <div className="space-y-2">
-                  <div className="h-2.5 w-full rounded-full bg-black/10 overflow-hidden flex">
-                    <div
-                      className="h-full bg-[#0B0B0C] transition-all duration-700 ease-out"
-                      style={{ width: animateBars ? `${pPct}%` : '0%' }}
-                    />
-                    <div
-                      className="h-full bg-[#55595F] transition-all duration-700 ease-out delay-150"
-                      style={{ width: animateBars ? `${cPct}%` : '0%' }}
-                    />
-                    <div
-                      className="h-full bg-[#9EA3A9] transition-all duration-700 ease-out delay-300"
-                      style={{ width: animateBars ? `${fPct}%` : '0%' }}
-                    />
-                  </div>
-                  <div className="flex justify-between text-[10px] font-bold uppercase tracking-wider text-[#55595F]">
-                    <span>Protein ({pPct}%)</span>
-                    <span>Carbs ({cPct}%)</span>
-                    <span>Fat ({fPct}%)</span>
-                  </div>
+                <div className="h-2.5 w-full rounded-full bg-black/10 overflow-hidden flex" role="img" aria-label={`Protein ${pPct}%, carbs ${cPct}%, fat ${fPct}% of calories`}>
+                  <div className="h-full bg-[#0B0B0C]" style={{ width: `${pPct}%` }} />
+                  <div className="h-full bg-[#55595F]" style={{ width: `${cPct}%` }} />
+                  <div className="h-full bg-[#9EA3A9]" style={{ width: `${fPct}%` }} />
                 </div>
               </div>
             )}
 
-            {/* Print / Download Button */}
             <div>
-              <Button
-                onClick={() => window.print()}
-                variant="primary"
-                size="lg"
-                fullWidth
-              >
-                <Download size={16} className="mr-2" /> Download Full 7-Day Plan (PDF)
+              <Button onClick={() => window.print()} variant="primary" size="lg" fullWidth disabled={dayCount === 0}>
+                <Download size={16} className="mr-2" aria-hidden="true" /> Save as PDF
               </Button>
-              <p className="text-[11px] font-semibold text-[#55595F] text-center mt-2.5">
-                Prints or saves complete 7-day protocol to PDF (A4 format)
-              </p>
+              <p className="text-xs font-semibold text-[#55595F] text-center mt-2.5">Opens the print dialog. Choose "Save as PDF" to keep a copy.</p>
+            </div>
+            <div className="flex flex-col items-center gap-2">
+              {allowanceLine}
+              <Button variant="ghost" size="sm" onClick={() => { setStep(1); setDietPlan(null); setError('') }} disabled={outOfPlans}>
+                Start over
+              </Button>
             </div>
           </div>
 
-          {/* Right Column: Days & Meal Accordions */}
           <div className="lg:col-span-7 space-y-6">
             <div className="glass-l3 rounded-[28px] border border-white/80 shadow-sm overflow-hidden">
-              {/* Day Tabs */}
-              <div className="p-4 sm:p-5 border-b border-black/10 flex items-center justify-between gap-3 bg-white/40">
-                <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
-                  {displayDays.map((d, idx) => (
-                    <button
-                      key={idx}
-                      onClick={() => {
-                        setActiveDayIdx(idx)
-                        setExpandedMeal(null)
-                      }}
-                      className={`whitespace-nowrap px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
-                        activeDayIdx === idx
-                          ? 'bg-[#0B0B0C] text-white shadow-xs'
-                          : 'bg-white/60 hover:bg-white text-[#2A2D31] border border-black/5'
-                      }`}
-                    >
-                      {d.day}
-                    </button>
-                  ))}
-                </div>
-
-                <LabelBox className="shrink-0">{formData.dietPref || 'Diet'}</LabelBox>
-              </div>
-
-              {/* Meals List */}
-              {currentDay && (
-                <div className="divide-y divide-black/10">
-                  {currentDay.meals.map((meal, i) => (
-                    <div key={i} className="hover:bg-white/40 transition-colors">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setExpandedMeal(expandedMeal === `${activeDayIdx}-${i}` ? null : `${activeDayIdx}-${i}`)
-                        }
-                        className="w-full text-left p-5 sm:p-6 flex justify-between items-center cursor-pointer"
-                      >
-                        <div>
-                          <span className="text-[10px] font-bold text-[#55595F] uppercase tracking-[0.16em]">
-                            {meal.name}
-                          </span>
-                          <span className="block font-bold text-base text-[#0B0B0C] mt-0.5">
-                            {meal.time}
-                          </span>
-                        </div>
-                        <div className="w-8 h-8 rounded-full bg-black/5 flex items-center justify-center text-[#0B0B0C]">
-                          <ChevronRight
-                            size={16}
-                            className={`transition-transform duration-200 ${
-                              expandedMeal === `${activeDayIdx}-${i}` ? 'rotate-90' : ''
-                            }`}
-                          />
-                        </div>
-                      </button>
-
-                      {/* Accordion Detail */}
-                      <div
-                        className={`overflow-hidden transition-all duration-200 ${
-                          expandedMeal === `${activeDayIdx}-${i}` ? 'max-h-[400px] opacity-100 pb-5 px-5 sm:px-6' : 'max-h-0 opacity-0'
-                        }`}
-                      >
-                        <p className="text-sm font-bold text-[#0B0B0C] leading-relaxed mb-3">
-                          {meal.items}
-                        </p>
-                        <div className="flex flex-wrap gap-2 text-[10px] font-bold uppercase tracking-wider">
-                          <span className="bg-black/5 text-[#0B0B0C] px-2.5 py-1 rounded-full border border-black/5">
-                            {meal.calories} kcal
-                          </span>
-                          <span className="bg-[#0B0B0C] text-white px-2.5 py-1 rounded-full">
-                            {meal.protein}g Protein
-                          </span>
-                          <span className="bg-black/5 text-[#0B0B0C] px-2.5 py-1 rounded-full border border-black/5">
-                            {meal.carbs}g Carbs
-                          </span>
-                          <span className="bg-black/5 text-[#0B0B0C] px-2.5 py-1 rounded-full border border-black/5">
-                            {meal.fat}g Fat
-                          </span>
-                        </div>
-                      </div>
+              {dayCount === 0 ? (
+                <p className="p-6 text-sm text-[#55595F]">The plan came back without any meals. Please try generating it again.</p>
+              ) : (
+                <>
+                  <div className="p-4 sm:p-5 border-b border-black/10 flex items-center justify-between gap-3 bg-white/40">
+                    <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0" role="tablist" aria-label="Plan days">
+                      {days.map((d, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          role="tab"
+                          aria-selected={activeDayIdx === idx}
+                          onClick={() => { setActiveDayIdx(idx); setExpandedMeal(null) }}
+                          className={`whitespace-nowrap px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                            activeDayIdx === idx ? 'bg-[#0B0B0C] text-white' : 'bg-white/60 hover:bg-white text-[#2A2D31] border border-black/5'
+                          }`}
+                        >
+                          {d.day || `Day ${idx + 1}`}
+                        </button>
+                      ))}
                     </div>
-                  ))}
-                </div>
+                    <LabelBox className="shrink-0">{who.dietPref}</LabelBox>
+                  </div>
+
+                  {currentDay && (
+                    <div className="divide-y divide-black/10" role="tabpanel">
+                      {(currentDay.meals || []).map((meal, i) => {
+                        const key = `${activeDayIdx}-${i}`
+                        const open = expandedMeal === key
+                        return (
+                          <div key={key}>
+                            <button
+                              type="button"
+                              onClick={() => setExpandedMeal(open ? null : key)}
+                              aria-expanded={open}
+                              aria-controls={`meal-${key}`}
+                              className="w-full text-left p-5 sm:p-6 flex justify-between items-center cursor-pointer hover:bg-white/40 transition-colors"
+                            >
+                              <span>
+                                <span className="block text-[12px] font-bold text-[#55595F] uppercase tracking-[0.16em]">{meal.name}</span>
+                                <span className="block font-bold text-base mt-0.5">{meal.time}</span>
+                              </span>
+                              <span className="flex items-center gap-3">
+                                <span className="text-xs font-bold text-[#55595F] tabular-nums">{Math.round(meal.calories)} kcal</span>
+                                <span className="w-8 h-8 rounded-full bg-black/5 flex items-center justify-center" aria-hidden="true">
+                                  <ChevronRight size={16} className={`transition-transform duration-200 ${open ? 'rotate-90' : ''}`} />
+                                </span>
+                              </span>
+                            </button>
+                            {open && (
+                              <div id={`meal-${key}`} className="pb-5 px-5 sm:px-6">
+                                <p className="text-sm font-bold leading-relaxed mb-3">{meal.items}</p>
+                                <div className="flex flex-wrap gap-2 text-[12px] font-bold uppercase tracking-wider">
+                                  <span className="bg-black/5 px-2.5 py-1 rounded-full border border-black/5">{Math.round(meal.calories)} kcal</span>
+                                  <span className="bg-[#0B0B0C] text-white px-2.5 py-1 rounded-full">{Math.round(meal.protein)}g protein</span>
+                                  <span className="bg-black/5 px-2.5 py-1 rounded-full border border-black/5">{Math.round(meal.carbs)}g carbs</span>
+                                  <span className="bg-black/5 px-2.5 py-1 rounded-full border border-black/5">{Math.round(meal.fat)}g fat</span>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                </>
               )}
             </div>
 
-            {/* Advanced Coaching Card */}
-            {(!user || user.subscriptionTier === 'free') && (
+            {dietPlan.closingNote && (
+              <p className="text-sm text-[#55595F] leading-relaxed px-2">{dietPlan.closingNote}</p>
+            )}
+            <p className="text-xs text-[#55595F] leading-relaxed px-2">
+              This plan is generated automatically and is general guidance, not medical advice. Talk to a doctor or dietitian if you have a medical condition, allergies or are pregnant.
+            </p>
+
+            {user.subscriptionTier === 'free' && (
               <div className="glass-l3 p-6 sm:p-8 rounded-[28px] border border-white/80 shadow-sm space-y-4 text-left">
-                <LabelBox>COACH-SUPERVISED EXPANSION</LabelBox>
-                <h3 className="text-xl sm:text-2xl font-black text-[#0B0B0C] uppercase tracking-tight">
-                  Accelerate your 7-day execution.
-                </h3>
+                <LabelBox>Work with a coach</LabelBox>
+                <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight">Want a coach to adjust it with you?</h2>
                 <p className="text-sm text-[#55595F] leading-relaxed">
-                  {dietPlan.closingNote || 'Pair this comprehensive 7-day nutrition plan with 1-on-1 certified coaching for progressive weekly adjustments.'}
+                  A coaching plan pairs you with a coach who can review your progress and change your plan as you go.
                 </p>
-                <Button onClick={() => navigate('/plans')} variant="primary" size="lg">
-                  Browse Coaching Plans
-                </Button>
+                <Button onClick={() => navigate('/plans')} variant="primary" size="lg">See coaching plans</Button>
               </div>
             )}
           </div>
         </div>
 
-        {/* ─── DEDICATED FULL 7-DAY PRINT DOSSIER (Visible ONLY in @media print) ─── */}
-        <div id="fitforge-print-dossier" className="hidden print:block w-full bg-white text-[#0B0B0C] font-['Inter_Tight']">
-          {/* Document Header */}
+        {/* ─── Print version ─── */}
+        <div id="fitforge-print-plan" className="hidden print:block w-full bg-white text-[#0B0B0C]">
           <div className="border-b-2 border-black pb-4 mb-6 flex justify-between items-start">
             <div>
-              <div className="flex items-center gap-2">
-                <span className="font-black font-['Syne'] text-2xl tracking-tight text-black">FITFORGE</span>
-                <span className="text-[10px] font-bold tracking-[0.2em] uppercase bg-black text-white px-2 py-0.5 rounded">
-                  NUTRITION & PHYSIOLOGY LAB
-                </span>
-              </div>
-              <h1 className="text-2xl font-black uppercase tracking-tight mt-2 text-black">
-                7-Day Precision Nutrition Blueprint
-              </h1>
-              <p className="text-xs text-[#55595F] font-medium">
-                Targeted Caloric Scaling & Comprehensive 7-Day Meal Architecture
-              </p>
+              <span className="font-black font-syne text-2xl tracking-tight">FITFORGE</span>
+              <h1 className="text-2xl font-black uppercase tracking-tight mt-2">{dayCount}-day meal plan</h1>
             </div>
-            <div className="text-right text-[11px] font-mono text-[#55595F]">
-              <div>DOCUMENT: FF-NUT-7D</div>
-              <div>DATE: {new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</div>
-              <div>STATUS: <span className="text-black font-bold">CERTIFIED PROTOCOL</span></div>
+            <div className="text-right text-[12px] text-[#55595F]">
+              Generated {new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
             </div>
           </div>
 
-          {/* Athlete Biometrics & Target Overview Bar */}
           <div className="grid grid-cols-4 gap-3 p-3.5 bg-black/[0.03] border border-black/10 rounded-xl mb-6 text-xs print-avoid-break">
-            <div>
-              <span className="text-[9px] font-bold uppercase tracking-wider text-[#55595F] block">Athlete</span>
-              <span className="font-bold text-black">{user?.name || 'Athlete'} ({formData.gender || 'Athlete'})</span>
-            </div>
-            <div>
-              <span className="text-[9px] font-bold uppercase tracking-wider text-[#55595F] block">Biometrics</span>
-              <span className="font-bold text-black">{formData.age} yrs • {formData.height} cm • {formData.weight} kg</span>
-            </div>
-            <div>
-              <span className="text-[9px] font-bold uppercase tracking-wider text-[#55595F] block">Primary Objective</span>
-              <span className="font-bold text-black uppercase">
-                {formData.goal === 'gain' ? 'Hypertrophy / Lean Bulk' : formData.goal === 'loss' ? 'Fat Reduction / Cut' : 'Metabolic Maintenance'}
-              </span>
-            </div>
-            <div>
-              <span className="text-[9px] font-bold uppercase tracking-wider text-[#55595F] block">Dietary Style</span>
-              <span className="font-bold text-black uppercase">{formData.dietPref || 'Standard'} ({formData.country || 'Global'})</span>
-            </div>
+            <div><span className="text-[12px] font-bold uppercase text-[#55595F] block">For</span><span className="font-bold">{user.name}</span></div>
+            <div><span className="text-[12px] font-bold uppercase text-[#55595F] block">Details</span><span className="font-bold">{who.age} yrs · {who.height} cm · {who.weight} kg</span></div>
+            <div><span className="text-[12px] font-bold uppercase text-[#55595F] block">Goal</span><span className="font-bold">{GOAL_LABEL[who.goal]}</span></div>
+            <div><span className="text-[12px] font-bold uppercase text-[#55595F] block">Diet</span><span className="font-bold">{who.dietPref} ({who.country})</span></div>
           </div>
 
-          {/* Macronutrient Split Executive Cards */}
           <div className="grid grid-cols-4 gap-3 mb-6 print-avoid-break">
-            <div className="p-3.5 rounded-xl border border-black/20 bg-white">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#55595F] block">Daily Energy Target</span>
-              <div className="text-2xl font-black font-['Syne'] text-black mt-1">
-                ~{dietPlan.dailyCalorieTarget} <span className="text-xs font-bold text-[#55595F]">kcal</span>
-              </div>
-              <span className="text-[10px] text-[#55595F]">BMR + Activity Multiplier (1.55)</span>
+            <div className="p-3.5 rounded-xl border border-black/20">
+              <span className="text-[12px] font-bold uppercase text-[#55595F] block">Daily calories</span>
+              <div className="text-2xl font-black mt-1">~{Math.round(dietPlan.dailyCalorieTarget)} kcal</div>
             </div>
-            <div className="p-3.5 rounded-xl border border-black/20 bg-white">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#55595F] block">Protein Target</span>
-              <div className="text-2xl font-black font-['Syne'] text-black mt-1">
-                {dietPlan.macros?.protein}g <span className="text-xs font-bold text-[#55595F]">({pPct}%)</span>
+            {macros && [['Protein', macros.protein, pPct], ['Carbs', macros.carbs, cPct], ['Fat', macros.fat, fPct]].map(([label, grams, pct]) => (
+              <div key={label} className="p-3.5 rounded-xl border border-black/20">
+                <span className="text-[12px] font-bold uppercase text-[#55595F] block">{label}</span>
+                <div className="text-2xl font-black mt-1">{Math.round(grams)}g <span className="text-xs text-[#55595F]">({pct}%)</span></div>
               </div>
-              <span className="text-[10px] text-[#55595F]">Lean Muscle Synthesis</span>
-            </div>
-            <div className="p-3.5 rounded-xl border border-black/20 bg-white">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#55595F] block">Carbohydrates Target</span>
-              <div className="text-2xl font-black font-['Syne'] text-black mt-1">
-                {dietPlan.macros?.carbs}g <span className="text-xs font-bold text-[#55595F]">({cPct}%)</span>
-              </div>
-              <span className="text-[10px] text-[#55595F]">Glycogen & Performance Fuel</span>
-            </div>
-            <div className="p-3.5 rounded-xl border border-black/20 bg-white">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#55595F] block">Healthy Fats Target</span>
-              <div className="text-2xl font-black font-['Syne'] text-black mt-1">
-                {dietPlan.macros?.fat}g <span className="text-xs font-bold text-[#55595F]">({fPct}%)</span>
-              </div>
-              <span className="text-[10px] text-[#55595F]">Hormonal Support & Health</span>
-            </div>
+            ))}
           </div>
 
-          {/* Body Fat Analysis Note (if provided) */}
-          {dietPlan.estimatedBodyFatPercent && (
-            <div className="p-3 bg-black/[0.02] border border-black/10 rounded-xl mb-6 text-xs flex items-center justify-between print-avoid-break">
-              <div>
-                <span className="font-bold text-black uppercase tracking-wider text-[10px] mr-2">US NAVY ESTIMATED BODY FAT:</span>
-                <span className="font-bold text-black">{dietPlan.estimatedBodyFatPercent}%</span>
-                {dietPlan.bodyFatNote && <span className="text-[#55595F] ml-3">{dietPlan.bodyFatNote}</span>}
-              </div>
-            </div>
+          {hasBodyFat && (
+            <p className="p-3 border border-black/10 rounded-xl mb-6 text-xs print-avoid-break">
+              <span className="font-bold uppercase mr-2">Estimated body fat:</span>{dietPlan.estimatedBodyFatPercent}%
+              {dietPlan.bodyFatNote && <span className="text-[#55595F] ml-3">{dietPlan.bodyFatNote}</span>}
+            </p>
           )}
 
-          {/* ─── 7-DAY MEAL SCHEDULE (ALL 7 DAYS RENDERED) ─── */}
-          <div className="space-y-5">
-            <div className="border-b border-black/20 pb-2 flex items-center justify-between">
-              <h2 className="text-sm font-black uppercase tracking-wider text-black">
-                7-Day Complete Meal Breakdown & Nutritional Protocol
-              </h2>
-              <span className="text-[11px] font-bold text-[#55595F] uppercase">
-                {full7Days.length} Full Days Generated
-              </span>
-            </div>
-
-            {full7Days.map((dayObj, dayIdx) => (
-              <div
-                key={dayIdx}
-                className="print-avoid-break border border-black/15 rounded-xl overflow-hidden bg-white mb-4"
-              >
-                {/* Day Header Banner */}
-                <div className="bg-black text-white px-4 py-2 flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-3">
-                    <span className="font-black uppercase tracking-wider text-sm">{dayObj.day || `Day ${dayIdx + 1}`}</span>
-                    <span className="text-white/60">|</span>
-                    <span className="text-white/80 font-medium">Daily Energy: ~{dietPlan.dailyCalorieTarget} kcal</span>
-                  </div>
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-white/70">
-                    {dayObj.meals?.length || 0} Meals
-                  </span>
-                </div>
-
-                {/* Meals Grid for the Day */}
+          <div className="space-y-4">
+            {days.map((dayObj, dayIdx) => (
+              <div key={dayIdx} className="print-avoid-break border border-black/15 rounded-xl overflow-hidden">
+                <div className="bg-black text-white px-4 py-2 text-sm font-black uppercase">{dayObj.day || `Day ${dayIdx + 1}`}</div>
                 <div className="divide-y divide-black/10">
-                  {dayObj.meals?.map((m, mIdx) => (
+                  {(dayObj.meals || []).map((m, mIdx) => (
                     <div key={mIdx} className="p-3.5 flex items-start justify-between gap-3 text-xs">
                       <div className="flex-1 pr-4">
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="font-black uppercase tracking-wider text-black text-[11px]">
-                            {m.name}
-                          </span>
-                          <span className="text-[#55595F] font-mono text-[10px] bg-black/5 px-2 py-0.5 rounded">
-                            {m.time}
-                          </span>
-                        </div>
-                        <p className="text-black font-medium leading-relaxed">
-                          {m.items}
-                        </p>
+                        <div className="font-black uppercase mb-1">{m.name} <span className="font-normal text-[#55595F] ml-2">{m.time}</span></div>
+                        <p className="leading-relaxed">{m.items}</p>
                       </div>
-
-                      {/* Meal Macros Badges */}
-                      <div className="flex items-center gap-1.5 shrink-0 self-center">
-                        <span className="px-2 py-1 rounded bg-black/5 font-bold text-black text-[10px] border border-black/5">
-                          {m.calories} kcal
-                        </span>
-                        <span className="px-2 py-1 rounded bg-black text-white font-bold text-[10px]">
-                          {m.protein}g Pro
-                        </span>
-                        <span className="px-2 py-1 rounded bg-black/5 font-bold text-black text-[10px] border border-black/5">
-                          {m.carbs}g Carb
-                        </span>
-                        <span className="px-2 py-1 rounded bg-black/5 font-bold text-black text-[10px] border border-black/5">
-                          {m.fat}g Fat
-                        </span>
+                      <div className="shrink-0 text-right tabular-nums">
+                        {Math.round(m.calories)} kcal · P {Math.round(m.protein)}g · C {Math.round(m.carbs)}g · F {Math.round(m.fat)}g
                       </div>
                     </div>
                   ))}
@@ -869,37 +705,9 @@ export default function FreeDietPlanPage() {
             ))}
           </div>
 
-          {/* Coaching Guidelines & Adherence Directive */}
-          <div className="print-avoid-break mt-6 pt-4 border-t-2 border-black">
-            <div className="grid grid-cols-2 gap-4 text-xs mb-4">
-              <div className="p-3 bg-black/[0.02] border border-black/10 rounded-xl">
-                <span className="font-bold uppercase tracking-wider text-[10px] block text-black mb-1">
-                  Hydration & Electrolyte Protocol
-                </span>
-                <p className="text-[#55595F] leading-relaxed">
-                  Consume a minimum of 3.5 to 4.0 Liters of water daily. Consistent hydration preserves metabolic rate and ensures efficient nutrient delivery to active muscle tissue.
-                </p>
-              </div>
-              <div className="p-3 bg-black/[0.02] border border-black/10 rounded-xl">
-                <span className="font-bold uppercase tracking-wider text-[10px] block text-black mb-1">
-                  Meal Timing & Regularity
-                </span>
-                <p className="text-[#55595F] leading-relaxed">
-                  Space daily meals 3.5 to 4 hours apart to sustain amino acid saturation and optimize sustained energy across daily training and recovery windows.
-                </p>
-              </div>
-            </div>
-
-            {dietPlan.closingNote && (
-              <p className="text-xs italic text-[#55595F] text-center mb-3">
-                &ldquo;{dietPlan.closingNote}&rdquo;
-              </p>
-            )}
-
-            <div className="flex justify-between items-center text-[10px] font-mono text-[#55595F] pt-2 border-t border-black/10">
-              <span>FITFORGE HIGH PERFORMANCE NUTRITION • CERTIFIED BLUEPRINT</span>
-              <span>7-DAY ATHLETE DOSSIER • STRICTLY CONFIDENTIAL</span>
-            </div>
+          <div className="print-avoid-break mt-6 pt-4 border-t-2 border-black text-xs text-[#55595F] space-y-2">
+            {dietPlan.closingNote && <p>{dietPlan.closingNote}</p>}
+            <p>Generated automatically by FitForge. General guidance, not medical advice.</p>
           </div>
         </div>
       </div>
@@ -907,17 +715,17 @@ export default function FreeDietPlanPage() {
   }
 
   return (
-    <div className="min-h-screen bg-canvas text-[#0B0B0C] font-['Inter_Tight'] selection:bg-[#0B0B0C] selection:text-white flex flex-col">
+    <div className="min-h-screen bg-canvas text-[#0B0B0C] font-sans selection:bg-[#0B0B0C] selection:text-white flex flex-col">
       <main className="flex-1 flex flex-col items-center justify-center px-4 py-8 sm:py-12">
         <div className={`w-full transition-all duration-300 ${step === 5 ? 'max-w-6xl' : 'max-w-md'}`}>
           {step < 4 && (
             <div className="mb-8">
-              <MetaCorner label="FITFORGE AI WIZARD" current={step} total={3} className="mb-2" />
+              <MetaCorner label="Free diet plan" current={step} total={3} className="mb-2" />
               <ProgressBar percent={Math.round((step / 3) * 100)} showValue={false} />
             </div>
           )}
 
-          <div className={`${step === 5 ? '' : 'glass-l3 p-6 sm:p-8 rounded-[28px] border border-white/80 shadow-md'}`}>
+          <div className={step === 5 ? '' : 'glass-l3 p-6 sm:p-8 rounded-[28px] border border-white/80 shadow-md'}>
             {step === 1 && renderStep1()}
             {step === 2 && renderStep2()}
             {step === 3 && renderStep3()}

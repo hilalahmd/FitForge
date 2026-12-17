@@ -393,3 +393,41 @@ describe('#24 #25 errors and health', () => {
     expect(res.headers['x-powered-by']).toBeUndefined()
   })
 })
+
+describe('sessions end when a coach is suspended', () => {
+  it('suspending a coach signs them out everywhere', async () => {
+    const { user, trainer } = await makeTrainer()
+    const coach = await loginAs(user)
+    expect((await coach.get('/api/auth/me')).status).toBe(200)
+
+    const m = await reauthed(await makeManager())
+    expect((await m.put(`/api/admin/trainers/${trainer._id}/suspend`).send({ reason: 'repeated no-shows' })).status).toBe(200)
+    expect((await coach.get('/api/auth/me')).status).toBe(401)
+    expect((await agent().post('/api/auth/login').send({ email: user.email, password: PASSWORD })).status).toBe(403)
+  })
+})
+
+describe('chat plan gate carries a code', () => {
+  it('a free client messaging their old coach gets PLAN_REQUIRED', async () => {
+    const { user: coachUser, trainer } = await makeTrainer()
+    const client = await makeSubscribedClient(trainer, 'wellness', { subscriptionExpiresAt: new Date(Date.now() - 1000) })
+    const a = await loginAs(client)
+    const res = await a.post('/api/chat/send').send({ receiverId: coachUser._id.toString(), text: 'hello' })
+    expect(res.status).toBe(402)
+    expect(res.body.code).toBe('PLAN_REQUIRED')
+  })
+})
+
+describe('manager password reset by an admin', () => {
+  it('sets a new password and ends the manager\'s sessions', async () => {
+    const mgr = await makeManager()
+    const mgrSession = await loginAs(mgr)
+    const a = await reauthed(await makeAdmin())
+    const res = await a.put(`/api/managers/${mgr._id}`).send({ password: 'N3wPassword99' })
+    expect(res.status).toBe(200)
+    expect(JSON.stringify(res.body)).not.toContain('N3wPassword99')
+    expect((await mgrSession.get('/api/auth/me')).status).toBe(401)
+    expect((await agent().post('/api/auth/login').send({ email: mgr.email, password: 'N3wPassword99' })).status).toBe(200)
+    expect((await a.put(`/api/managers/${mgr._id}`).send({ password: 'weak' })).status).toBe(400)
+  })
+})

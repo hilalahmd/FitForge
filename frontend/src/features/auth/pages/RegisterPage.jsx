@@ -1,52 +1,59 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { Check, Target, Dumbbell, Activity, Heart, ArrowRight, ShieldCheck } from 'lucide-react'
-import { useAuth } from '../../../shared/context/AuthContext'
-import { GoogleLogin } from '@react-oauth/google'
-import API from '../../../shared/utils/api'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
+import { Check, Target, Dumbbell, Heart, ArrowRight, AlertCircle } from 'lucide-react'
 import { z } from 'zod'
+import { useAuth } from '../../../shared/context/AuthContext'
+import { apiClient, errorMessage } from '../../../shared/utils/api'
+import { homePathFor } from '../../../shared/utils/navigation'
 import Button from '../../../shared/components/Button'
 import Card from '../../../shared/components/Card'
-import { Input, PasswordInput, OtpInput, Select, PasswordStrengthBar } from '../../../shared/components/Input'
-import { EditorialHeadline, LabelBox, LabelStack, MetaCorner, PlusChip } from '../../../shared/components/EditorialPrimitives'
+import { Input, PasswordInput, Select } from '../../../shared/components/Input'
+import { EditorialHeadline, LabelBox, MetaCorner, PlusChip } from '../../../shared/components/EditorialPrimitives'
+import GoogleSignIn from '../components/GoogleSignIn'
+import OtpVerifyPanel from '../components/OtpVerifyPanel'
+import PasswordRules from '../components/PasswordRules'
+import {
+  nameSchema, emailSchema, passwordSchema, zodFieldErrors, serverFieldErrors,
+  signInFailureMessage, redirectFrom, browserTimeZone
+} from '../components/authHelpers'
 
-// ── Zod Schema for Step 1 ───────────────────────────────────────────────────
-const registerStep1Schema = z.object({
-  fullName: z
-    .string()
-    .min(2, 'Full name must be at least 2 characters.'),
-  email: z
-    .string()
-    .min(1, 'Email is required.')
-    .email('Please enter a valid email address.'),
-  phone: z
-    .string()
-    .min(10, 'Enter a valid 10-digit phone number.')
-    .max(10, 'Enter a valid 10-digit phone number.')
-    .regex(/^\d+$/, 'Phone must contain only digits.'),
-  password: z
-    .string()
-    .min(8, 'Password must be at least 8 characters.')
-    .regex(/[A-Z]/, 'Must contain at least one uppercase letter.')
-    .regex(/[0-9]/, 'Must contain at least one number.'),
-  confirmPassword: z
-    .string()
-    .min(1, 'Please confirm your password.'),
+// ── Step 1 schema (matches POST /auth/register) ─────────────────────────────
+const accountSchema = z.object({
+  fullName: nameSchema,
+  email: emailSchema,
+  password: passwordSchema,
+  confirmPassword: z.string().min(1, 'Please confirm your password.'),
 }).refine(
   (data) => data.password === data.confirmPassword,
   { message: 'Passwords do not match.', path: ['confirmPassword'] }
 )
 
+// ── Body metrics (matches PUT /users/body-metrics ranges) ───────────────────
+const optionalNumber = (min, max, label) =>
+  z.union([
+    z.literal(''),
+    z.coerce.number({ message: `${label} must be a number.` })
+      .min(min, `${label} must be between ${min} and ${max}.`)
+      .max(max, `${label} must be between ${min} and ${max}.`)
+  ])
+const metricsSchema = z.object({
+  height: optionalNumber(50, 260, 'Height'),
+  weight: optionalNumber(20, 400, 'Weight'),
+  age: optionalNumber(13, 110, 'Age'),
+  gender: z.enum(['', 'male', 'female', 'other']),
+  activityLevel: z.string().max(40),
+})
+
 // ── Step Indicator (Monochrome Editorial) ───────────────────────────────────
 function StepIndicator({ current, total }) {
   return (
-    <div className="flex items-center justify-between mb-8 px-2">
+    <ol className="flex items-center justify-between mb-8 px-2" aria-label={`Step ${current} of ${total}`}>
       {Array.from({ length: total }, (_, i) => {
         const step = i + 1
         const isDone = step < current
         const isActive = step === current
         return (
-          <div key={step} className="flex items-center flex-1 last:flex-none">
+          <li key={step} className="flex items-center flex-1 last:flex-none" aria-current={isActive ? 'step' : undefined}>
             <div
               className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-300 shrink-0 ${
                 isDone
@@ -56,7 +63,7 @@ function StepIndicator({ current, total }) {
                   : 'bg-white/40 border border-line text-ink-300'
               }`}
             >
-              {isDone ? <Check size={14} strokeWidth={3} /> : step}
+              {isDone ? <Check size={14} strokeWidth={3} aria-hidden="true" /> : step}
             </div>
             {i < total - 1 && (
               <div
@@ -65,123 +72,150 @@ function StepIndicator({ current, total }) {
                 }`}
               />
             )}
-          </div>
+          </li>
         )
       })}
-    </div>
+    </ol>
   )
 }
 
+// Same values the profile page offers, so they show up there unchanged.
 const GOALS = [
-  { id: 'lose-weight',     label: 'Lose Weight',     icon: Target },
-  { id: 'build-muscle',    label: 'Build Muscle',    icon: Dumbbell },
-  { id: 'improve-fitness', label: 'Improve Fitness', icon: Activity },
-  { id: 'stay-healthy',    label: 'Stay Healthy',    icon: Heart },
+  { id: 'Weight Loss', label: 'Lose Weight',  icon: Target },
+  { id: 'Muscle Gain', label: 'Build Muscle', icon: Dumbbell },
+  { id: 'Maintenance', label: 'Stay Healthy', icon: Heart },
 ]
-const EXPERIENCE = ['Beginner', 'Intermediate', 'Advanced']
+const ACTIVITY_LEVELS = [
+  { value: '', label: 'Select baseline activity' },
+  { value: 'Sedentary', label: 'Sedentary (desk work / low activity)' },
+  { value: 'Lightly Active', label: 'Lightly Active (1–3 sessions / wk)' },
+  { value: 'Moderately Active', label: 'Moderately Active (3–5 sessions / wk)' },
+  { value: 'Very Active', label: 'Very Active (6+ intensive sessions)' },
+]
+const LANGUAGES = ['English', 'Hindi', 'Malayalam', 'Tamil', 'Kannada', 'Telugu']
+
+const ErrorBox = ({ children }) => (
+  <div role="alert" className="p-3 rounded-xl bg-status-danger/10 border border-status-danger/30 text-status-danger text-xs font-semibold flex items-start gap-2">
+    <AlertCircle size={15} className="shrink-0 mt-0.5" />
+    <span>{children}</span>
+  </div>
+)
 
 export default function RegisterPage() {
   const navigate = useNavigate()
-  const { login, register, verifyOTP, googleAuth } = useAuth()
-  const [userId, setUserId] = useState('')
+  const location = useLocation()
+  const { register, googleAuth } = useAuth()
   const [step, setStep]     = useState(1)
-  const [done, setDone]     = useState(false)
+  const [done, setDone]     = useState(null) // null | { saved: boolean }
   const [regError, setRegError] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
-  const [resendNotice, setResendNotice] = useState('')
+  const [busy, setBusy] = useState(false)
 
-  // Step 1
-  const [form1, setForm1] = useState({ fullName: '', email: '', phone: '', password: '', confirmPassword: '' })
-
-  // OTP Step
-  const [otp, setOtp]           = useState(['', '', '', '', '', ''])
-  const [otpError, setOtpError] = useState('')
+  // Step 1 → server
+  const [form1, setForm1] = useState({ fullName: '', email: '', password: '', confirmPassword: '' })
+  const [pending, setPending] = useState({ userId: '', email: '' })
+  const [signedInUser, setSignedInUser] = useState(null)
+  const [codeAlreadySent, setCodeAlreadySent] = useState('')
 
   // Step 3
   const [language, setLanguage]         = useState('')
   const [selectedGoal, setSelectedGoal] = useState('')
-  const [experience, setExperience]     = useState('')
 
   // Step 4
   const [form3, setForm3] = useState({ height: '', weight: '', age: '', gender: '', activityLevel: '' })
+  const [metricErrors, setMetricErrors] = useState({})
+  const [saveError, setSaveError] = useState('')
+
+  const redirect = redirectFrom(location.search)
+  const finalDestination = () => redirect || homePathFor(signedInUser)
 
   const f1 = (k) => (e) => {
     setForm1(p => ({ ...p, [k]: e.target.value }))
     setRegError('')
     setFieldErrors(p => ({ ...p, [k]: '' }))
   }
-  const f3 = (k) => (e) => setForm3(p => ({ ...p, [k]: e.target.value }))
+  const f3 = (k) => (e) => {
+    setForm3(p => ({ ...p, [k]: e.target.value }))
+    setMetricErrors(p => ({ ...p, [k]: '' }))
+  }
 
-  const handleRegister = async () => {
+  const handleRegister = async (e) => {
+    e?.preventDefault()
     setRegError('')
     setFieldErrors({})
 
-    const zodResult = registerStep1Schema.safeParse(form1)
-    if (!zodResult.success) {
-      const errs = {}
-      for (const issue of zodResult.error.issues) {
-        const field = issue.path[0]
-        if (field && !errs[field]) errs[field] = issue.message
-      }
-      setFieldErrors(errs)
+    const parsed = accountSchema.safeParse(form1)
+    if (!parsed.success) {
+      setFieldErrors(zodFieldErrors(parsed.error))
       return
     }
 
-    try {
-      const data = await register(form1.fullName, form1.email, form1.password, 'user')
-      if (data?.userId || data?._id) { 
-        setUserId(data?.userId || data?._id)
-        setStep(2) 
-      } else {
-        setRegError(data?.message || 'Registration failed. Please try again.')
-      }
-    } catch {
-      setRegError('Network error. Please check your connection and try again.')
+    setBusy(true)
+    const result = await register(parsed.data.fullName, parsed.data.email, parsed.data.password)
+    setBusy(false)
+    if (result.success && result.userId) {
+      setPending({ userId: result.userId, email: result.email || parsed.data.email })
+      setStep(2)
+      return
     }
+    const errs = serverFieldErrors(result)
+    if (errs.name) errs.fullName = errs.name
+    setFieldErrors(errs)
+    setRegError(result.message || 'Registration failed. Please try again.')
+    // 429 here means a code was sent less than a minute ago: let the user enter that code.
+    setCodeAlreadySent(result.status === 429 ? parsed.data.email : '')
   }
 
-  const handleVerifyOTP = async () => {
-    const data = await verifyOTP(userId, otp.join(''))
-    if (data.message === 'Email verified successfully') setStep(3)
-    else setOtpError(data.message)
+  const handleGoogle = async (credential) => {
+    setRegError('')
+    setBusy(true)
+    const result = await googleAuth(credential)
+    setBusy(false)
+    if (result.success && result.user) navigate(redirect || homePathFor(result.user), { replace: true })
+    else setRegError(signInFailureMessage(result))
   }
 
-  const handleCreateAccount = async () => {
-    try {
-      const data = await login(form1.email, form1.password)
-      if (!data?.user) {
-        setRegError(data?.message || 'Login failed. Please try logging in manually.')
+  // After verify-otp the session is already active; no separate login is needed.
+  const handleVerified = (user) => {
+    setSignedInUser(user)
+    setStep(3)
+  }
+
+  /** Saves what the user filled in (profile + body metrics) and finishes. */
+  const handleFinish = async (includeMetrics = true) => {
+    setSaveError('')
+    const bodyMetrics = {}
+    if (includeMetrics) {
+      const parsed = metricsSchema.safeParse(form3)
+      if (!parsed.success) {
+        setMetricErrors(zodFieldErrors(parsed.error))
         return
       }
+      const m = parsed.data
+      if (m.height !== '') bodyMetrics.height = m.height
+      if (m.weight !== '') bodyMetrics.weight = m.weight
+      if (m.age !== '') bodyMetrics.age = m.age
+      if (m.gender) bodyMetrics.gender = m.gender
+      if (m.activityLevel) bodyMetrics.activityLevel = m.activityLevel
+    }
+    if (selectedGoal) bodyMetrics.goal = selectedGoal
 
-      const profilePayload = { preferredLanguage: language || 'English' }
-      const metricsPayload = {
-        height:        form3.height        || undefined,
-        weight:        form3.weight        || undefined,
-        age:           form3.age           || undefined,
-        gender:        form3.gender        || undefined,
-        activityLevel: form3.activityLevel || undefined,
-        goal:          selectedGoal        || undefined,
-      }
+    const profile = {}
+    if (language) profile.preferredLanguage = language
+    // Day-based logs (nutrition, progress) use the account's time zone.
+    const tz = browserTimeZone()
+    if (tz) profile.timezone = tz
 
-      await Promise.allSettled([
-        fetch(`${API}/users/profile`, {
-          method:      'PUT',
-          headers:     { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body:        JSON.stringify(profilePayload),
-        }),
-        fetch(`${API}/users/body-metrics`, {
-          method:      'PUT',
-          headers:     { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body:        JSON.stringify(metricsPayload),
-        }),
-      ])
-
-      setDone(true)
-    } catch {
-      setRegError('Network error. Please try again.')
+    setBusy(true)
+    try {
+      if (Object.keys(profile).length) await apiClient.put('/users/profile', profile)
+      if (Object.keys(bodyMetrics).length) await apiClient.put('/users/body-metrics', { bodyMetrics })
+      setDone({ saved: Object.keys(bodyMetrics).length > 0 || Boolean(language) })
+    } catch (err) {
+      if (err?.data?.errors) setMetricErrors(serverFieldErrors(err.data))
+      setSaveError(errorMessage(err))
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -191,24 +225,26 @@ export default function RegisterPage() {
       <div className="min-h-screen bg-canvas-gradient text-ink-950 font-editorial flex items-center justify-center p-6 relative">
         <Card variant="glass-l3" className="max-w-md w-full p-8 sm:p-12 text-center shadow-2xl">
           <div className="w-16 h-16 rounded-full bg-ink-950 text-white flex items-center justify-center mx-auto mb-6 shadow-md">
-            <Check size={28} strokeWidth={3} />
+            <Check size={28} strokeWidth={3} aria-hidden="true" />
           </div>
-          <span className="text-[10px] font-mono uppercase tracking-widest text-ink-500 block mb-1">
-            ONBOARDING PROTOCOL INITIALIZED
+          <span className="text-[11px] font-mono uppercase tracking-widest text-ink-500 block mb-1">
+            ACCOUNT CREATED
           </span>
-          <h2 className="text-3xl font-black font-syne uppercase text-ink-950 mb-3 tracking-tight">
+          <h1 className="text-3xl font-black font-syne uppercase text-ink-950 mb-3 tracking-tight">
             Account Ready.
-          </h2>
-          <p className="text-sm text-ink-500 font-medium mb-8 leading-relaxed">
-            Welcome to the FitForge performance collective. Your profile and biometric targets are saved.
+          </h1>
+          <p className="text-sm text-ink-500 font-medium mb-8 leading-relaxed" role="status">
+            {done.saved
+              ? 'Welcome to FitForge. Your profile details are saved; you can change them any time in your profile.'
+              : 'Welcome to FitForge. You can add your goals and body metrics later in your profile.'}
           </p>
           <Button
             variant="primary"
             fullWidth
-            onClick={() => navigate('/dashboard')}
+            onClick={() => navigate(finalDestination(), { replace: true })}
           >
-            <span>Proceed to Dashboard</span>
-            <ArrowRight size={16} />
+            <span>Continue</span>
+            <ArrowRight size={16} aria-hidden="true" />
           </Button>
         </Card>
       </div>
@@ -227,21 +263,23 @@ export default function RegisterPage() {
             MEMBER ONBOARDING
           </span>
         </Link>
-        <Link
-          to="/auth/login"
-          className="text-xs font-bold text-ink-700 hover:text-ink-950 uppercase tracking-wider transition-colors border-b border-ink-950/20 hover:border-ink-950 pb-0.5"
-        >
-          Sign In &rarr;
-        </Link>
+        {step === 1 && (
+          <Link
+            to={`/auth/login${location.search}`}
+            className="text-xs font-bold text-ink-700 hover:text-ink-950 uppercase tracking-wider transition-colors border-b border-ink-950/20 hover:border-ink-950 pb-0.5"
+          >
+            Sign In &rarr;
+          </Link>
+        )}
       </header>
 
       {/* ── Main Layout ── */}
       <main className="flex-1 flex flex-col lg:flex-row items-center justify-center px-4 sm:px-8 py-10 z-10 relative max-w-7xl mx-auto w-full gap-12 lg:gap-16">
-        
+
         {/* Left Editorial Presentation */}
         <div className="w-full lg:w-1/2 flex flex-col items-center lg:items-start text-center lg:text-left">
           <div className="w-full max-w-lg mb-4">
-            <MetaCorner leftText="REGISTRATION PROTOCOL" rightText={`STEP 0${step} / 04`} />
+            <MetaCorner leftText="REGISTRATION" rightText={`STEP 0${step} / 04`} />
           </div>
 
           <div className="mb-4">
@@ -252,17 +290,17 @@ export default function RegisterPage() {
 
           <div className="flex flex-wrap gap-2 mb-6 justify-center lg:justify-start">
             <LabelBox text="TAILORED ONBOARDING" />
-            <LabelBox text="VERIFIED RESULTS" />
+            <LabelBox text="CERTIFIED COACHES" />
           </div>
 
           <p className="text-ink-500 text-sm sm:text-base font-medium max-w-md mb-8 leading-relaxed">
-            Create your account to unlock personalized biometric tracking, 1-on-1 coach matching, and AI nutritional vision.
+            Create your account to track your workouts, meals and progress, and to work with a certified coach.
           </p>
 
           <div className="flex flex-wrap gap-2.5 justify-center lg:justify-start max-w-lg">
-            {['Certified Coaches', 'Real-Time Biometrics', 'Custom Diet Plans', 'Daily Accountability'].map((text, i) => (
+            {['Certified Coaches', 'Progress Tracking', 'Diet Plan Generator', 'Workout Log'].map((text) => (
               <span
-                key={i}
+                key={text}
                 className="inline-flex items-center gap-2 px-3.5 py-2 bg-white/70 backdrop-blur-md border border-line rounded-full shadow-sm text-xs font-bold text-ink-700"
               >
                 <PlusChip />
@@ -279,29 +317,32 @@ export default function RegisterPage() {
 
             {/* STEP 1: Account Details */}
             {step === 1 && (
-              <div className="space-y-4">
+              <form className="space-y-4" onSubmit={handleRegister} noValidate>
                 <div className="mb-6">
                   <h2 className="text-2xl font-black font-syne tracking-tight uppercase text-ink-950">
                     Account Details
                   </h2>
                   <p className="text-xs text-ink-500 font-medium mt-1">
-                    Enter your legal name and contact credentials.
+                    Your name, email and a password.
                   </p>
                 </div>
 
                 <Input
                   label="Full Name"
                   type="text"
+                  autoComplete="name"
                   placeholder="Alex Mercer"
                   value={form1.fullName}
                   onChange={f1('fullName')}
                   error={fieldErrors.fullName}
+                  maxLength={60}
                   required
                 />
 
                 <Input
                   label="Email Address"
                   type="email"
+                  autoComplete="email"
                   placeholder="alex@domain.com"
                   value={form1.email}
                   onChange={f1('email')}
@@ -309,160 +350,104 @@ export default function RegisterPage() {
                   required
                 />
 
-                <Input
-                  label="Mobile Phone (+91)"
-                  type="tel"
-                  maxLength={10}
-                  placeholder="9876543210"
-                  value={form1.phone}
-                  onChange={f1('phone')}
-                  error={fieldErrors.phone}
-                  required
-                />
-
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <PasswordInput
                     label="Password"
+                    autoComplete="new-password"
                     placeholder="••••••••"
                     value={form1.password}
                     onChange={f1('password')}
                     error={fieldErrors.password}
+                    maxLength={128}
                     required
                   />
                   <PasswordInput
                     label="Confirm"
+                    autoComplete="new-password"
                     placeholder="••••••••"
                     value={form1.confirmPassword}
                     onChange={f1('confirmPassword')}
                     error={fieldErrors.confirmPassword}
+                    maxLength={128}
                     required
                   />
                 </div>
-                <PasswordStrengthBar password={form1.password} />
+                <PasswordRules password={form1.password} />
 
                 {regError && (
-                  <div className="p-3 rounded-xl bg-status-danger/10 border border-status-danger/30 text-status-danger text-xs font-semibold">
+                  <ErrorBox>
                     {regError}
-                  </div>
+                    {/already/i.test(regError) && (
+                      <> <Link to={`/auth/login${location.search}`} className="underline font-bold">Sign in instead</Link></>
+                    )}
+                    {codeAlreadySent && (
+                      <> <Link
+                        to="/auth/verify-email"
+                        state={{ email: codeAlreadySent, codeSent: true, redirect: redirect || '' }}
+                        className="underline font-bold"
+                      >Enter the code we sent</Link></>
+                    )}
+                  </ErrorBox>
                 )}
 
                 <div className="pt-2">
-                  <Button variant="primary" fullWidth onClick={handleRegister}>
-                    <span>Proceed to Verification</span>
-                    <ArrowRight size={15} />
+                  <Button type="submit" variant="primary" fullWidth loading={busy} disabled={busy}>
+                    <span>Continue to Verification</span>
+                    <ArrowRight size={15} aria-hidden="true" />
                   </Button>
                 </div>
 
-                <div className="flex items-center gap-3 py-2">
-                  <div className="flex-1 h-px bg-line" />
-                  <span className="text-[10px] font-bold text-ink-500 uppercase tracking-widest">
-                    OR
-                  </span>
-                  <div className="flex-1 h-px bg-line" />
-                </div>
-
-                <div className="flex justify-center w-full">
-                  <GoogleLogin
-                    onSuccess={async (credentialResponse) => {
-                      try {
-                        const data = await googleAuth(credentialResponse.credential)
-                        if (data.user) {
-                          navigate('/dashboard')
-                        } else {
-                          setRegError(data.message || 'Google registration failed')
-                        }
-                      } catch {
-                        setRegError('Google registration failed. Please try again.')
-                      }
-                    }}
-                    onError={() => {
-                      setRegError('Google registration was cancelled or failed.')
-                    }}
-                    theme="outline"
-                    shape="pill"
-                    size="large"
-                    text="signup_with"
-                    width="100%"
-                  />
-                </div>
+                <GoogleSignIn text="signup_with" onCredential={handleGoogle} onError={setRegError} />
 
                 <div className="text-center space-y-1 pt-3 border-t border-line">
                   <p className="text-xs text-ink-500">
                     Already a member?{' '}
-                    <Link to="/auth/login" className="text-ink-950 font-bold hover:underline">
+                    <Link to={`/auth/login${location.search}`} className="text-ink-950 font-bold hover:underline">
                       Sign in
                     </Link>
                   </p>
                   <p className="text-xs text-ink-500">
-                    Trainer application?{' '}
+                    Are you a coach?{' '}
                     <Link to="/auth/trainer-register" className="text-ink-950 font-bold hover:underline">
                       Apply as Coach &rarr;
                     </Link>
                   </p>
                 </div>
-              </div>
+              </form>
             )}
 
             {/* STEP 2: OTP Verification */}
             {step === 2 && (
               <div className="space-y-6">
-                <div className="mb-6">
+                <div className="mb-2">
                   <h2 className="text-2xl font-black font-syne tracking-tight uppercase text-ink-950">
                     Verify Email
                   </h2>
                   <p className="text-xs text-ink-500 font-medium mt-1">
-                    Enter the 6-digit confirmation code dispatched to{' '}
-                    <span className="font-bold text-ink-950">{form1.email}</span>
+                    We emailed you a 6-digit code. It is valid for 10 minutes.
                   </p>
                 </div>
 
-                <div>
-                  <label className="text-[11px] font-bold uppercase tracking-wider text-ink-500 block text-center mb-3">
-                    6-Digit Security Token
-                  </label>
-                  <OtpInput
-                    length={6}
-                    value={otp}
-                    onChange={setOtp}
-                    error={otpError}
-                  />
-                </div>
-
-                <div className="flex gap-3 pt-2">
-                  <Button variant="secondary" onClick={() => setStep(1)} className="flex-1">
-                    Back
-                  </Button>
-                  <Button variant="primary" onClick={handleVerifyOTP} className="flex-1">
-                    Verify & Continue
-                  </Button>
-                </div>
-
-                <div className="text-center space-y-2">
-                  {resendNotice && (
-                    <p className="text-xs text-[#067647] font-semibold animate-in fade-in">
-                      {resendNotice}
-                    </p>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setResendNotice('A new verification code has been dispatched to your email.')}
-                    className="text-xs text-ink-500 hover:text-ink-950 transition-colors font-semibold cursor-pointer"
-                  >
-                    Didn't receive code? Resend
-                  </button>
-                </div>
+                <OtpVerifyPanel
+                  userId={pending.userId}
+                  email={pending.email}
+                  initialCooldown={60}
+                  submitLabel="Verify & Continue"
+                  onBack={() => setStep(1)}
+                  onVerified={handleVerified}
+                />
               </div>
             )}
 
-            {/* STEP 3: Goals & Experience */}
+            {/* STEP 3: Goals */}
             {step === 3 && (
               <div className="space-y-6">
                 <div className="mb-4">
                   <h2 className="text-2xl font-black font-syne tracking-tight uppercase text-ink-950">
-                    Athlete Profile
+                    Your Goals
                   </h2>
                   <p className="text-xs text-ink-500 font-medium mt-1">
-                    Configure your coaching language and primary outcome.
+                    Your email is verified and you are signed in. These details are optional.
                   </p>
                 </div>
 
@@ -470,30 +455,23 @@ export default function RegisterPage() {
                   label="Preferred Language"
                   value={language}
                   onChange={e => setLanguage(e.target.value)}
-                  options={[
-                    { value: '', label: 'Select Preferred Language' },
-                    { value: 'English', label: 'English' },
-                    { value: 'Hindi', label: 'Hindi' },
-                    { value: 'Malayalam', label: 'Malayalam' },
-                    { value: 'Tamil', label: 'Tamil' },
-                    { value: 'Kannada', label: 'Kannada' },
-                    { value: 'Telugu', label: 'Telugu' },
-                  ]}
+                  options={[{ value: '', label: 'Select preferred language' }, ...LANGUAGES.map(l => ({ value: l, label: l }))]}
                 />
 
-                <div>
-                  <label className="text-[11px] font-bold uppercase tracking-wider text-ink-500 block mb-2">
+                <fieldset>
+                  <legend className="text-[11px] font-bold uppercase tracking-wider text-ink-500 block mb-2">
                     Primary Fitness Goal
-                  </label>
-                  <div className="grid grid-cols-2 gap-2.5">
+                  </legend>
+                  <div className="grid grid-cols-3 gap-2.5">
                     {GOALS.map(({ id, label, icon: Icon }) => {
                       const active = selectedGoal === id
                       return (
                         <button
                           key={id}
                           type="button"
-                          onClick={() => setSelectedGoal(id)}
-                          className={`p-3.5 rounded-2xl border text-left flex flex-col items-center text-center gap-2 transition-all cursor-pointer ${
+                          aria-pressed={active}
+                          onClick={() => setSelectedGoal(active ? '' : id)}
+                          className={`p-3.5 rounded-2xl border flex flex-col items-center text-center gap-2 transition-all cursor-pointer ${
                             active
                               ? 'bg-ink-950 text-white border-ink-950 shadow-md'
                               : 'bg-white/60 hover:bg-white text-ink-700 border-line'
@@ -504,43 +482,20 @@ export default function RegisterPage() {
                               active ? 'bg-white/20 text-white' : 'bg-black/5 text-ink-950'
                             }`}
                           >
-                            <Icon size={16} />
+                            <Icon size={16} aria-hidden="true" />
                           </div>
                           <span className="text-xs font-bold">{label}</span>
                         </button>
                       )
                     })}
                   </div>
-                </div>
+                </fieldset>
 
-                <div>
-                  <label className="text-[11px] font-bold uppercase tracking-wider text-ink-500 block mb-2">
-                    Training Experience Level
-                  </label>
-                  <div className="grid grid-cols-3 gap-2">
-                    {EXPERIENCE.map(lvl => {
-                      const active = experience === lvl
-                      return (
-                        <button
-                          key={lvl}
-                          type="button"
-                          onClick={() => setExperience(lvl)}
-                          className={`py-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer border ${
-                            active
-                              ? 'bg-ink-950 text-white border-ink-950 shadow-sm'
-                              : 'bg-white/60 hover:bg-white text-ink-700 border-line'
-                          }`}
-                        >
-                          {lvl}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
+                {saveError && <ErrorBox>{saveError}</ErrorBox>}
 
                 <div className="flex gap-3 pt-4">
-                  <Button variant="secondary" onClick={() => setStep(2)} className="flex-1">
-                    Back
+                  <Button variant="secondary" onClick={() => handleFinish(false)} className="flex-1" loading={busy} disabled={busy}>
+                    Finish now
                   </Button>
                   <Button variant="primary" onClick={() => setStep(4)} className="flex-1">
                     Continue
@@ -557,7 +512,7 @@ export default function RegisterPage() {
                     Physical Metrics
                   </h2>
                   <p className="text-xs text-ink-500 font-medium mt-1">
-                    These parameters initialize your nutritional and caloric basal rates.
+                    Optional. Used for your calorie targets and progress charts.
                   </p>
                 </div>
 
@@ -565,16 +520,24 @@ export default function RegisterPage() {
                   <Input
                     label="Height (cm)"
                     type="number"
+                    inputMode="decimal"
+                    min={50}
+                    max={260}
                     placeholder="175"
                     value={form3.height}
                     onChange={f3('height')}
+                    error={metricErrors.height}
                   />
                   <Input
                     label="Weight (kg)"
                     type="number"
+                    inputMode="decimal"
+                    min={20}
+                    max={400}
                     placeholder="72"
                     value={form3.weight}
                     onChange={f3('weight')}
+                    error={metricErrors.weight}
                   />
                 </div>
 
@@ -582,14 +545,19 @@ export default function RegisterPage() {
                   <Input
                     label="Age"
                     type="number"
+                    inputMode="numeric"
+                    min={13}
+                    max={110}
                     placeholder="26"
                     value={form3.age}
                     onChange={f3('age')}
+                    error={metricErrors.age}
                   />
                   <Select
                     label="Gender"
                     value={form3.gender}
                     onChange={f3('gender')}
+                    error={metricErrors.gender}
                     options={[
                       { value: '', label: 'Select' },
                       { value: 'male', label: 'Male' },
@@ -600,31 +568,31 @@ export default function RegisterPage() {
                 </div>
 
                 <Select
-                  label="Daily Activity Factor"
+                  label="Daily Activity Level"
                   value={form3.activityLevel}
                   onChange={f3('activityLevel')}
-                  options={[
-                    { value: '', label: 'Select Baseline Activity' },
-                    { value: 'sedentary', label: 'Sedentary (Desk work / low activity)' },
-                    { value: 'lightly-active', label: 'Lightly Active (1–3 sessions / wk)' },
-                    { value: 'moderately-active', label: 'Moderately Active (3–5 sessions / wk)' },
-                    { value: 'very-active', label: 'Very Active (6+ intensive sessions)' },
-                  ]}
+                  options={ACTIVITY_LEVELS}
                 />
 
-                {regError && (
-                  <div className="p-3 rounded-xl bg-status-danger/10 border border-status-danger/30 text-status-danger text-xs font-semibold">
-                    {regError}
-                  </div>
-                )}
+                {saveError && <ErrorBox>{saveError}</ErrorBox>}
 
                 <div className="flex gap-3 pt-4">
-                  <Button variant="secondary" onClick={() => setStep(3)} className="flex-1">
+                  <Button variant="secondary" onClick={() => setStep(3)} className="flex-1" disabled={busy}>
                     Back
                   </Button>
-                  <Button variant="primary" onClick={handleCreateAccount} className="flex-1">
-                    Finalize Account
+                  <Button variant="primary" onClick={() => handleFinish(true)} className="flex-1" loading={busy} disabled={busy}>
+                    Save & Finish
                   </Button>
+                </div>
+                <div className="text-center">
+                  <button
+                    type="button"
+                    onClick={() => handleFinish(false)}
+                    disabled={busy}
+                    className="text-xs text-ink-500 hover:text-ink-950 font-semibold underline cursor-pointer"
+                  >
+                    Skip body metrics
+                  </button>
                 </div>
               </div>
             )}

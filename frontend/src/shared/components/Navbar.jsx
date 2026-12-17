@@ -1,28 +1,48 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { Menu, X, User, LogOut } from 'lucide-react'
+import { Menu, X, User, LogOut, Settings, CalendarDays, Bot, Sparkles, Salad, Search, Tag } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import { homePathFor } from '../utils/navigation'
 import Button from './Button'
+import NotificationDropdown from './NotificationDropdown'
 
-const getNavLinks = (user, role) => {
-  if (user && role === 'user') {
-    return [
-      { label: 'Home', to: '/' },
-      { label: 'Today', to: '/dashboard' },
-      { label: 'Plan', to: '/dashboard/plans' },
-      { label: 'Coach', to: '/dashboard/coach' },
-      { label: 'Nutrition', to: '/dashboard/nutrition' },
-      { label: 'Food AI', to: '/dashboard/food-ai' },
-      { label: 'Progress', to: '/dashboard/progress' }
-    ]
-  }
+const PUBLIC_LINKS = [
+  { label: 'Home', to: '/' },
+  { label: 'Find Coach', to: '/trainers' },
+  { label: 'Plans', to: '/plans' },
+  { label: 'Diet AI', to: '/free-diet-plan' },
+]
 
-  return [
-    { label: 'Home', to: '/' },
-    { label: 'Find Coach', to: '/trainers' },
-    { label: 'Plans', to: '/plans' },
-    { label: 'Diet AI', to: '/free-diet-plan' },
-  ]
+// Main client pages (top bar).
+const CLIENT_LINKS = [
+  { label: 'Today', to: '/dashboard' },
+  { label: 'Plan', to: '/dashboard/plans' },
+  { label: 'Nutrition', to: '/dashboard/nutrition' },
+  { label: 'Food AI', to: '/dashboard/food-ai' },
+  { label: 'Progress', to: '/dashboard/progress' },
+  { label: 'Coach', to: '/dashboard/coach' },
+  { label: 'Chat', to: '/dashboard/chat' },
+]
+
+// Everything else a client can open (account menu + mobile drawer).
+const CLIENT_MENU = [
+  { label: 'My Profile', to: '/dashboard/profile', icon: User },
+  { label: 'Settings', to: '/dashboard/settings', icon: Settings },
+  { label: 'Schedule', to: '/dashboard/schedule', icon: CalendarDays },
+  { label: 'AI Assistant', to: '/dashboard/ai', icon: Bot },
+  { label: 'Transformation Preview', to: '/transform-preview', icon: Sparkles },
+  { label: 'Diet Plan Generator', to: '/free-diet-plan', icon: Salad },
+  { label: 'Find a Coach', to: '/trainers', icon: Search },
+  { label: 'Plans & Pricing', to: '/plans', icon: Tag },
+]
+
+const COACH_MENU = [{ label: 'My Profile', to: '/trainer/profile', icon: User }]
+
+/** Account-menu links per role (admins and managers have no profile or settings page). */
+const menuLinksFor = (role) => {
+  if (role === 'user') return CLIENT_MENU
+  if (role === 'trainer' || role === 'wellness_coach') return COACH_MENU
+  return []
 }
 
 export default function Navbar() {
@@ -42,14 +62,28 @@ export default function Navbar() {
         setProfileOpen(false)
       }
     }
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') {
+        setProfileOpen(false)
+        setMenuOpen(false)
+      }
+    }
     document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
+    document.addEventListener('keydown', handleEscape)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', handleEscape)
+    }
   }, [])
 
-  useEffect(() => {
+  // Reset the menus when the page changes (state adjusted during render, not in an effect).
+  const [lastPath, setLastPath] = useState(location.pathname)
+  if (lastPath !== location.pathname) {
+    setLastPath(location.pathname)
     setHidden(false)
     setMenuOpen(false)
-  }, [location.pathname])
+    setProfileOpen(false)
+  }
 
   useEffect(() => {
     let lastScrollY = window.scrollY
@@ -85,9 +119,20 @@ export default function Navbar() {
     }
   }, [])
 
-  const isHome = location.pathname === '/' || location.pathname === '/trainers' || location.pathname === '/plans'
   const isDashboard = location.pathname.startsWith('/dashboard') || location.pathname.startsWith('/admin') || location.pathname.startsWith('/trainer') || location.pathname.startsWith('/manager')
-  const navLinks = getNavLinks(user, role)
+  const isClient = Boolean(user && role === 'user')
+  const navLinks = isClient ? CLIENT_LINKS : PUBLIC_LINKS
+  const menuLinks = user ? menuLinksFor(role) : []
+  const dashboardPath = homePathFor(user)
+  // Seven client links need more room than the four public ones.
+  const wide = isClient ? 'xl' : 'lg'
+
+  const handleLogout = async () => {
+    setProfileOpen(false)
+    setMenuOpen(false)
+    await logout()
+    navigate('/')
+  }
 
   return (
     <header
@@ -105,26 +150,29 @@ export default function Navbar() {
           <div className="relative">
             <Link
               to="/"
-              className="text-2xl font-black tracking-[-0.04em] font-['Syne'] text-[#0B0B0C] select-none hover:opacity-85 transition-opacity"
+              className="text-2xl font-black tracking-[-0.04em] font-syne text-[#0B0B0C] select-none hover:opacity-85 transition-opacity"
             >
               FITFORGE
             </Link>
           </div>
 
           {/* Center: Editorial Nav Links with '+' Separator */}
-          <div className="hidden lg:flex items-center justify-center absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2">
-            <nav className={`flex items-center justify-center gap-6 px-6 py-2 rounded-full transition-all duration-200 ${
-              scrolled
-                ? 'bg-black/5 text-[#0B0B0C]'
-                : 'bg-white/85 backdrop-blur-md border border-white/70 shadow-[0_2px_12px_rgba(11,11,12,0.06)] text-[#0B0B0C]'
-            }`}>
+          <div className={`hidden ${wide === 'xl' ? 'xl:flex' : 'lg:flex'} items-center justify-center absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2`}>
+            <nav
+              aria-label="Main navigation"
+              className={`flex items-center justify-center gap-4 px-6 py-2 rounded-full transition-all duration-200 ${
+                scrolled
+                  ? 'bg-black/5 text-[#0B0B0C]'
+                  : 'bg-white/85 backdrop-blur-md border border-white/70 shadow-[0_2px_12px_rgba(11,11,12,0.06)] text-[#0B0B0C]'
+              }`}
+            >
               {navLinks.map(({ label, to }, index, arr) => (
-                <div key={to} className="flex items-center gap-6">
+                <div key={to} className="flex items-center gap-4">
                   <NavLink
                     to={to}
                     end={to === '/dashboard' || to === '/'}
                     className={({ isActive }) =>
-                      `text-[10px] tracking-[0.15em] font-['Inter_Tight'] uppercase transition-colors font-bold ${
+                      `text-[12px] tracking-[0.12em] font-sans uppercase transition-colors font-bold ${
                         isActive ? 'text-[#111111]' : 'text-[#111111]/70 hover:text-[#111111]'
                       }`
                     }
@@ -132,115 +180,99 @@ export default function Navbar() {
                     {label}
                   </NavLink>
                   {index < arr.length - 1 && (
-                    <span className="text-[10px] select-none font-bold text-black/20">+</span>
+                    <span aria-hidden="true" className="text-[12px] select-none font-bold text-black/20">+</span>
                   )}
                 </div>
               ))}
             </nav>
           </div>
 
-          {/* Right: Actions / Auth / Profile */}
-          <div className="hidden md:flex items-center justify-end gap-5 flex-1">
-            {user ? (
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => {
-                    const dashboardUrl =
-                      role === 'admin'
-                        ? '/admin'
-                        : role === 'manager'
-                        ? '/manager/dashboard'
-                        : role === 'user'
-                        ? '/dashboard'
-                        : '/trainer/dashboard'
-                    navigate(dashboardUrl)
-                  }}
-                  className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[11px] font-bold uppercase tracking-[0.15em] font-['Inter_Tight'] text-[#111111] hover:opacity-75 transition-opacity cursor-pointer"
-                >
-                  Dashboard
-                </button>
+          {/* Right: Notifications / Actions / Account / Mobile menu */}
+          <div className="flex items-center justify-end gap-2 sm:gap-3 flex-1">
+            {user && <NotificationDropdown />}
 
-                {/* Profile Avatar Dropdown */}
-                <div className="relative" ref={profileDropdownRef}>
+            <div className="hidden md:flex items-center gap-3">
+              {user ? (
+                <>
                   <button
-                    onClick={() => setProfileOpen(!profileOpen)}
-                    aria-label="User profile menu"
-                    className={`flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-full transition-colors cursor-pointer ${
-                      !scrolled
-                        ? 'bg-black/5 hover:bg-black/10 border border-black/10 text-[#111111]'
-                        : 'bg-black/5 hover:bg-black/10 border border-black/10 text-[#111111]'
-                    }`}
+                    onClick={() => navigate(dashboardPath)}
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[12px] font-bold uppercase tracking-[0.15em] font-sans text-[#111111] hover:opacity-75 transition-opacity cursor-pointer"
                   >
-                    <User size={18} />
+                    Dashboard
                   </button>
 
-                  {profileOpen && (
-                    <div className="absolute top-[125%] right-0 w-60 rounded-[20px] glass-l3 border border-white/80 shadow-[0_16px_40px_rgba(11,11,12,0.12)] p-2 z-dropdown animate-in fade-in duration-200 [mix-blend-mode:normal] text-[#0B0B0C]">
-                      <div className="px-4 py-3 border-b border-black/10 mb-1">
-                        <p className="font-bold text-sm text-[#0B0B0C] font-['Inter_Tight'] truncate">
-                          {user?.name || 'User'}
-                        </p>
-                        <p className="text-xs text-[#55595F] font-['Inter_Tight'] truncate">
-                          {user?.email}
-                        </p>
+                  {/* Account Dropdown */}
+                  <div className="relative" ref={profileDropdownRef}>
+                    <button
+                      onClick={() => setProfileOpen(!profileOpen)}
+                      aria-label="Account menu"
+                      aria-haspopup="menu"
+                      aria-expanded={profileOpen}
+                      className="flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-full transition-colors cursor-pointer bg-black/5 hover:bg-black/10 border border-black/10 text-[#111111]"
+                    >
+                      <User size={18} aria-hidden="true" />
+                    </button>
+
+                    {profileOpen && (
+                      <div className="absolute top-[125%] right-0 w-64 rounded-[20px] glass-l3 border border-white/80 shadow-[0_16px_40px_rgba(11,11,12,0.12)] p-2 z-dropdown animate-in fade-in duration-200 [mix-blend-mode:normal] text-[#0B0B0C]">
+                        <div className="px-4 py-3 border-b border-black/10 mb-1">
+                          <p className="font-bold text-sm text-[#0B0B0C] font-sans truncate">
+                            {user?.name || 'User'}
+                          </p>
+                          <p className="text-xs text-[#55595F] font-sans truncate">
+                            {user?.email}
+                          </p>
+                        </div>
+
+                        {menuLinks.map(({ label, to, icon: Icon }) => (
+                          <Link
+                            key={to}
+                            to={to}
+                            onClick={() => setProfileOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-[#2A2D31] hover:bg-black/5 hover:text-[#0B0B0C] transition-colors"
+                          >
+                            <Icon size={15} aria-hidden="true" /> {label}
+                          </Link>
+                        ))}
+
+                        {menuLinks.length > 0 && <div className="h-px my-1 bg-black/10" />}
+
+                        <button
+                          onClick={handleLogout}
+                          className="w-full flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-[#B42318] hover:bg-red-500/10 transition-colors cursor-pointer"
+                        >
+                          <LogOut size={15} aria-hidden="true" /> Sign Out
+                        </button>
                       </div>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <Link
+                    to="/auth/login"
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[12px] font-bold uppercase tracking-[0.15em] font-sans text-[#111111] hover:opacity-75 transition-colors"
+                  >
+                    Log In
+                  </Link>
 
-                      <Link
-                        to={
-                          role === 'trainer' || role === 'wellness_coach'
-                            ? '/trainer/profile'
-                            : role === 'admin'
-                            ? '/admin'
-                            : '/dashboard/profile'
-                        }
-                        onClick={() => setProfileOpen(false)}
-                        className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-[#2A2D31] hover:bg-black/5 hover:text-[#0B0B0C] transition-colors"
-                      >
-                        <User size={15} /> My Profile
-                      </Link>
+                  <Button
+                    onClick={() => navigate('/auth/register')}
+                    variant="primary"
+                    size="sm"
+                  >
+                    Get Started
+                  </Button>
+                </>
+              )}
+            </div>
 
-                      <div className="h-px my-1 bg-black/10" />
-
-                      <button
-                        onClick={async () => {
-                          setProfileOpen(false)
-                          await logout()
-                          navigate('/')
-                        }}
-                        className="w-full flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-[#B42318] hover:bg-red-500/10 transition-colors cursor-pointer"
-                      >
-                        <LogOut size={15} /> Sign Out
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <div className="flex items-center gap-4">
-                <Link
-                  to="/auth/login"
-                  className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[11px] font-bold uppercase tracking-[0.15em] font-['Inter_Tight'] text-[#111111] hover:opacity-75 transition-colors"
-                >
-                  Log In
-                </Link>
-
-                <Button
-                  onClick={() => navigate('/auth/register')}
-                  variant="primary"
-                  size="sm"
-                >
-                  Get Started
-                </Button>
-              </div>
-            )}
-          </div>
-
-          {/* Mobile Menu Hamburger */}
-          <div className="ml-auto md:hidden flex items-center gap-2">
+            {/* Mobile / tablet menu button (shown whenever the centre links are hidden) */}
             <button
               onClick={() => setMenuOpen(!menuOpen)}
-              className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-black/5 hover:bg-black/10 text-[#0B0B0C] transition-colors cursor-pointer"
+              className={`${wide === 'xl' ? 'xl:hidden' : 'lg:hidden'} p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-black/5 hover:bg-black/10 text-[#0B0B0C] transition-colors cursor-pointer`}
               aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={menuOpen}
             >
               {menuOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
@@ -252,17 +284,21 @@ export default function Navbar() {
       {menuOpen && (
         <>
           <div
-            className="md:hidden fixed inset-0 top-[100%] bg-black/40 backdrop-blur-sm z-40 animate-in fade-in"
+            className={`${wide === 'xl' ? 'xl:hidden' : 'lg:hidden'} fixed inset-0 top-[100%] bg-black/40 backdrop-blur-sm z-40 animate-in fade-in`}
             onClick={() => setMenuOpen(false)}
           />
-          <div className="md:hidden absolute top-full left-0 w-full p-6 flex flex-col gap-3 glass-l3 border-b border-black/10 shadow-2xl z-50 animate-in slide-in-from-top-2">
+          <nav
+            aria-label="Menu"
+            className={`${wide === 'xl' ? 'xl:hidden' : 'lg:hidden'} absolute top-full left-0 w-full max-h-[calc(100dvh-5rem)] overflow-y-auto p-6 flex flex-col gap-1 glass-l3 border-b border-black/10 shadow-2xl z-50 animate-in slide-in-from-top-2`}
+          >
             {navLinks.map(({ label, to }) => (
               <NavLink
                 key={to}
                 to={to}
+                end={to === '/dashboard' || to === '/'}
                 onClick={() => setMenuOpen(false)}
                 className={({ isActive }) =>
-                  `text-sm font-bold uppercase tracking-widest py-2.5 min-h-[44px] flex items-center font-['Inter_Tight'] transition-colors ${
+                  `text-sm font-bold uppercase tracking-widest py-2.5 min-h-[44px] flex items-center font-sans transition-colors ${
                     isActive ? 'text-[#0B0B0C] font-black' : 'text-[#55595F] hover:text-[#0B0B0C]'
                   }`
                 }
@@ -271,6 +307,26 @@ export default function Navbar() {
               </NavLink>
             ))}
 
+            {menuLinks.length > 0 && (
+              <>
+                <div className="h-px bg-black/10 my-2" />
+                {menuLinks.map(({ label, to, icon: Icon }) => (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    onClick={() => setMenuOpen(false)}
+                    className={({ isActive }) =>
+                      `text-xs font-bold uppercase tracking-widest py-2 min-h-[44px] flex items-center gap-2.5 font-sans transition-colors ${
+                        isActive ? 'text-[#0B0B0C]' : 'text-[#55595F] hover:text-[#0B0B0C]'
+                      }`
+                    }
+                  >
+                    <Icon size={15} aria-hidden="true" /> {label}
+                  </NavLink>
+                ))}
+              </>
+            )}
+
             <div className="h-px bg-black/10 my-2" />
 
             {user ? (
@@ -278,7 +334,7 @@ export default function Navbar() {
                 <Button
                   onClick={() => {
                     setMenuOpen(false)
-                    navigate(role === 'admin' ? '/admin' : role === 'manager' ? '/manager/dashboard' : role === 'user' ? '/dashboard' : '/trainer/dashboard')
+                    navigate(dashboardPath)
                   }}
                   variant="primary"
                   size="md"
@@ -287,11 +343,7 @@ export default function Navbar() {
                   Go to Dashboard
                 </Button>
                 <Button
-                  onClick={async () => {
-                    setMenuOpen(false)
-                    await logout()
-                    navigate('/')
-                  }}
+                  onClick={handleLogout}
                   variant="ghost"
                   size="sm"
                   fullWidth
@@ -325,7 +377,7 @@ export default function Navbar() {
                 </Button>
               </div>
             )}
-          </div>
+          </nav>
         </>
       )}
     </header>

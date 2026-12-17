@@ -7,11 +7,6 @@ export default function RestTimerPill({ initialSeconds = 60, onComplete, onClose
   const [totalSeconds, setTotalSeconds] = useState(initialSeconds)
 
   useEffect(() => {
-    setSecondsLeft(initialSeconds)
-    setTotalSeconds(initialSeconds)
-  }, [initialSeconds])
-
-  useEffect(() => {
     if (secondsLeft <= 0) {
       if (onComplete) onComplete()
       return
@@ -48,7 +43,7 @@ export default function RestTimerPill({ initialSeconds = 60, onComplete, onClose
 
       <div className="flex flex-col">
         <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-400">Rest Timer</span>
-        <span className="text-sm font-black font-['Syne'] tabular-nums leading-none text-white">
+        <span className="text-sm font-black font-syne tabular-nums leading-none text-white">
           {secondsLeft > 0 ? formatTime(secondsLeft) : 'Ready!'}
         </span>
       </div>
@@ -61,6 +56,7 @@ export default function RestTimerPill({ initialSeconds = 60, onComplete, onClose
       </div>
 
       <button
+        type="button"
         onClick={() => addTime(30)}
         className="px-2 py-0.5 text-[10px] font-bold bg-zinc-800 hover:bg-zinc-700 text-white rounded-full transition-colors flex items-center gap-0.5 cursor-pointer"
         title="Add 30 seconds"
@@ -69,9 +65,11 @@ export default function RestTimerPill({ initialSeconds = 60, onComplete, onClose
       </button>
 
       <button
+        type="button"
         onClick={onClose}
         className="p-1 text-zinc-400 hover:text-white rounded-full transition-colors cursor-pointer"
         title="Close"
+        aria-label="Close rest timer"
       >
         <X size={13} />
       </button>

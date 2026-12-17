@@ -11,6 +11,7 @@ import {
 } from '../../shared/security/session.js'
 import { effectiveTier } from '../../shared/security/plans.js'
 import { AppError, badRequest, unauthorized, forbidden, tooMany } from '../../shared/http/errors.js'
+import { disconnectUser } from '../../socket/index.js'
 
 const T = mongoose.trusted
 const BCRYPT_ROUNDS = 12
@@ -245,6 +246,7 @@ export const logout = (req, res) => {
 export const logoutAll = async (req, res) => {
   const Model = req.user.kind === 'manager' ? Manager : User
   await Model.updateOne({ _id: req.user._id }, { $inc: { tokenVersion: 1 } })
+  disconnectUser(req.io, req.user._id)
   clearSession(res)
   res.json({ success: true, message: 'Signed out on all devices' })
 }
@@ -300,6 +302,7 @@ export const resetPassword = async (req, res) => {
   if (!user) throw badRequest('This reset link is invalid or has expired. Request a new one.')
 
   clearSession(res)
+  disconnectUser(req.io, user._id)
   sendPasswordChangedEmail(user.email).catch(() => {})
   res.json({ success: true, message: 'Password updated. Please log in with your new password.' })
 }
@@ -320,6 +323,7 @@ export const changePassword = async (req, res) => {
   await account.save()
 
   // Other devices are signed out; this one gets a fresh session.
+  disconnectUser(req.io, account._id)
   issueSession(res, account, req.user.kind)
   sendPasswordChangedEmail(account.email).catch(() => {})
   res.json({ success: true, message: 'Password changed. Other devices were signed out.' })

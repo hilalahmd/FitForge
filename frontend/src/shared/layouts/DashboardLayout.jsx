@@ -4,13 +4,9 @@ import { motion } from 'framer-motion'
 import {
   LayoutDashboard,
   Users,
-  TrendingUp,
   Salad,
-  Cpu,
   MessageSquare,
-  Bot,
   CalendarDays,
-  Settings,
   CheckSquare,
   DollarSign,
   BarChart3,
@@ -23,32 +19,20 @@ import {
   Search,
   LogOut,
   Shield,
+  ScrollText,
   User,
-  Sparkles,
   Activity,
+  Flag,
   MoreHorizontal,
-  X
+  X,
+  KeyRound,
 } from 'lucide-react'
 
 import { useAuth } from '../context/AuthContext'
 import NotificationDropdown from '../components/NotificationDropdown'
+import Avatar from '../components/Avatar'
 
-// ── Nav items per role ───────────────────────────────────────────────────────
-const clientNav = [
-  { label: 'Dashboard',    to: '/dashboard',             icon: LayoutDashboard },
-  { label: 'Nutrition',    to: '/dashboard/nutrition',   icon: Salad },
-  { label: 'Workout',      to: '/dashboard/plans',       icon: Dumbbell },
-  { label: 'Progress',     to: '/dashboard/progress',    icon: TrendingUp },
-  { label: 'My Coach',     to: '/dashboard/coach',       icon: UserCheck },
-  { label: 'Food AI',      to: '/dashboard/food-ai',     icon: Cpu },
-  { label: 'AI Preview',   to: '/transform-preview',     icon: Sparkles },
-  { label: 'AI Assistant', to: '/dashboard/ai',          icon: Bot },
-  { label: 'Chat',         to: '/dashboard/chat',        icon: MessageSquare },
-  { label: 'Schedule',     to: '/dashboard/schedule',    icon: CalendarDays },
-  { label: 'Profile',      to: '/dashboard/profile',     icon: User },
-  { label: 'Settings',     to: '/dashboard/settings',    icon: Settings },
-]
-
+// ── Nav items per role (clients use ClientAppLayout + Navbar, not this layout) ──
 const trainerNav = [
   { label: 'Dashboard',    to: '/trainer/dashboard',     icon: LayoutDashboard },
   { label: 'My Clients',   to: '/trainer/clients',       icon: Users },
@@ -59,6 +43,7 @@ const trainerNav = [
   { label: 'Chat',         to: '/trainer/chat',          icon: MessageSquare },
   { label: 'Profile',      to: '/trainer/profile',       icon: UserCheck },
   { label: 'Certificates', to: '/trainer/certificates',  icon: Award },
+  { label: 'Security',     to: '/trainer/security',      icon: KeyRound },
 ]
 
 const adminNav = [
@@ -69,30 +54,35 @@ const adminNav = [
   { label: 'Payouts',       to: '/admin/payouts',       icon: DollarSign },
   { label: 'Revenue',       to: '/admin/revenue',       icon: BarChart3 },
   { label: 'Subscriptions', to: '/admin/subscriptions', icon: Layers },
-  { label: 'Audit Logs',    to: '/admin/audit-logs',    icon: Shield },
+  { label: 'Audit Logs',    to: '/admin/audit-logs',    icon: ScrollText },
+  { label: 'Security',      to: '/admin/security',      icon: KeyRound },
 ]
 
 const managerNav = [
   { label: 'Dashboard', to: '/manager/dashboard', icon: LayoutDashboard },
   { label: 'Approvals', to: '/manager/approvals', icon: CheckSquare },
   { label: 'Monitor',   to: '/manager/monitor',   icon: Activity },
-  { label: 'Reports',   to: '/manager/reports',   icon: Shield },
+  { label: 'Reports',   to: '/manager/reports',   icon: Flag },
   { label: 'Users',     to: '/manager/users',     icon: Users },
+  { label: 'Security',  to: '/manager/security',  icon: KeyRound },
 ]
 
-function useNavItems(role) {
+function navItemsFor(role) {
   if (role === 'admin') return adminNav
   if (role === 'manager') return managerNav
-  if (role === 'wellness_coach') {
-    return trainerNav.filter((nav) => nav.label !== 'Schedule' && nav.label !== 'Video')
-  }
+  // Live-session scheduling is for personal trainers only (the schedule API refuses wellness coaches).
+  if (role === 'wellness_coach') return trainerNav.filter((nav) => nav.to !== '/trainer/schedule')
   if (role === 'trainer') return trainerNav
-  return clientNav
+  return []
 }
+
+/** Own-profile page per role (admins and managers have none). */
+const profilePathFor = (role) => (role === 'trainer' || role === 'wellness_coach' ? '/trainer/profile' : null)
 
 export default function DashboardLayout() {
   const { role, logout, user } = useAuth()
-  const navItems = useNavItems(role)
+  const navItems = navItemsFor(role)
+  const profilePath = profilePathFor(role)
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -109,8 +99,18 @@ export default function DashboardLayout() {
         setProfileOpen(false)
       }
     }
+    const handleEscape = (e) => {
+      if (e.key === 'Escape') {
+        setProfileOpen(false)
+        setMobileMoreOpen(false)
+      }
+    }
     document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
+    document.addEventListener('keydown', handleEscape)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', handleEscape)
+    }
   }, [])
 
   const handleSearchKeyDown = (e) => {
@@ -143,7 +143,7 @@ export default function DashboardLayout() {
       : 'TRAINER STUDIO'
 
   return (
-    <div className="flex h-[100dvh] min-h-[100dvh] overflow-hidden bg-dense text-[#0B0B0C] font-['Inter_Tight'] selection:bg-[#0B0B0C] selection:text-white">
+    <div className="flex h-[100dvh] min-h-[100dvh] overflow-hidden bg-dense text-[#0B0B0C] font-sans selection:bg-[#0B0B0C] selection:text-white">
       {/* ── Desktop Collapsible Glass Left Rail (72px / 248px) ── */}
       <aside
         className={`hidden md:flex flex-col shrink-0 h-full border-r border-black/10 glass-l2 backdrop-blur-2xl transition-all duration-300 z-nav relative ${
@@ -154,17 +154,17 @@ export default function DashboardLayout() {
         <div className="h-20 flex items-center justify-between px-5 border-b border-black/10 shrink-0">
           {!collapsed ? (
             <Link to="/" className="flex flex-col">
-              <span className="text-xl font-black tracking-[-0.05em] font-['Syne'] text-[#0B0B0C]">
+              <span className="text-xl font-black tracking-[-0.05em] font-syne text-[#0B0B0C]">
                 FITFORGE
               </span>
-              <span className="text-[9px] font-bold tracking-[0.2em] uppercase text-[#55595F] font-['Inter_Tight']">
+              <span className="text-[9px] font-bold tracking-[0.2em] uppercase text-[#55595F] font-sans">
                 {roleLabel}
               </span>
             </Link>
           ) : (
             <Link
               to="/"
-              className="w-10 h-10 rounded-xl bg-[#0B0B0C] text-white flex items-center justify-center font-black font-['Syne'] text-base mx-auto"
+              className="w-10 h-10 rounded-xl bg-[#0B0B0C] text-white flex items-center justify-center font-black font-syne text-base mx-auto"
             >
               F
             </Link>
@@ -195,7 +195,7 @@ export default function DashboardLayout() {
         )}
 
         {/* Navigation Item Links */}
-        <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1.5">
+        <nav aria-label="Dashboard navigation" className="flex-1 overflow-y-auto py-4 px-3 space-y-1.5">
           {navItems.map(({ label, to, icon: Icon }) => (
             <NavLink
               key={to}
@@ -209,6 +209,7 @@ export default function DashboardLayout() {
                 } ${collapsed ? 'justify-center px-0' : ''}`
               }
               title={collapsed ? label : undefined}
+              aria-label={collapsed ? label : undefined}
             >
               <Icon size={18} strokeWidth={2} className="shrink-0" />
               {!collapsed && <span className="truncate">{label}</span>}
@@ -221,15 +222,13 @@ export default function DashboardLayout() {
           {!collapsed ? (
             <div className="flex items-center justify-between p-2 rounded-[16px] bg-white/50 border border-white/60">
               <div className="flex items-center gap-2.5 truncate">
-                <div className="w-8 h-8 rounded-full bg-[#0B0B0C] text-white font-bold text-xs flex items-center justify-center shrink-0">
-                  {user?.name?.charAt(0) || 'U'}
-                </div>
+                <Avatar src={user?.avatar} name={user?.name || 'User'} size="sm" />
                 <div className="truncate">
                   <p className="text-xs font-bold text-[#0B0B0C] truncate leading-tight">
                     {user?.name || 'User'}
                   </p>
                   <p className="text-[10px] text-[#55595F] uppercase tracking-wider">
-                    {role}
+                    {role === 'wellness_coach' ? 'wellness coach' : role}
                   </p>
                 </div>
               </div>
@@ -263,7 +262,7 @@ export default function DashboardLayout() {
           <div className="flex items-center gap-3 flex-1 max-w-md">
             <Link
               to="/"
-              className="md:hidden text-lg font-black tracking-tight font-['Syne'] text-[#0B0B0C]"
+              className="md:hidden text-lg font-black tracking-tight font-syne text-[#0B0B0C]"
             >
               FITFORGE
             </Link>
@@ -276,14 +275,15 @@ export default function DashboardLayout() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={handleSearchKeyDown}
                 placeholder="Search tools & views..."
-                className="w-full bg-transparent text-xs text-[#0B0B0C] placeholder-[#9EA3A9] focus:outline-none font-['Inter_Tight']"
+                aria-label="Jump to a page (type a name and press Enter)"
+                className="w-full bg-transparent text-xs text-[#0B0B0C] placeholder-[#9EA3A9] focus:outline-none font-sans"
               />
             </div>
           </div>
 
           {/* Right: Role Eyebrow, Notifications & Profile */}
           <div className="flex items-center gap-3 sm:gap-4">
-            <span className="hidden sm:inline-block text-[11px] font-bold uppercase tracking-[0.16em] text-[#55595F] font-['Inter_Tight']">
+            <span className="hidden sm:inline-block text-[11px] font-bold uppercase tracking-[0.16em] text-[#55595F] font-sans">
               {roleLabel}
             </span>
 
@@ -293,10 +293,12 @@ export default function DashboardLayout() {
             <div className="relative" ref={profileRef}>
               <button
                 onClick={() => setProfileOpen(!profileOpen)}
-                aria-label="Profile menu"
-                className="w-9 h-9 rounded-full bg-[#0B0B0C] text-white font-bold text-xs flex items-center justify-center shadow-xs cursor-pointer hover:opacity-90 transition-opacity"
+                aria-label="Account menu"
+                aria-haspopup="menu"
+                aria-expanded={profileOpen}
+                className="rounded-full shadow-xs cursor-pointer hover:opacity-90 transition-opacity"
               >
-                {user?.name?.charAt(0) || 'U'}
+                <Avatar src={user?.avatar} name={user?.name || "User"} size="sm" />
               </button>
 
               {profileOpen && (
@@ -306,15 +308,18 @@ export default function DashboardLayout() {
                     <p className="text-xs text-[#55595F] truncate">{user?.email}</p>
                   </div>
 
-                  <Link
-                    to={role.includes('trainer') ? '/trainer/profile' : '#'}
-                    onClick={() => setProfileOpen(false)}
-                    className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-[#2A2D31] hover:bg-black/5 transition-colors"
-                  >
-                    <User size={15} /> My Profile
-                  </Link>
-
-                  <div className="h-px my-1 bg-black/10" />
+                  {profilePath && (
+                    <>
+                      <Link
+                        to={profilePath}
+                        onClick={() => setProfileOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-[#2A2D31] hover:bg-black/5 transition-colors"
+                      >
+                        <User size={15} /> My Profile
+                      </Link>
+                      <div className="h-px my-1 bg-black/10" />
+                    </>
+                  )}
 
                   <button
                     onClick={handleLogout}
@@ -374,6 +379,7 @@ export default function DashboardLayout() {
         <button
           onClick={() => setMobileMoreOpen(!mobileMoreOpen)}
           aria-label="More navigation links"
+          aria-expanded={mobileMoreOpen}
           className={`flex flex-col items-center justify-center py-1 px-3 rounded-full transition-all duration-200 min-w-[50px] cursor-pointer ${
             mobileMoreOpen ? 'text-white bg-[#0B0B0C]' : 'text-[#55595F] hover:text-[#0B0B0C]'
           }`}
@@ -390,11 +396,14 @@ export default function DashboardLayout() {
           onClick={() => setMobileMoreOpen(false)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${roleLabel} menu`}
             className="glass-l3 w-full max-w-lg mx-auto rounded-t-[28px] border-t border-white/80 p-6 pb-20 shadow-2xl animate-in slide-in-from-bottom-full duration-300"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-5">
-              <h3 className="text-base font-bold font-['Inter_Tight'] text-[#0B0B0C] uppercase tracking-wider">
+              <h3 className="text-base font-bold font-sans text-[#0B0B0C] uppercase tracking-wider">
                 {roleLabel} Options
               </h3>
               <button
@@ -406,7 +415,7 @@ export default function DashboardLayout() {
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 mb-5 font-['Inter_Tight']">
+            <div className="grid grid-cols-2 gap-2.5 mb-5 font-sans">
               {navItems.map(({ label, to, icon: Icon }) => (
                 <Link
                   key={to}

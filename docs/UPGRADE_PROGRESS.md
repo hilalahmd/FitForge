@@ -6,7 +6,8 @@ Baseline commit: `191df43` (snapshot of the uncommitted redesign work; `backend/
 ## Current phase
 Phase 1 (security, backend) — **done and committed** (`66e7154`).
 Phase 2 (frontend/backend agreement) — **done and committed**. Every page uses the shared `apiClient`; all 62 undefined classes are defined; missing assets replaced; every page was opened as every role at 1440px and 390px against the local API with no failed calls, crashes or horizontal overflow.
-Phase 3 (UI/UX per role: WCAG 2.2 AA, 5 breakpoints, journeys) is next.
+Phase 3 (UI/UX per role) — **done and committed**. Every page scanned with axe-core (WCAG 2.0/2.1/2.2 A+AA rules) at 360, 390, 768, 1024 and 1440 px as every role; scripted journeys pass for visitor (sign-up, OTP, onboarding), client (book, cancel at limit, chat, log food, see coach plan), free client (locked feature → plans → coach checkout), trainer (accept booking, reply, build and assign a plan), admin (approve coach with re-auth; confirm dialog keeps focus on Cancel and Enter does not confirm) and manager.
+Phase 4 (full check, docs, frontend audit) is next.
 
 ## How to resume
 1. Read this file, then `docs/audit/security-findings.md`, `docs/audit/api-contract.md`, `docs/audit/component-contract.md`.
@@ -58,7 +59,7 @@ Backend audit after upgrades (mongoose 9.13.6, nodemailer 10.6.7, zod 4.6.7, mul
 - Production wiring (#29): the frontend calls `/api` on its own domain (Vercel rewrite), so the session cookie is first-party and `SameSite=Lax` works without CSRF tokens. Socket.IO goes through a `/socket.io` rewrite (long-polling; Vercel rewrites cannot upgrade to WebSocket). For WebSocket transport, serve the socket from `api.<domain>` and set `COOKIE_DOMAIN=.<domain>` (same site, so Lax still applies).
 
 ## Findings status
-Legend: fixed (test) · fixed, frontend in Phase 2 · not reproducible (reason) · deferred (reason). Tests live in `backend/tests/` (95 passing, 6 files).
+Legend: fixed (test) · fixed, frontend in Phase 2 · not reproducible (reason) · deferred (reason). Tests live in `backend/tests/` (97 passing, 6 files).
 
 | # | Finding | Status |
 |---|---|---|
@@ -118,6 +119,15 @@ Legend: fixed (test) · fixed, frontend in Phase 2 · not reproducible (reason) 
 - Removed in the frontend (Phase 2): 1:1 chat calls; progress photo gallery (no backend); MyPlans week pills/locked weeks; settings switches that saved nothing (SMS, plan updates), fake device list and fake subscription card; profile "Register as Coach" callout (can't work for a verified email); dashboard rest-day numbers; Food AI "92% match"/"v2.4"; diet print "certified protocol" text and 7-day padding; physique preview invented fields and silhouette; unused `AdaptiveText`, `RecruiterGuideModal`, `ScrollReveal`.
 - Finished in the frontend (Phase 2): Account security page for coaches and staff (change password, sign out everywhere); admin sets a manager password; notification preferences (push asked only when switched on); editing a Food AI result before logging; water goal; nutrition item remove; transformation consent and on-demand images; avatar upload and time zone; pending-coach "Check again".
 
+## Phase 3 changes (UI/UX)
+- Accessibility: skip links in every layout; focusable scroll region in the staff/coach shell; accessible names fixed (account menu, file inputs, progress bars, icon-only buttons, week dots); labels that matched visible text; contrast fixes for text on the grey canvas (`#3F4247`); decorative footer word hidden from assistive tech; fonts fall back correctly (no serif fallback).
+- Confirm dialog restyled to the monochrome system (white card, one danger red); Cancel focused, Escape cancels, Enter never confirms.
+- Navigation: calls to action that navigate are links (`Button to=`); landing hero has "Get started free" and "Find a coach" on the first screen; client nav no longer wraps; chat list opens a conversation in one click; floating AI button hidden where it covered the chat Send button.
+- Booking: the slot picker lists every upcoming open slot (date filter optional), marks slots already booked, and explains the 3-upcoming limit instead of letting the server refuse.
+- Plain copy on staff sign-in (no "root access"/"authorize & connect"); 404 page rewritten.
+- Responsive: overflow fixed on the coach listing at 360 px (grid `grid-cols-1` base).
+- Renamed `HevyWorkoutSection` → `WorkoutLogSection` (third-party product name).
+
 ## Owner actions (need you, outside the repo)
 - O1. Rotate the MongoDB Atlas database user password (it is in git history on `origin/main`); consider rewriting history or making the repo private. Also rotate the old Gmail app password from that commit if still valid.
 - O2. Add to the production API env: `BANK_ENCRYPTION_KEY` (32 bytes, `openssl rand -hex 32`), `RAZORPAY_WEBHOOK_SECRET`, `CORS_ORIGINS`. Startup now fails without them. Local `backend/.env` also needs `BANK_ENCRYPTION_KEY`.
@@ -144,3 +154,4 @@ Legend: fixed (test) · fixed, frontend in Phase 2 · not reproducible (reason) 
 - 2026-12-17: The frontend treats only a 401 from `/auth/me` as "signed out"; network errors, 429 and 5xx are retried (1s, 2s, 4s) instead of bouncing the user to the login page.
 - 2026-12-17: `NutritionLog` no longer stores default targets (2000 kcal etc.) that looked real; targets come from the coach plan, the saved calorie target, or an estimate labelled as such. The estimate caps the deficit at 20% of TDEE (max 500 kcal) and never goes below 1200 kcal (women) / 1500 kcal (men), and understands goal `gain`.
 - 2026-12-17: `npm run dev:local` keeps its database outside the repo (`DEV_LOCAL_DB_DIR`, default `%LOCALAPPDATA%/fitforge-dev-db` or `~/.fitforge-dev-db`) and disables MongoDB diagnostic capture, after OneDrive locking crashed the local database.
+- 2026-12-17: Booking limit bug: finished sessions stayed `accepted` and counted toward "3 upcoming", so a client was locked out after 3 sessions. The limit now counts only sessions that have not ended (schedule.test).

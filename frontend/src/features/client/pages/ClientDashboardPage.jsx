@@ -553,6 +553,7 @@ export default function ClientDashboardPage() {
                                 ? 'bg-white/5 text-white/30 border border-white/5'
                                 : 'bg-white/10 text-white/50'
                           } ${d.isToday ? 'ring-2 ring-white/70' : ''}`}
+                          role="img"
                           aria-label={`${d.day}${d.isToday ? ' (today)' : ''}: ${d.trained ? 'workout logged' : d.isFuture ? 'upcoming' : 'no workout logged'}`}
                         >
                           <span aria-hidden="true">{d.trained ? '✓' : '·'}</span>

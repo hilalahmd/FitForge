@@ -173,7 +173,7 @@ export const ToastProvider = ({ children }) => {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.18 }}
               onClick={() => confirmDialog.resolve(false)}
-              className="absolute inset-0 bg-black/65 backdrop-blur-md"
+              className="absolute inset-0 bg-black/40 backdrop-blur-sm"
             />
 
             {/* Modal Card */}
@@ -183,67 +183,48 @@ export const ToastProvider = ({ children }) => {
               exit={{ opacity: 0, scale: 0.92, y: 12 }}
               transition={{ type: 'spring', damping: 26, stiffness: 340 }}
               ref={dialogRef}
-              className="relative w-full max-w-sm bg-[#0E0E10] border border-white/15 rounded-3xl p-6 sm:p-7 shadow-[0_24px_64px_rgba(0,0,0,0.6)] text-white overflow-hidden"
+              className="relative w-full max-w-sm bg-white border border-black/10 rounded-[24px] p-6 sm:p-7 shadow-[0_24px_64px_rgba(11,11,12,0.25)] text-ink-950"
               role="alertdialog"
               aria-modal="true"
               aria-labelledby="confirm-dialog-title"
               aria-describedby="confirm-dialog-desc"
             >
-              {/* Subtle Ambient Glow */}
-              <div 
-                className={`absolute -top-16 -right-16 w-36 h-36 rounded-full blur-3xl pointer-events-none ${
-                  confirmDialog.type === 'danger' ? 'bg-rose-600/20' : 'bg-amber-500/20'
-                }`}
-              />
-
-              <div className="relative z-10 space-y-4">
-                {/* Icon Badge */}
+              <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <div className={`w-11 h-11 rounded-2xl flex items-center justify-center ${
-                    confirmDialog.type === 'danger'
-                      ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30 shadow-[0_0_20px_rgba(244,63,94,0.25)]'
-                      : 'bg-amber-500/15 text-amber-400 border border-amber-500/30 shadow-[0_0_20px_rgba(245,158,11,0.25)]'
-                  }`}>
-                    {confirmDialog.type === 'danger' ? (
-                      <ShieldAlert size={22} strokeWidth={2.2} />
-                    ) : (
-                      <AlertTriangle size={22} strokeWidth={2.2} />
-                    )}
+                  <div
+                    className={`w-11 h-11 rounded-2xl flex items-center justify-center ${
+                      confirmDialog.type === 'danger' ? 'bg-[#FEF3F2] text-[#B42318]' : 'bg-black/5 text-ink-950'
+                    }`}
+                    aria-hidden="true"
+                  >
+                    {confirmDialog.type === 'danger' ? <ShieldAlert size={22} strokeWidth={2.2} /> : <AlertTriangle size={22} strokeWidth={2.2} />}
                   </div>
 
                   <button
                     type="button"
                     onClick={() => confirmDialog.resolve(false)}
-                    className="p-1.5 rounded-full text-zinc-500 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                    className="p-2 rounded-full text-[#55595F] hover:text-ink-950 hover:bg-black/5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-950"
                     aria-label="Close"
                   >
-                    <X size={16} />
+                    <X size={16} aria-hidden="true" />
                   </button>
                 </div>
 
-                {/* Content */}
                 <div className="space-y-1.5">
-                  <h3 
-                    id="confirm-dialog-title" 
-                    className="text-lg font-black font-syne tracking-tight text-white uppercase"
-                  >
+                  <h3 id="confirm-dialog-title" className="text-lg font-black font-syne tracking-tight uppercase">
                     {confirmDialog.title}
                   </h3>
-                  <p 
-                    id="confirm-dialog-desc" 
-                    className="text-sm text-zinc-300 leading-relaxed font-medium"
-                  >
+                  <p id="confirm-dialog-desc" className="text-sm text-[#3F4247] leading-relaxed">
                     {confirmDialog.message}
                   </p>
                 </div>
 
-                {/* Actions */}
-                <div className="pt-2 flex items-center justify-end gap-2.5">
+                <div className="pt-2 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
                   <button
                     ref={cancelRef}
                     type="button"
                     onClick={() => confirmDialog.resolve(false)}
-                    className="px-4 py-2.5 min-h-[44px] rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white text-xs font-bold uppercase tracking-wider text-zinc-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 transition-all cursor-pointer active:scale-95"
+                    className="px-5 py-2.5 min-h-[44px] rounded-full text-xs font-bold uppercase tracking-wider text-ink-950 bg-white border border-black/15 hover:bg-black/5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-ink-950"
                   >
                     {confirmDialog.cancelText}
                   </button>
@@ -251,10 +232,10 @@ export const ToastProvider = ({ children }) => {
                   <button
                     type="button"
                     onClick={() => confirmDialog.resolve(true)}
-                    className={`px-5 py-2.5 min-h-[44px] rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white text-xs font-bold uppercase tracking-wider transition-all cursor-pointer active:scale-95 ${
+                    className={`px-5 py-2.5 min-h-[44px] rounded-full text-xs font-bold uppercase tracking-wider text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
                       confirmDialog.type === 'danger'
-                        ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-[0_4px_20px_rgba(225,29,72,0.4)]'
-                        : 'bg-white hover:bg-zinc-200 text-black shadow-md'
+                        ? 'bg-[#B42318] hover:bg-[#912018] focus-visible:ring-[#B42318]'
+                        : 'bg-ink-950 hover:bg-[#2A2D31] focus-visible:ring-ink-950'
                     }`}
                   >
                     {confirmDialog.confirmText}

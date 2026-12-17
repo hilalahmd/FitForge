@@ -230,7 +230,7 @@ export default function TrainerListingPage() {
         {/* Coaches grid */}
         <div ref={gridRef} className="scroll-mt-24">
           {loading ? (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {Array.from({ length: 6 }).map((_, i) => <SkeletonCard key={i} />)}
             </div>
           ) : error ? (
@@ -248,7 +248,7 @@ export default function TrainerListingPage() {
               <p className="text-xs text-ink-500 mb-4" aria-live="polite">
                 {result.total} coach{result.total === 1 ? '' : 'es'} found
               </p>
-              <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                 {trainers.map(t => {
                   const photo = t.profilePhoto || t.avatar
                   const isWellness = t.role === 'wellness_coach'
@@ -320,7 +320,7 @@ export default function TrainerListingPage() {
                               <Button variant="secondary" size="sm" onClick={() => navigate(`/trainers/${t._id}`)} aria-label={`View ${t.name}'s profile`}>
                                 View
                               </Button>
-                              <Button variant="primary" size="sm" onClick={() => navigate(`/plans?trainerId=${t._id}`)} aria-label={`Choose a plan with ${t.name}`}>
+                              <Button variant="primary" size="sm" onClick={() => navigate(`/plans?trainerId=${t._id}`)} aria-label={`Subscribe with ${t.name}`}>
                                 Subscribe
                               </Button>
                             </div>

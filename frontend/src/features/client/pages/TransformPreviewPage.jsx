@@ -144,6 +144,7 @@ export default function TransformPreviewPage() {
 
             <input
               id="tp-photo"
+              aria-label="Choose a full-body photo"
               type="file"
               accept="image/jpeg,image/png,image/webp"
               ref={fileRef}
@@ -288,7 +289,7 @@ export default function TransformPreviewPage() {
 
           {t && (
             <div id="tp-panel" role="tabpanel" aria-labelledby={`tp-tab-${activeTab}`} className={`${CARD} p-6 sm:p-8 space-y-6`}>
-              <div className="grid sm:grid-cols-2 gap-6 sm:gap-8">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-8">
                 <div>
                   <span className="inline-block px-2.5 py-0.5 bg-white border border-black/10 rounded text-[12px] font-bold text-ink-700 uppercase tracking-wider mb-2">Now</span>
                   <div className="aspect-[3/4] bg-black/10 rounded-2xl border border-black/10 overflow-hidden">
@@ -327,7 +328,7 @@ export default function TransformPreviewPage() {
                 </div>
               </div>
 
-              <dl className="grid sm:grid-cols-3 gap-4">
+              <dl className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="bg-white/70 rounded-xl p-4 border border-black/10">
                   <dt className="text-[12px] font-bold uppercase tracking-wider text-ink-500 mb-1">Projected body fat</dt>
                   <dd className="text-lg font-black text-ink-950">{t.projectedBodyFat || 'Not available'}</dd>

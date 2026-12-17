@@ -124,7 +124,7 @@ export default function ClientListPage() {
           <Link
             to={`/trainer/chat/${client._id}`}
             className="btn-primary text-xs py-1.5 px-3 flex items-center gap-1"
-            aria-label={`Message ${client.name}`}
+            aria-label={`Chat with ${client.name}`}
           >
             <MessageSquare size={12} aria-hidden="true" /> Chat
           </Link>

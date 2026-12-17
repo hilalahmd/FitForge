@@ -54,7 +54,7 @@ export default function AdminLoginPage() {
         <Link to="/" className="text-2xl font-black font-syne text-ink-950">
           FITFORGE
         </Link>
-        <MetaCorner leftText="ROOT ACCESS" rightText="ADMIN PROTOCOL" />
+        <MetaCorner leftText="STAFF SIGN-IN" rightText="ADMIN" />
       </header>
 
       <main className="max-w-md mx-auto w-full my-auto py-8">
@@ -64,13 +64,13 @@ export default function AdminLoginPage() {
               <ShieldCheck size={28} />
             </div>
             <div className="flex justify-center mb-2">
-              <LabelBox text="RESTRICTED CLEARANCE" />
+              <LabelBox text="ADMIN ONLY" />
             </div>
             <h1 className="text-2xl font-black font-syne uppercase text-ink-950 tracking-tight">
               Platform Administration
             </h1>
             <p className="text-xs text-ink-500 mt-1 font-medium">
-              Administrative credentials required. All actions are logged.
+              Sign in with your admin account. Admin actions are recorded in the audit log.
             </p>
           </div>
 
@@ -90,7 +90,7 @@ export default function AdminLoginPage() {
 
           <form onSubmit={handleLogin} className="space-y-4">
             <Input
-              label="Admin Identity"
+              label="Email"
               type="email"
               autoComplete="email"
               placeholder="admin@fitforge.com"
@@ -100,7 +100,7 @@ export default function AdminLoginPage() {
             />
 
             <PasswordInput
-              label="Root Password"
+              label="Password"
               autoComplete="current-password"
               placeholder="••••••••"
               value={password}
@@ -116,7 +116,7 @@ export default function AdminLoginPage() {
                 loading={loading}
                 disabled={loading || !email || !password}
               >
-                <span>Authorize & Connect</span>
+                <span>Sign in</span>
                 <ArrowRight size={15} />
               </Button>
             </div>
@@ -131,7 +131,7 @@ export default function AdminLoginPage() {
       </main>
 
       <footer className="text-center text-[11px] text-ink-500">
-        FITFORGE ATHLETIC PERFORMANCE · ROOT CONSOLE
+        FITFORGE · ADMIN SIGN-IN
       </footer>
     </div>
   )

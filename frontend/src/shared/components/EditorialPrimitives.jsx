@@ -173,7 +173,7 @@ export function MetaCorner({
   }
 
   return (
-    <div className={`flex items-center justify-between gap-4 w-full font-sans text-[12px] font-semibold tracking-[0.18em] uppercase text-[#55595F] ${className}`}>
+    <div className={`flex items-center justify-between gap-4 w-full font-sans text-[12px] font-semibold tracking-[0.18em] uppercase text-[#3F4247] ${className}`}>
       <span>{left}</span>
       {right != null && right !== '' ? <span className="text-right">{right}</span> : null}
     </div>
@@ -353,7 +353,7 @@ export function MacroTile({
       <div
         className="w-full h-1.5 rounded-full bg-black/10 overflow-hidden"
         role="progressbar"
-        aria-label={typeof name === 'string' ? name : undefined}
+        aria-label={typeof name === 'string' ? name : 'Progress'}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
@@ -436,7 +436,7 @@ export function Ring({
  * @param {boolean} [showValue=true]
  * @param {string} [className]
  */
-export function ProgressBar({ percent = 0, label, showValue = true, className = '' }) {
+export function ProgressBar({ percent = 0, label, ariaLabel, showValue = true, className = '' }) {
   const clamped = Math.min(Math.max(percent, 0), 100)
 
   return (
@@ -458,7 +458,7 @@ export function ProgressBar({ percent = 0, label, showValue = true, className = 
       <div
         className="w-full h-2 rounded-full overflow-hidden bg-black/10"
         role="progressbar"
-        aria-label={typeof label === 'string' ? label : undefined}
+        aria-label={ariaLabel || (typeof label === 'string' ? label : 'Progress')}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={clamped}

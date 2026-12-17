@@ -45,7 +45,7 @@ export default function Footer() {
 
         {/* Oversized Editorial Wordmark across bottom */}
         <div className="pt-6 pb-2 text-center overflow-hidden">
-          <div className="text-[clamp(3.5rem,15vw,13rem)] font-black leading-none tracking-[-0.05em] text-black/[0.06] font-syne uppercase select-none pointer-events-none">
+          <div aria-hidden="true" className="text-[clamp(3.5rem,15vw,13rem)] font-black leading-none tracking-[-0.05em] text-black/[0.06] font-syne uppercase select-none pointer-events-none">
             FITFORGE
           </div>
         </div>

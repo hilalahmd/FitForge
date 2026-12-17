@@ -313,8 +313,8 @@ export default function AIAssistantPage() {
                 onClick={startNewChat}
                 className="text-xs font-bold text-neutral-700 hover:text-black hover:bg-black/5 px-3 py-1.5 rounded-xl border border-black/10 transition-colors flex items-center gap-1.5 cursor-pointer"
               >
-                <Plus size={14} />
-                <span className="hidden sm:inline">New Session</span>
+                <Plus size={14} aria-hidden="true" />
+                <span className="sr-only sm:not-sr-only">New chat</span>
               </button>
 
               {/* Close Button — Returns to Dashboard */}

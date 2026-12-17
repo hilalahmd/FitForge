@@ -299,7 +299,6 @@ export default function FoodAIPage() {
           role="button"
           tabIndex={outOfScans ? -1 : 0}
           aria-disabled={outOfScans || undefined}
-          aria-label="Choose a meal photo to analyse, or drop one here"
           className={`glass-l1 rounded-[24px] p-8 md:p-14 text-center transition-all border-2 border-dashed ${
             outOfScans
               ? 'border-black/10 opacity-60 cursor-not-allowed'

@@ -721,7 +721,7 @@ export default function FreeDietPlanPage() {
           {step < 4 && (
             <div className="mb-8">
               <MetaCorner label="Free diet plan" current={step} total={3} className="mb-2" />
-              <ProgressBar percent={Math.round((step / 3) * 100)} showValue={false} />
+              <ProgressBar percent={Math.round((step / 3) * 100)} showValue={false} ariaLabel={`Step ${step} of 3`} />
             </div>
           )}
 

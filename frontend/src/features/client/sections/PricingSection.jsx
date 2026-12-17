@@ -68,14 +68,14 @@ export default function PricingSection() {
         {/* Header Bar */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0 pb-2">
           <div>
-            <span className="text-xs font-bold uppercase tracking-[0.2em] text-[#55595F] block mb-1">
+            <span className="text-xs font-bold uppercase tracking-[0.2em] text-[#3F4247] block mb-1">
               {coach ? `PLANS WITH ${coach.name.toUpperCase()}` : 'MEMBERSHIP PLANS'}
             </span>
             <h2 className="text-xl sm:text-3xl font-black font-syne uppercase tracking-tight text-[#0B0B0C]">
               CHOOSE YOUR <span className="text-[#55595F]">PLAN</span>
             </h2>
           </div>
-          <p className="text-xs text-[#55595F] font-medium max-w-xs text-center sm:text-right">
+          <p className="text-xs text-[#3F4247] font-medium max-w-xs text-center sm:text-right">
             Paid plans cover {PERIOD_DAYS} days with the coach you choose. Prices are set by each coach.
           </p>
         </div>
@@ -99,7 +99,7 @@ export default function PricingSection() {
                   className={`group relative text-left py-3.5 px-5 rounded-[20px] transition-all duration-200 flex items-center justify-between cursor-pointer border ${
                     isSelected
                       ? 'glass-l3 border-black/20 shadow-[0_8px_24px_rgba(11,11,12,0.08)]'
-                      : 'bg-white/40 hover:bg-white/70 border-white/60 opacity-80 hover:opacity-100'
+                      : 'bg-white/60 hover:bg-white/80 border-white/60'
                   }`}
                 >
                   <div className="flex items-center gap-3 sm:gap-4">
@@ -192,7 +192,7 @@ export default function PricingSection() {
                     <span className="text-xs font-bold uppercase tracking-[0.16em] text-[#55595F] block mb-3">
                       WHAT YOU GET
                     </span>
-                    <ul className="grid sm:grid-cols-2 gap-2.5">
+                    <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       {activePlan.features.map((feat) => (
                         <li
                           key={feat.text}

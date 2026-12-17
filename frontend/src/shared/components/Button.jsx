@@ -1,4 +1,5 @@
 import { Loader2 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 
 /**
  * Button: pill button.
@@ -11,6 +12,7 @@ import { Loader2 } from 'lucide-react'
  * @param {boolean} [fullWidth=false]
  * @param {'button'|'submit'|'reset'} [type='button']
  * @param {string} [className]
+ * @param {string} [to] renders a router link styled as a button (use for navigation, not actions)
  * @param {...any} rest forwarded to the <button>. Icon-only buttons must pass `aria-label`.
  */
 export default function Button({
@@ -23,6 +25,7 @@ export default function Button({
   fullWidth = false,
   type = 'button',
   className = '',
+  to,
   ...props
 }) {
   const base = `
@@ -75,13 +78,23 @@ export default function Button({
     xl: 'text-[14px] px-10 py-4 min-h-[56px]'
   }
 
+  const classes = `${base} ${variants[variant] || variants.primary} ${sizes[size] || sizes.md} ${fullWidth ? 'w-full' : ''} ${className}`
+
+  if (to) {
+    return (
+      <Link to={to} onClick={onClick} className={classes} {...props}>
+        {children}
+      </Link>
+    )
+  }
+
   return (
     <button
       type={type}
       onClick={onClick}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={`${base} ${variants[variant] || variants.primary} ${sizes[size] || sizes.md} ${fullWidth ? 'w-full' : ''} ${className}`}
+      className={classes}
       {...props}
     >
       {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin shrink-0" aria-hidden="true" />}

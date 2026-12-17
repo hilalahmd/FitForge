@@ -176,21 +176,15 @@ export default function ChatListPage() {
                   const isActive = activeChat === c.id
                   return (
                     <li key={c.id}>
-                      <button
-                        type="button"
-                        onClick={() => setActiveChat(c.id)}
-                        aria-current={isActive ? 'true' : undefined}
-                        className={`w-full text-left p-4 flex gap-3.5 transition-all border-b border-black/[0.04] cursor-pointer md:flex hidden ${
-                          isActive ? 'bg-white shadow-xs border-l-4 border-l-black' : 'hover:bg-black/[0.03]'
-                        }`}
-                      >
-                        <ChatRowContent c={c} />
-                      </button>
-                      {/* On small screens a tap opens the conversation directly. */}
+                      {/* One click opens the conversation on every screen size. */}
                       <button
                         type="button"
                         onClick={() => openChat(c.id)}
-                        className="w-full text-left p-4 flex gap-3.5 border-b border-black/[0.04] cursor-pointer md:hidden hover:bg-black/[0.03]"
+                        onMouseEnter={() => setActiveChat(c.id)}
+                        onFocus={() => setActiveChat(c.id)}
+                        className={`w-full text-left p-4 flex gap-3.5 transition-all border-b border-black/[0.04] cursor-pointer ${
+                          isActive ? 'md:bg-white md:shadow-xs md:border-l-4 md:border-l-black' : 'hover:bg-black/[0.03]'
+                        }`}
                       >
                         <ChatRowContent c={c} />
                       </button>

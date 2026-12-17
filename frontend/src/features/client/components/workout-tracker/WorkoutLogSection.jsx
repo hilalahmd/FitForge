@@ -47,7 +47,7 @@ const toWorkoutPayload = (session, today) => {
   }
 }
 
-export default function HevyWorkoutSection({ onWorkoutSaved }) {
+export default function WorkoutLogSection({ onWorkoutSaved }) {
   const confirm = useConfirm()
   const toast = useToast()
   const { user } = useAuth()
@@ -494,7 +494,7 @@ export default function HevyWorkoutSection({ onWorkoutSaved }) {
               className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                 activeView === 'logger'
                   ? 'bg-white text-black shadow-xs'
-                  : 'text-zinc-500 hover:text-black'
+                  : 'text-zinc-600 hover:text-black'
               }`}
             >
               <Dumbbell size={14} />
@@ -507,7 +507,7 @@ export default function HevyWorkoutSection({ onWorkoutSaved }) {
               className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                 activeView === 'history'
                   ? 'bg-white text-black shadow-xs'
-                  : 'text-zinc-500 hover:text-black'
+                  : 'text-zinc-600 hover:text-black'
               }`}
             >
               <History size={14} />

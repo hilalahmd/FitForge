@@ -64,7 +64,7 @@ export default function ManagerLoginPage() {
               <UserCheck size={28} />
             </div>
             <div className="flex justify-center mb-2">
-              <LabelBox text="OPERATIONS DISPATCH" />
+              <LabelBox text="MANAGERS ONLY" />
             </div>
             <h1 className="text-2xl font-black font-syne uppercase text-ink-950 tracking-tight">
               Manager Portal
@@ -90,7 +90,7 @@ export default function ManagerLoginPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <Input
-              label="Manager Email"
+              label="Email"
               type="email"
               autoComplete="email"
               placeholder="manager@fitforge.com"
@@ -100,7 +100,7 @@ export default function ManagerLoginPage() {
             />
 
             <PasswordInput
-              label="Security Password"
+              label="Password"
               autoComplete="current-password"
               placeholder="••••••••"
               value={password}
@@ -116,7 +116,7 @@ export default function ManagerLoginPage() {
                 loading={isLoading}
                 disabled={isLoading || !email || !password}
               >
-                <span>Access Operations</span>
+                <span>Sign in</span>
                 <ArrowRight size={15} />
               </Button>
             </div>

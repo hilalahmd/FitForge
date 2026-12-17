@@ -57,7 +57,8 @@ export default function SchedulePage() {
 
   // Browse modal
   const [browseOpen, setBrowseOpen] = useState(false)
-  const [selectedDate, setSelectedDate] = useState(() => todayIn(tz))
+  // '' = every upcoming open slot; a date narrows the list to that day.
+  const [selectedDate, setSelectedDate] = useState('')
   const [slots, setSlots] = useState([])
   const [slotsState, setSlotsState] = useState({ loading: false, error: null, planRequired: null })
   const [bookingSlot, setBookingSlot] = useState(null)
@@ -120,7 +121,7 @@ export default function SchedulePage() {
   useEffect(() => {
     if (!browseOpen || !trainerUserId) return undefined
     let active = true
-    apiClient.get('/schedule/slots', { params: { trainerId: trainerUserId, date: selectedDate } })
+    apiClient.get('/schedule/slots', { params: { trainerId: trainerUserId, ...(selectedDate ? { date: selectedDate } : {}) } })
       .then(({ data }) => {
         if (!active) return
         setSlots(data.data || [])
@@ -204,13 +205,16 @@ export default function SchedulePage() {
   const upcoming = withSlot
     .filter(b => ['pending', 'accepted'].includes(b.status) && new Date(b.slotId.endTime).getTime() >= now)
     .sort((a, b) => new Date(a.slotId.startTime) - new Date(b.slotId.startTime))
+  const bookedSlotIds = new Set(upcoming.map(b => String(b.slotId._id)))
   const past = withSlot
     .filter(b => !upcoming.includes(b))
     .sort((a, b) => new Date(b.slotId.startTime) - new Date(a.slotId.startTime))
     .slice(0, 10)
 
   const today = todayIn(tz)
-  const canBrowse = hasLiveSessions && Boolean(trainerUserId) && !trainerNotice
+  const MAX_UPCOMING = 3 // matches the API's limit
+  const atLimit = upcoming.length >= MAX_UPCOMING
+  const canBrowse = hasLiveSessions && Boolean(trainerUserId) && !trainerNotice && !atLimit
   const showUpgrade = !hasLiveSessions || planRequired
 
   const renderBooking = (booking, isUpcoming) => {
@@ -277,7 +281,7 @@ export default function SchedulePage() {
         title="Training Schedule"
         callout={`Book live video sessions with your trainer. Times are shown in ${tz || 'your time zone'}.`}
         action={hasLiveSessions && !planRequired ? (
-          <Button onClick={openBrowse} disabled={!canBrowse} title={!canBrowse ? (trainerNotice || 'You need a trainer to book sessions') : undefined}>
+          <Button onClick={openBrowse} disabled={!canBrowse} title={!canBrowse ? (atLimit ? 'You already have 3 upcoming sessions' : trainerNotice || 'You need a trainer to book sessions') : undefined}>
             Browse open slots
           </Button>
         ) : null}
@@ -309,7 +313,9 @@ export default function SchedulePage() {
         <div className="flex items-center justify-between border-b border-line pb-3">
           <h2 id="upcoming-heading" className="text-sm font-bold text-ink-950 uppercase tracking-wider">Upcoming sessions</h2>
           {!bookingsState.loading && !bookingsState.error && (
-            <span className="text-xs font-semibold text-ink-500 tabular-nums">{upcoming.length} of 3 allowed</span>
+            <span className="text-xs font-semibold text-ink-500 tabular-nums">
+              {atLimit ? 'Limit reached: 3 upcoming sessions. Cancel one or wait for a session to finish to book another.' : `${upcoming.length} of ${MAX_UPCOMING} allowed`}
+            </span>
           )}
         </div>
 
@@ -346,14 +352,21 @@ export default function SchedulePage() {
       >
         <div className="space-y-4">
           <div>
-            <label htmlFor="slot-date" className="eyebrow block mb-1 text-ink-700">Date</label>
+            <div className="flex items-center justify-between mb-1">
+              <label htmlFor="slot-date" className="eyebrow block text-ink-700">Filter by date (optional)</label>
+              {selectedDate && (
+                <button type="button" onClick={() => changeDate('')} className="text-xs font-bold underline text-ink-950 cursor-pointer">
+                  Show all upcoming
+                </button>
+              )}
+            </div>
             <input
               id="slot-date"
               type="date"
               value={selectedDate}
               min={today}
               max={addDays(today, MAX_DAYS_AHEAD)}
-              onChange={(e) => e.target.value && changeDate(e.target.value)}
+              onChange={(e) => changeDate(e.target.value)}
               className="w-full h-11 px-3 rounded-control text-sm font-semibold bg-white border border-black/15 text-ink-950 focus:outline-none focus:ring-2 focus:ring-ink-950/20"
             />
           </div>
@@ -375,10 +388,13 @@ export default function SchedulePage() {
                 <Button size="sm" variant="secondary" onClick={() => { setSlotsState({ loading: true, error: null, planRequired: null }); setSlotsKey(k => k + 1) }}>Retry</Button>
               </div>
             ) : slots.length === 0 ? (
-              <p className="text-center text-sm text-ink-500 py-6">No open slots on this day. Try another date.</p>
+              <p className="text-center text-sm text-ink-500 py-6">
+                {selectedDate ? 'No open slots on this day. Try another date, or show all upcoming.' : 'Your coach has no open slots right now. Message them to ask for a time.'}
+              </p>
             ) : (
               <div role="radiogroup" aria-label="Open slots" className="space-y-2">
                 {slots.map((slot) => {
+                  const alreadyBooked = bookedSlotIds.has(String(slot._id))
                   const isSelected = bookingSlot?._id === slot._id
                   const seatsLeft = Math.max(0, (slot.capacity || 1) - (slot.bookedCount || 0))
                   return (
@@ -387,21 +403,24 @@ export default function SchedulePage() {
                       type="button"
                       role="radio"
                       aria-checked={isSelected}
-                      onClick={() => setBookingSlot(slot)}
+                      aria-disabled={alreadyBooked || undefined}
+                      onClick={() => !alreadyBooked && setBookingSlot(slot)}
                       className={`w-full p-3.5 rounded-tile flex items-center justify-between text-left transition-all border ${
-                        isSelected ? 'bg-ink-950 text-white border-ink-950' : 'bg-white/80 border-black/10 text-ink-950 hover:bg-white'
+                        alreadyBooked
+                          ? 'bg-black/5 border-black/10 text-ink-700 cursor-not-allowed'
+                          : isSelected ? 'bg-ink-950 text-white border-ink-950' : 'bg-white/80 border-black/10 text-ink-950 hover:bg-white'
                       }`}
                     >
                       <span>
                         <span className="block text-sm font-bold tabular-nums">
-                          {formatTime(slot.startTime, tz)} – {formatTime(slot.endTime, tz)}
+                          {selectedDate ? '' : `${formatDay(slot.startTime, tz)} · `}{formatTime(slot.startTime, tz)} – {formatTime(slot.endTime, tz)}
                         </span>
                         <span className={`block text-xs mt-0.5 ${isSelected ? 'text-white/70' : 'text-ink-500'}`}>
                           {slot.capacity > 1 ? `Small group, up to ${slot.capacity} people · ${seatsLeft} ${seatsLeft === 1 ? 'seat' : 'seats'} left` : '1-on-1 session'}
                         </span>
                       </span>
                       <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${isSelected ? 'bg-white/20 text-white' : 'bg-black/5 text-ink-700'}`}>
-                        {isSelected ? 'Selected' : 'Select'}
+                        {alreadyBooked ? 'Booked' : isSelected ? 'Selected' : 'Select'}
                       </span>
                     </button>
                   )

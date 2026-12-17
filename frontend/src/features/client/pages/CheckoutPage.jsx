@@ -216,7 +216,7 @@ export default function CheckoutPage() {
         />
 
         {trainersState.loading ? (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {[0, 1, 2].map(i => <SkeletonCard key={i} lines={3} />)}
           </div>
         ) : trainersState.error ? (
@@ -234,7 +234,7 @@ export default function CheckoutPage() {
             />
           </div>
         ) : (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5" role="radiogroup" aria-label="Coaches">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5" role="radiogroup" aria-label="Coaches">
             {trainers.map(trainer => {
               const isSelected = selectedId === trainer._id
               const price = coachPrice(trainer, plan)

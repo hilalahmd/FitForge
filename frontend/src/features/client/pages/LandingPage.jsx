@@ -214,11 +214,19 @@ export default function LandingPage() {
 
             {/* Bottom Meta & Callout */}
             <div className="mt-4 sm:mt-6 flex flex-col items-center sm:items-start gap-2">
-              <span className="inline-block bg-[#111111] text-white rounded-[3px] px-3.5 py-1.5 font-sans text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.15em] shadow-sm select-none">
+              <span className="inline-block bg-[#111111] text-white rounded-[3px] px-3.5 py-1.5 font-sans text-[12px] font-bold uppercase tracking-[0.15em] shadow-sm select-none">
                 Online coaching with real coaches
               </span>
-              <p className="text-[10px] sm:text-xs font-sans uppercase tracking-[0.15em] font-bold text-[#111111]">
-                Scroll or swipe to explore the system
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 mt-2">
+                <Button to={user ? homePathFor(user) : '/auth/register'} variant="primary" size="sm">
+                  {user ? 'Open dashboard' : 'Get started free'}
+                </Button>
+                <Button to="/trainers" variant="glass" size="sm">
+                  Find a coach
+                </Button>
+              </div>
+              <p className="text-[12px] font-sans uppercase tracking-[0.15em] font-bold text-[#111111]">
+                Scroll or swipe to explore
               </p>
             </div>
           </div>
@@ -265,7 +273,7 @@ export default function LandingPage() {
 
                   <motion.div variants={itemVariants} className="pt-2">
                     <Button
-                      onClick={() => navigate('/transform-preview')}
+                      to="/transform-preview"
                       variant="primary"
                       size="lg"
                       className="shadow-elevated hover:shadow-hover"
@@ -327,7 +335,7 @@ export default function LandingPage() {
                   </motion.p>
                   <motion.div variants={itemVariants} className="pt-2">
                     <Button
-                      onClick={() => navigate('/free-diet-plan')}
+                      to="/free-diet-plan"
                       variant="primary"
                       size="lg"
                     >
@@ -365,7 +373,7 @@ export default function LandingPage() {
                   <p className="text-sm text-[#55595F] font-medium max-w-md">
                     Browse every approved coach, their specialties, prices and reviews in the directory.
                   </p>
-                  <Button onClick={() => navigate('/trainers')} variant="primary" size="lg">
+                  <Button to="/trainers" variant="primary" size="lg">
                     Browse coaches <ArrowRight size={16} className="ml-2" />
                   </Button>
                 </div>
@@ -452,7 +460,7 @@ export default function LandingPage() {
                 </motion.p>
                 <motion.div variants={itemVariants} className="pt-2">
                   <Button
-                    onClick={() => navigate(user ? homePathFor(user) : '/auth/register')}
+                    to={user ? homePathFor(user) : '/auth/register'}
                     variant="primary"
                     size="xl"
                     className="border-2 border-white/80 shadow-[0_4px_24px_rgba(0,0,0,0.5),0_0_20px_rgba(255,255,255,0.3)] hover:border-white"

@@ -144,6 +144,12 @@ export default function DashboardLayout() {
 
   return (
     <div className="flex h-[100dvh] min-h-[100dvh] overflow-hidden bg-dense text-[#0B0B0C] font-sans selection:bg-[#0B0B0C] selection:text-white">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 z-[999] px-4 py-2 bg-[#0B0B0C] text-white rounded-full text-xs font-bold uppercase tracking-wider shadow-lg"
+      >
+        Skip to content
+      </a>
       {/* ── Desktop Collapsible Glass Left Rail (72px / 248px) ── */}
       <aside
         className={`hidden md:flex flex-col shrink-0 h-full border-r border-black/10 glass-l2 backdrop-blur-2xl transition-all duration-300 z-nav relative ${
@@ -293,11 +299,11 @@ export default function DashboardLayout() {
             <div className="relative" ref={profileRef}>
               <button
                 onClick={() => setProfileOpen(!profileOpen)}
-                aria-label="Account menu"
                 aria-haspopup="menu"
                 aria-expanded={profileOpen}
                 className="rounded-full shadow-xs cursor-pointer hover:opacity-90 transition-opacity"
               >
+                <span className="sr-only">Account menu</span>
                 <Avatar src={user?.avatar} name={user?.name || "User"} size="sm" />
               </button>
 
@@ -334,7 +340,8 @@ export default function DashboardLayout() {
         </header>
 
         {/* Scrollable Work Area with Smooth Page Transition */}
-        <main className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-8 pb-24 md:pb-8 relative z-panels">
+        {/* Focusable so keyboard users can scroll it even on pages with no links or buttons. */}
+        <main id="main-content" tabIndex={0} className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-8 pb-24 md:pb-8 relative z-panels focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink-950/30">
           <motion.div
             key={location.pathname}
             initial={{ opacity: 0, y: 8 }}

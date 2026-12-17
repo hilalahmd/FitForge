@@ -285,6 +285,7 @@ export default function ClientProfilePage() {
               <div className="space-y-1.5">
                 <input
                   id="profile-avatar"
+                  aria-label="Upload a new profile photo"
                   type="file"
                   ref={fileInputRef}
                   onChange={handleAvatarUpload}

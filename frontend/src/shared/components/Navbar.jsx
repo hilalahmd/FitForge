@@ -172,7 +172,7 @@ export default function Navbar() {
                     to={to}
                     end={to === '/dashboard' || to === '/'}
                     className={({ isActive }) =>
-                      `text-[12px] tracking-[0.12em] font-sans uppercase transition-colors font-bold ${
+                      `text-[12px] tracking-[0.12em] font-sans uppercase whitespace-nowrap transition-colors font-bold ${
                         isActive ? 'text-[#111111]' : 'text-[#111111]/70 hover:text-[#111111]'
                       }`
                     }
@@ -194,12 +194,12 @@ export default function Navbar() {
             <div className="hidden md:flex items-center gap-3">
               {user ? (
                 <>
-                  <button
-                    onClick={() => navigate(dashboardPath)}
+                  <Link
+                    to={dashboardPath}
                     className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[12px] font-bold uppercase tracking-[0.15em] font-sans text-[#111111] hover:opacity-75 transition-opacity cursor-pointer"
                   >
                     Dashboard
-                  </button>
+                  </Link>
 
                   {/* Account Dropdown */}
                   <div className="relative" ref={profileDropdownRef}>
@@ -257,7 +257,7 @@ export default function Navbar() {
                   </Link>
 
                   <Button
-                    onClick={() => navigate('/auth/register')}
+                    to="/auth/register"
                     variant="primary"
                     size="sm"
                   >
@@ -332,10 +332,8 @@ export default function Navbar() {
             {user ? (
               <div className="flex flex-col gap-2">
                 <Button
-                  onClick={() => {
-                    setMenuOpen(false)
-                    navigate(dashboardPath)
-                  }}
+                  to={dashboardPath}
+                  onClick={() => setMenuOpen(false)}
                   variant="primary"
                   size="md"
                   fullWidth
@@ -354,10 +352,8 @@ export default function Navbar() {
             ) : (
               <div className="flex flex-col gap-2.5">
                 <Button
-                  onClick={() => {
-                    setMenuOpen(false)
-                    navigate('/auth/login')
-                  }}
+                  to="/auth/login"
+                  onClick={() => setMenuOpen(false)}
                   variant="secondary"
                   size="md"
                   fullWidth
@@ -365,10 +361,8 @@ export default function Navbar() {
                   Log In
                 </Button>
                 <Button
-                  onClick={() => {
-                    setMenuOpen(false)
-                    navigate('/auth/register')
-                  }}
+                  to="/auth/register"
+                  onClick={() => setMenuOpen(false)}
                   variant="primary"
                   size="md"
                   fullWidth

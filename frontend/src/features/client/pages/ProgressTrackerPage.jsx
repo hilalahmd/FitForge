@@ -8,7 +8,7 @@ import { useAuth } from '../../../shared/context/AuthContext'
 import { useToast } from '../../../shared/context/ToastContext'
 import { apiClient, errorMessage } from '../../../shared/utils/api'
 import { todayFor, formatDay } from '../utils/localDay'
-import HevyWorkoutSection from '../components/workout-tracker/HevyWorkoutSection'
+import WorkoutLogSection from '../components/workout-tracker/WorkoutLogSection'
 
 const MEASUREMENT_FIELDS = ['Chest', 'Waist', 'Hips', 'Thigh', 'Arm', 'Neck']
 const emptyMeasurementForm = () => Object.fromEntries(MEASUREMENT_FIELDS.map(f => [f, '']))
@@ -649,7 +649,7 @@ export default function ProgressTrackerPage() {
               exit={{ opacity: 0, x: -20 }}
               transition={{ duration: 0.3, ease: "easeInOut" }}
             >
-              <HevyWorkoutSection onWorkoutSaved={reloadProgress} />
+              <WorkoutLogSection onWorkoutSaved={reloadProgress} />
             </motion.div>
           )}
 

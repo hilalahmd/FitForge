@@ -121,4 +121,26 @@ describe('#11 scheduling', () => {
     const stranger = await loginAs(await makeSubscribedClient(trainer))
     await stranger.get(`/api/schedule/slots/${slot._id}/verify-access`).expect(403)
   })
+
+  it('finished sessions do not count toward the 3 upcoming bookings (was: locked out after 3 sessions)', async () => {
+    const { slots, trainer, coachUser } = await setup(1)
+    const client = await makeSubscribedClient(trainer)
+    const c = await loginAs(client)
+    const template = await AvailabilitySlot.findById(slots[0]._id).lean()
+    for (let i = 1; i <= 3; i++) {
+      const start = new Date(Date.now() - i * 86400000)
+      const past = await AvailabilitySlot.create({ ...template, _id: undefined, trainerId: coachUser._id, startTime: start, endTime: new Date(start.getTime() + 3600000), bookedCount: 1, status: 'full' })
+      await SlotBooking.create({ slotId: past._id, clientId: client._id, trainerId: coachUser._id, status: 'accepted' })
+    }
+    await c.post('/api/schedule/bookings').send({ slotId: slots[0]._id }).expect(201)
+  })
+
+  it('still limits a client to 3 upcoming bookings', async () => {
+    const { coach, trainer } = await setup(3)
+    const more = await coach.post('/api/schedule/slots').send({ date: addDays(tomorrow(), 1), workStart: 9, workEnd: 11, capacity: 3 }).expect(201)
+    const all = await AvailabilitySlot.find({ status: 'open', trainerId: more.body.data[0].trainerId }).sort({ startTime: 1 }).lean()
+    const c = await loginAs(await makeSubscribedClient(trainer))
+    for (let i = 0; i < 3; i++) await c.post('/api/schedule/bookings').send({ slotId: all[i]._id }).expect(201)
+    await c.post('/api/schedule/bookings').send({ slotId: all[3]._id }).expect(409)
+  })
 })

@@ -6,9 +6,17 @@ import Navbar from '../components/Navbar'
 export default function ClientAppLayout() {
   const location = useLocation()
   const isDashboardHero = location.pathname === '/dashboard'
+  // The floating assistant button would cover the message box / call controls on these screens.
+  const hideFab = /^\/dashboard\/(ai|chat|video)(\/|$)/.test(location.pathname)
 
   return (
     <div className="flex flex-col min-h-[100dvh] h-[100dvh] overflow-hidden text-[#0B0B0C] font-sans selection:bg-[#0B0B0C] selection:text-white relative bg-canvas">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 z-[999] px-4 py-2 bg-[#0B0B0C] text-white rounded-full text-xs font-bold uppercase tracking-wider shadow-lg"
+      >
+        Skip to content
+      </a>
       {/* ── Athlete Hero Image — Only on /dashboard hero per Hard Rule 5 ── */}
       {isDashboardHero && (
         <div 
@@ -38,7 +46,7 @@ export default function ClientAppLayout() {
       <Navbar />
 
       {/* ── Main Dashboard & Client Pages Container ── */}
-      <main className="flex-1 overflow-y-auto relative w-full pt-20 z-10">
+      <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto relative w-full pt-20 z-10 focus:outline-none">
         <motion.div
           key={location.pathname}
           initial={{ opacity: 0, y: 8 }}
@@ -50,19 +58,20 @@ export default function ClientAppLayout() {
         </motion.div>
       </main>
 
-      {/* ── Floating AI Robot FAB (hidden on the assistant page itself) ── */}
-      {location.pathname !== '/dashboard/ai' && (
+      {/* ── Floating AI assistant button (hidden where it would cover controls) ── */}
+      {!hideFab && (
       <Link
         to="/dashboard/ai"
         aria-label="Ask FitForge AI"
         className="fixed bottom-6 right-6 z-fab flex items-center justify-center w-14 h-14 rounded-full bg-[#0B0B0C] text-white shadow-[0_12px_32px_rgba(11,11,12,0.3)] hover:scale-105 active:scale-95 transition-all duration-200 group"
         title="Ask FitForge AI"
       >
-        <div className="absolute inset-0 rounded-full bg-black animate-ping opacity-15 pointer-events-none" />
+        <div className="absolute inset-0 rounded-full bg-black motion-safe:animate-ping opacity-15 pointer-events-none" aria-hidden="true" />
         <Bot
           size={22}
           strokeWidth={2}
           className="relative z-10 group-hover:rotate-12 transition-transform duration-200"
+          aria-hidden="true"
         />
       </Link>
       )}

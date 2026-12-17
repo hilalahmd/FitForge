@@ -210,7 +210,11 @@ export const requestBooking = async (req, res) => {
   if (!slot || String(slot.trainerId) !== String(trainer.userId)) throw notFound('Slot not found')
   if (slot.status !== 'open' || slot.startTime <= new Date()) throw conflict('This slot is no longer available')
 
-  const active = await SlotBooking.countDocuments({ clientId: req.user._id, status: T({ $in: ACTIVE }) })
+  // Only sessions that have not ended count: bookings keep 'accepted' after the session.
+  const activeSlotIds = (await SlotBooking.find({ clientId: req.user._id, status: T({ $in: ACTIVE }) }).select('slotId').lean()).map(b => b.slotId)
+  const active = activeSlotIds.length
+    ? await AvailabilitySlot.countDocuments({ _id: T({ $in: activeSlotIds }), endTime: T({ $gt: new Date() }) })
+    : 0
   if (active >= MAX_ACTIVE_BOOKINGS) throw conflict(`You can have up to ${MAX_ACTIVE_BOOKINGS} upcoming bookings at a time`)
 
   // 1. Claim the booking row (new, or re-open one the client cancelled earlier).

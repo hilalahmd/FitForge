@@ -16,6 +16,12 @@ const { server, io } = createHttpServer()
 await connectDB()
 initializeRAG()
 
+// The hosting proxy keeps connections to this server open and reuses them. Node's default is to close
+// an idle one after 5 seconds, which makes the proxy open new connections all the time and, when a
+// request lands on a connection that is just closing, answer 502. Keep them longer than the proxy does.
+server.keepAliveTimeout = 120_000
+server.headersTimeout = 125_000
+
 const PORT = Number(process.env.PORT) || 5001
 server.listen(PORT, () => console.log(`API and sockets listening on port ${PORT}`))
 

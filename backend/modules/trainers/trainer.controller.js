@@ -50,6 +50,8 @@ export const getTrainers = async (req, res) => {
 
   const pipeline = [
     { $match: match },
+    // Only what publicTrainer() reads: reviews, certificates and payout details never enter the sort.
+    { $project: { userId: 1, name: 1, profilePhoto: 1, role: 1, bio: 1, specialties: 1, languagesSpoken: 1, experience: 1, pricing: 1, rating: 1, reviewCount: 1, approvedAt: 1, createdAt: 1 } },
     { $lookup: { from: 'users', localField: 'userId', foreignField: '_id', as: 'u', pipeline: [{ $project: { name: 1, avatar: 1, status: 1 } }] } },
     { $unwind: '$u' },
     { $match: { 'u.status': 'active' } }

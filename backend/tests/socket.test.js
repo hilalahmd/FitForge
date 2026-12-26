@@ -1,8 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import http from 'http'
 import { io as ioc } from 'socket.io-client'
-import { createApp } from '../app.js'
-import { attachSocket } from '../socket/index.js'
+import { createHttpServer } from '../httpServer.js'
 import AvailabilitySlot from '../modules/schedule/availabilitySlot.model.js'
 import SlotBooking from '../modules/schedule/slotBooking.model.js'
 import User from '../modules/users/user.model.js'
@@ -12,10 +10,7 @@ import request from 'supertest'
 let server, url, app, io
 
 beforeAll(async () => {
-  server = http.createServer()
-  io = attachSocket(server)
-  app = createApp({ io })
-  server.on('request', app)
+  ;({ server, io, app } = createHttpServer())
   await new Promise(r => server.listen(0, r))
   url = `http://localhost:${server.address().port}`
 })
@@ -26,8 +21,8 @@ const cookieFor = async (account) => {
   return res.headers['set-cookie'].find(c => c.startsWith('jwt=')).split(';')[0]
 }
 
-const connect = (cookie) => new Promise((resolve, reject) => {
-  const s = ioc(url, { transports: ['websocket'], extraHeaders: cookie ? { Cookie: cookie } : {}, reconnection: false, forceNew: true })
+const connect = (cookie, transports = ['websocket']) => new Promise((resolve, reject) => {
+  const s = ioc(url, { transports, extraHeaders: cookie ? { Cookie: cookie } : {}, reconnection: false, forceNew: true })
   s.on('connect', () => resolve(s))
   s.on('connect_error', (e) => { s.close(); reject(e) })
 })
@@ -40,6 +35,17 @@ const once = (s, ev, ms = 1500) => new Promise((resolve) => {
 const emitAck = (s, ev, payload) => new Promise(resolve => s.emit(ev, payload, resolve))
 
 describe('#4 Socket.IO authorisation', () => {
+  it('connects over long-polling, the transport browsers start with (Express must not answer /socket.io)', async () => {
+    const res = await fetch(`${url}/socket.io/?EIO=4&transport=polling`)
+    expect(res.status).toBe(200)
+    const u = await makeUser()
+    const sock = await connect(await cookieFor(u), ['polling'])
+    expect(sock.connected).toBe(true)
+    sock.close()
+    // Everything else still reaches Express.
+    expect((await fetch(`${url}/api/health`)).status).toBe(200)
+  })
+
   it('refuses connections without a valid session, and suspended accounts', async () => {
     await expect(connect(null)).rejects.toBeTruthy()
     await expect(connect('jwt=garbage')).rejects.toBeTruthy()

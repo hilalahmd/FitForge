@@ -1,22 +1,17 @@
 // Must be the first import: ES modules evaluate imports before any code in this file.
 import 'dotenv/config'
 
-import http from 'http'
 import dns from 'node:dns'
 import mongoose from 'mongoose'
 import { assertEnv } from './config/env.js'
 import connectDB from './config/db.js'
-import { createApp } from './app.js'
-import { attachSocket } from './socket/index.js'
+import { createHttpServer } from './httpServer.js'
 import { initializeRAG } from './modules/rag/rag.service.js'
 
 dns.setDefaultResultOrder('ipv4first')
 assertEnv()
 
-const server = http.createServer()
-const io = attachSocket(server)
-const app = createApp({ io })
-server.on('request', app)
+const { server, io } = createHttpServer()
 
 await connectDB()
 initializeRAG()

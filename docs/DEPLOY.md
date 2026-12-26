@@ -2,6 +2,24 @@
 
 The web app runs on Vercel. The API runs on Render and the web app reaches it through Vercel rewrites, so the browser only ever talks to one domain.
 
+## What is live now (deployed 2026-12-26)
+
+| Part | Where |
+|---|---|
+| Web app | https://fitforge-hd.vercel.app, built by Vercel from `main` on every push |
+| API | https://fitforge-api-g5l2.onrender.com, Render web service `fitforge-api-g5l2`, free plan, Singapore, from `main` |
+| Blueprint | Render Blueprint `fitforge` (`exs-dcnqbivlk1mc73cu2dd0`), reads `render.yaml` on `main` |
+| Database | MongoDB Atlas `Cluster0` (free tier, AWS Mumbai), database `fitforge_prod`, user `fitforge_api` with read and write access to that database only |
+| Secrets | In the Render service's environment. A private copy of the database address, `BANK_ENCRYPTION_KEY` and the first admin's sign-in is in `C:\Users\hilal\.fitforge\production.env` on the owner's computer (not in this repository). |
+
+Things to know:
+- **The database started empty.** It is a new database, not the one the old site used. No old accounts were carried over, so the migrations in section 4 are not needed for it.
+- **Render does not deploy on push.** The service was created from the public repository address, without Render's GitHub connection. After pushing API changes to `main`, deploy with `render blueprints plan exs-dcnqbivlk1mc73cu2dd0` then `render blueprints approve exs-dcnqbivlk1mc73cu2dd0` (Render CLI), or use Manual Deploy in the dashboard. To get automatic deploys, connect the repository to Render's GitHub app in the dashboard.
+- **Settings typed into Render** (the ones marked `sync: false` in `render.yaml`) are only read from the Blueprint when the service is first created. Change them in the service's Environment page.
+- **`TRUST_PROXY_HOPS` is 4.** Checked on the live site: through Vercel the API sees the visitor's own address, and a visitor cannot forge it. Someone calling the `onrender.com` address directly can still forge theirs and so dodge the per-address limits; the per-account locks on sign-in and codes still apply.
+
+The sections below are the steps for doing it again from scratch.
+
 ## 1. Database (MongoDB Atlas)
 
 1. **Change the database user's password.** In Atlas: Database Access → the user → Edit → Edit Password → Autogenerate → copy it → Update User. The old password is in this repository's public history.
@@ -32,7 +50,7 @@ The web app runs on Vercel. The API runs on Render and the web app reaches it th
 
 ## 3. Web app (Vercel)
 
-1. In `frontend/vercel.json`, replace `api.fitforge.dev` with the Render address (four places: two rewrites and two entries in `connect-src`).
+1. In `frontend/vercel.json`, set the Render address (three lines: the two rewrites, and `connect-src` where it appears twice). It is `fitforge-api-g5l2.onrender.com` today.
 2. In the Vercel project settings → Environment Variables: remove `VITE_API_URL` if it is set (the app then uses `/api` on its own domain), and keep `VITE_GOOGLE_CLIENT_ID`.
 3. Merge to the branch Vercel deploys from (`main`). Vercel builds and publishes it.
 
@@ -40,9 +58,17 @@ Realtime (chat, notifications, live-session signalling) goes through the same Ve
 
 ## 4. After the first deploy
 
+**Create the first admin.** A new database has no accounts and admins cannot register through the app. From `backend/`:
+
+```bash
+MONGODB_URI='<production connection string>' ADMIN_EMAIL='you@example.com' ADMIN_PASSWORD='<a strong password>' ADMIN_NAME='Your Name' npm run create-admin
+```
+
+It does nothing if an admin already exists. Sign in at `/auth/admin/login` and change the password in Security.
+
 Check that responses are compressed: `curl -sI -H "Accept-Encoding: br, gzip" https://<your-site>/api/trainers` should show a `content-encoding` header. Both Vercel and Render compress by default; if neither does, add the `compression` middleware to the API.
 
-Run both migrations once against the production database, from `backend/` on your computer. Each prints what it would change; add `-- --apply` to write. The second one must use the same `BANK_ENCRYPTION_KEY` as the API.
+If you bring over data from the old database, run both migrations once against the production database, from `backend/` on your computer. A database that started empty does not need them. Each prints what it would change; add `-- --apply` to write. The second one must use the same `BANK_ENCRYPTION_KEY` as the API.
 
 ```bash
 MONGODB_URI='<production connection string>' MIGRATION_CONFIRM=FitForge npm run migrate:subscriptions

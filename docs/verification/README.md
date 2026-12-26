@@ -30,7 +30,7 @@ Lighthouse 12, mobile preset with its default simulated slow 4G and 4x CPU slowd
 
 Without throttling, on the same computer, the largest paint went from 951 ms to 228 ms on `/`, 1143 ms to 381 ms on `/plans`, 736 ms to 372 ms on `/auth/login` and 743 ms to 297 ms on `/trainers`.
 
-These are local numbers. The live site adds the network between the visitor, Vercel and the API host, and has not been measured yet.
+These are local numbers. On the live site (https://fitforge-hd.vercel.app, measured 2026-12-26 from India, same Lighthouse settings, one run per page) all four pages scored 96, with first paint at 1.9 s, largest paint at 2.5 to 2.6 s and no layout shift. The live scores are higher than the local ones because Vercel serves Brotli over HTTP/2 from a nearby edge.
 
 To run it again: `cd frontend && npm run build && npx vite preview --port 5174`, then `npx lighthouse http://localhost:5174/ --only-categories=performance`.
 

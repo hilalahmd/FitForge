@@ -182,12 +182,30 @@ Not done, on purpose:
 - Caching the public coach list at the CDN. It would let the list show while the API wakes up, but a coach who edits their profile, or a suspended coach, would show stale data for a few minutes. Worth doing only if the API stays on a plan that sleeps.
 - Replacing the animation library (framer-motion, 40 kB gzipped on every page). It is used in about 80 files.
 
+## Deployment (2026-12-26)
+The app is live. Details and how to redeploy are in `docs/DEPLOY.md`.
+- Web app: https://fitforge-hd.vercel.app (Vercel, from `main`). `main` was fast-forwarded to the upgrade, theme and speed work.
+- API: https://fitforge-api-g5l2.onrender.com (Render free plan, Singapore), created from `render.yaml` with the Render CLI.
+- Database: a **new, empty** database `fitforge_prod` on the Atlas cluster of the account the owner signed in with (`cluster0.q7uruml`, AWS Mumbai), with its own user limited to that database.
+- The cluster in `backend/.env` (`cluster0.89s1sbq`) belongs to a different Atlas account. It was not touched and the live site does not use it. Its password is the one in git history.
+- First admin created with `npm run create-admin` (new script). Its sign-in is in the owner's private file, not here.
+- Fixed on the way: `TRUST_PROXY_HOPS` was 2, which made every visitor look like one Cloudflare address, so all visitors shared the per-address rate limits. It is 4, checked against the API's own log.
+
+Checked on the live site:
+- 8 public pages at phone width: each renders, with no CSP violations, failed requests, unexpected 4xx/5xx or sideways scroll.
+- Admin sign-in through the site reaches `/admin`; the session cookie is httpOnly, Secure and on the site's domain; four admin pages load without errors; sign-out ends the session.
+- Realtime long-polling answers 200 through the site.
+- API directly: health 200, Brotli compression, CORS allows only the site, a POST without the CSRF header gets 403.
+- Lighthouse (mobile, simulated slow 4G): 96 on `/`, `/plans`, `/auth/login` and `/trainers`; largest paint 2.5 to 2.6 s.
+
+Not checked on the live site: sign-up emails actually arriving, a Razorpay test payment, uploads to Cloudinary, the AI features, Google sign-in, and a live video session.
+
 ## Owner actions (need you, outside the repo)
-- O1. Rotate the MongoDB Atlas database user password (it is in git history on `origin/main`); consider rewriting history or making the repo private. Also rotate the old Gmail app password from that commit if still valid.
+- O1. The database password in git history belongs to the old cluster (`cluster0.89s1sbq`), which is in another Atlas account. The live site no longer uses it, but whoever owns that cluster should change the password or delete the cluster. Local `backend/.env` still points at it: change it to a local database. Also rotate the old Gmail app password from that commit if still valid.
 - O2. Add to the production API env: `BANK_ENCRYPTION_KEY` (32 bytes, `openssl rand -hex 32`), `RAZORPAY_WEBHOOK_SECRET`, `CORS_ORIGINS`, and check `JWT_SECRET` is 32+ random characters and `EMAIL_USER`/`EMAIL_PASS` are set. Startup now fails without them (`config/env.js`). Local `backend/.env` also needs `BANK_ENCRYPTION_KEY`.
-- O3. The live database still has the old demo accounts (`alex.member@`, `sarah.coach@`, `marcus.admin@` on fitforge.dev) with the shared password that was in the deleted seed script. Delete them or reset their passwords. The demo admin especially.
-- O4. After deploying, run both migrations against production (dry run first): `npm run migrate:subscriptions` and `npm run migrate:bank-details`, each with `MIGRATION_CONFIRM=<db name> ... -- --apply`.
-- O5. Razorpay dashboard: add the webhook `https://<api host>/api/payment/webhook` with the events `payment.captured`, `order.paid` and `payment.failed`, and put its secret in `RAZORPAY_WEBHOOK_SECRET`.
+- O3. (Old database only; the live site now uses a new one.) The old database still has the old demo accounts (`alex.member@`, `sarah.coach@`, `marcus.admin@` on fitforge.dev) with the shared password that was in the deleted seed script. Delete them or reset their passwords. The demo admin especially.
+- O4. (Only if old data is brought over; the new database does not need it.) Run both migrations against production (dry run first): `npm run migrate:subscriptions` and `npm run migrate:bank-details`, each with `MIGRATION_CONFIRM=<db name> ... -- --apply`.
+- O5. Razorpay dashboard: add the webhook `https://fitforge-api-g5l2.onrender.com/api/payment/webhook` with the events `payment.captured`, `order.paid` and `payment.failed`, and put its secret in `RAZORPAY_WEBHOOK_SECRET`.
 - O6. Decide on TOTP two-factor for admin and manager accounts (proposal: authenticator app, enforced for staff; a library such as `otplib`, about a day of work).
 - O7. If the API is ever run on more than one instance, move rate limits and the Socket.IO adapter to Redis.
 - O8. Live session video uses Google STUN only unless TURN is configured. For calls across strict NATs, get TURN credentials (e.g. Metered, Twilio) and set `VITE_TURN_URLS`, `VITE_TURN_USERNAME`, `VITE_TURN_CREDENTIAL` in the frontend env.
@@ -198,7 +216,14 @@ Not done, on purpose:
 
 - O13. Hosting speed: (a) Render's free plan stops the API after 15 minutes without traffic and the next request waits up to a minute; a paid instance stays on. (b) Create the Render service in the region nearest the Atlas cluster (Atlas shows the cluster's region on its overview page): every API request makes several database round trips, so a far-away database adds tens of milliseconds to each. `render.yaml` says Singapore, which is right for an Atlas cluster in Mumbai or Singapore.
 
+- O14. Sign in as admin (details in `C:\Users\hilal\.fitforge\production.env`) and change the password. Keep a second copy of `BANK_ENCRYPTION_KEY` from that file somewhere safe.
+- O15. Render: connect the repository to Render's GitHub app so pushes to `main` deploy the API by themselves (today it is a manual sync). Decide on a paid instance: on the free plan the API sleeps after 15 minutes and sign-in took about 4 seconds even when awake.
+- O16. Google Cloud Console: check that `https://fitforge-hd.vercel.app` is under Authorised JavaScript origins for the OAuth client, then try Google sign-in on the live site.
+- O17. Try the things not checked live: sign up with a real email (the code should arrive), a Razorpay test payment, a photo upload.
+
 ## Decisions log
+- 2026-12-26: The live site uses a new, empty database rather than the old one, because the old cluster is in an Atlas account that was not available and its password is public. Old data can be imported later by whoever has that account.
+- 2026-12-26: `TRUST_PROXY_HOPS=4` favours real visitors (each gets their own rate-limit bucket through Vercel) over callers who go straight to the Render address, who can forge their address. Closing that needs a secret header added by Vercel, or the API behind its own domain.
 - 2026-12-26: The browser keeps a yes/no flag (`fitforge_signed_in`) so public pages can render before the session check for visitors, without showing members the visitor version first. No user data is stored.
 - 2026-12-17: Did not connect to the Atlas DB in `.env` at all, rather than stopping — all runs are local in-memory, so there is no risk to production data.
 - 2026-12-17: The physique preview stays available to every signed-in client (it was public in the UI), protected by tight daily quotas rather than put behind a plan.

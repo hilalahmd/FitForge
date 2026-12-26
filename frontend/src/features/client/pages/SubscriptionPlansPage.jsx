@@ -32,21 +32,7 @@ const FAQS = [
 
 export default function SubscriptionPlansPage() {
   return (
-    <div className="min-h-screen text-ink-950 font-editorial relative overflow-x-hidden">
-      {/* Background Video with Editorial Studio Scrim */}
-      <div className="fixed inset-0 w-full h-full overflow-hidden z-0 pointer-events-none bg-canvas-mid" aria-hidden="true">
-        <video
-          autoPlay
-          loop
-          muted
-          playsInline
-          className="w-full h-full object-cover opacity-25 grayscale scale-105"
-        >
-          <source src="/videos/hero-bg.mp4" type="video/mp4" />
-        </video>
-        <div className="absolute inset-0 canvas-studio opacity-90 backdrop-blur-[2px] pointer-events-none" />
-      </div>
-
+    <div className="min-h-screen bg-canvas text-ink-950 font-editorial relative overflow-x-hidden">
       <div className="relative z-10 pt-24 pb-20">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 mb-8 text-center">
           <div className="flex justify-center mb-4">

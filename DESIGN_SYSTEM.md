@@ -158,3 +158,7 @@ Rules for new code:
 - **Text on the canvas:** `text-on-canvas` for display type set straight on the canvas; `text-ink-600` or darker for small text.
 
 To give one area a different look, return another skin name from `skinForPath` in `skin.js` and add its token values in a new skin file.
+
+Loading rules that go with the skin:
+- **Fonts:** only Inter Tight is loaded, from `frontend/public/fonts`. Syne is no longer fetched from Google Fonts, because no route uses the `editorial` skin. If a route goes back to it, self-host Syne the same way; do not add a third-party font request.
+- **Images:** photos in `frontend/public/images` are WebP, with `width` and `height` on the `<img>`. Anything below the first screen takes `loading="lazy"`. No background videos.

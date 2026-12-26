@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { homePathFor, safeRedirect } from '../../../shared/utils/navigation'
 
-/** main.jsx falls back to a dummy client id, so only offer Google when a real one is configured. */
+/** Offer Google sign-in only when a client id is configured. */
 export const GOOGLE_ENABLED = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID)
 
 /** The server's rule for new passwords (8–128 characters, upper-case, lower-case, digit). */

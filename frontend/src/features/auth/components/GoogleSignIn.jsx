@@ -1,9 +1,12 @@
-import { GoogleLogin } from '@react-oauth/google'
+import { GoogleLogin, GoogleOAuthProvider } from '@react-oauth/google'
 import { GOOGLE_ENABLED } from './authHelpers'
 
 /**
  * "OR" divider + Google button. Renders nothing when VITE_GOOGLE_CLIENT_ID is not set.
  * `onCredential(credential)` gets the Google ID token.
+ *
+ * The provider is mounted here, not around the whole app, because it is what downloads
+ * Google's sign-in script: only the pages that show the button should pay for it.
  */
 export default function GoogleSignIn({ onCredential, onError, text = 'continue_with' }) {
   if (!GOOGLE_ENABLED) return null
@@ -15,6 +18,7 @@ export default function GoogleSignIn({ onCredential, onError, text = 'continue_w
         <div className="flex-1 h-px bg-line" />
       </div>
       <div className="flex justify-center w-full">
+        <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID}>
         <GoogleLogin
           onSuccess={(response) => {
             if (response?.credential) onCredential(response.credential)
@@ -27,6 +31,7 @@ export default function GoogleSignIn({ onCredential, onError, text = 'continue_w
           text={text}
           width="100%"
         />
+        </GoogleOAuthProvider>
       </div>
     </>
   )

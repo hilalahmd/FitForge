@@ -1,6 +1,4 @@
 /* Fonts: Inter Tight is self-hosted via /fonts/fonts.css (loaded in tokens.css) */
-/* Syne is loaded from Google Fonts CDN (display/wordmark only) */
-@import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800;900&display=swap');
 @import './styles/tokens.css';
 
 @tailwind base;

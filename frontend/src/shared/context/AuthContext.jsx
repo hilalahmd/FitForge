@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react'
+import { useLocation } from 'react-router-dom'
 import { apiClient, setApiHandlers, ApiError } from '../utils/api'
 import GlobalLoader from '../components/GlobalLoader'
 
@@ -7,7 +8,8 @@ export const useAuth = () => useContext(AuthContext)
 
 /**
  * The session lives in an httpOnly cookie; the signed-in user is fetched from /auth/me
- * on load and kept only in memory (nothing about the user is written to localStorage).
+ * on load and kept only in memory (nothing about the user is written to localStorage,
+ * apart from a yes/no note that this browser was signed in last time).
  *
  * Auth actions resolve to the API's JSON body. For a failed request they resolve to
  * `{ success: false, message, code, ...body }` instead of throwing, so forms can show
@@ -24,6 +26,19 @@ const clearDeviceDrafts = () => {
   } catch { /* storage unavailable */ }
 }
 
+// Pages that read the same for a visitor and a member, apart from their call to action.
+const PUBLIC_PAGE = /^\/(?:plans\/?|trainers(?:\/[^/]+)?\/?)?$/
+const SESSION_HINT = 'fitforge_signed_in'
+const hadSession = () => {
+  try { return localStorage.getItem(SESSION_HINT) === '1' } catch { return false }
+}
+const rememberSession = (signedIn) => {
+  try {
+    if (signedIn) localStorage.setItem(SESSION_HINT, '1')
+    else localStorage.removeItem(SESSION_HINT)
+  } catch { /* storage unavailable */ }
+}
+
 const asResult = async (promise) => {
   try {
     const { data } = await promise
@@ -37,6 +52,16 @@ const asResult = async (promise) => {
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
+  const { pathname } = useLocation()
+  // A first-time visitor on a public page should see it at once, not a spinner that lasts as long as
+  // the API takes to answer. Someone who was signed in here last time still waits, so the page does
+  // not open in its signed-out state and then change.
+  const [showBeforeSession] = useState(() => !hadSession())
+  const waitForSession = loading && !(showBeforeSession && PUBLIC_PAGE.test(pathname))
+
+  useEffect(() => {
+    if (!loading) rememberSession(Boolean(user))
+  }, [user, loading])
 
   const refreshUser = useCallback(async () => {
     try {
@@ -116,7 +141,7 @@ export const AuthProvider = ({ children }) => {
 
   return (
     <AuthContext.Provider value={value}>
-      {loading ? <GlobalLoader /> : children}
+      {waitForSession ? <GlobalLoader /> : children}
     </AuthContext.Provider>
   )
 }

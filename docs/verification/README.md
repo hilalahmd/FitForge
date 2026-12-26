@@ -13,6 +13,29 @@ Every check below ran against a local copy of the app: `npm run dev:local`, whic
 | Every page, every role, at 1440 and 390 px | 120 page views with no failed API calls, page errors, blank pages or horizontal overflow | `cd e2e && npm run pages` |
 | Accessibility (axe-core 4.14, WCAG 2.0, 2.1 and 2.2, levels A and AA) | scanned at 360, 390, 768, 1024 and 1440 px; everything found is fixed except one decorative footer watermark, which is `aria-hidden` (decoration is exempt from the contrast rule) | `cd e2e && npm run a11y` |
 
+## Loading speed (added 2026-12-26)
+
+Lighthouse 12, mobile preset with its default simulated slow 4G and 4x CPU slowdown, against `vite build` served by `vite preview` on this computer, with the local API. One run per page, so treat differences of a few points as noise.
+
+| Page | Score | First paint | Largest paint | Blocking time | Layout shift | Page weight | Requests |
+|---|---|---|---|---|---|---|---|
+| `/` before | 74 | 2.3 s | 5.0 s | 274 ms | 0.002 | 793 kB | 20 |
+| `/` after | 91 | 2.1 s | 3.2 s | 40 ms | 0 | 313 kB | 20 |
+| `/plans` before | 78 | 2.4 s | 4.8 s | 126 ms | 0.007 | 12,193 kB | 17 |
+| `/plans` after | 93 | 2.1 s | 2.9 s | 24 ms | 0 | 262 kB | 17 |
+| `/auth/login` before | 79 | 2.6 s | 4.7 s | 5 ms | 0 | 555 kB | 22 |
+| `/auth/login` after | 93 | 2.1 s | 2.9 s | 13 ms | 0 | 506 kB | 24 |
+| `/trainers` before | 81 | 2.4 s | 4.5 s | 2 ms | 0 | 420 kB | 19 |
+| `/trainers` after | 92 | 2.1 s | 3.1 s | 34 ms | 0 | 266 kB | 21 |
+
+Without throttling, on the same computer, the largest paint went from 951 ms to 228 ms on `/`, 1143 ms to 381 ms on `/plans`, 736 ms to 372 ms on `/auth/login` and 743 ms to 297 ms on `/trainers`.
+
+These are local numbers. The live site adds the network between the visitor, Vercel and the API host, and has not been measured yet.
+
+To run it again: `cd frontend && npm run build && npx vite preview --port 5174`, then `npx lighthouse http://localhost:5174/ --only-categories=performance`.
+
+The main script is now 90 kB (25 kB gzipped) plus four library files that stay cached between deploys: React 181 kB (57), animation 120 kB (40), router 39 kB (14), icons 30 kB (11). The bundle size in the table at the top of this page is from before this change.
+
 ## Journeys
 
 - **Visitor:**

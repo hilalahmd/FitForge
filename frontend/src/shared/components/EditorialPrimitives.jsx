@@ -691,7 +691,7 @@ export function ChatBubble({ isUser, text, time, senderName, className = '' }) {
 }
 
 // ── 15. Hero Composition ─────────────────────────────────────────────────────
-const HERO_DEFAULT_IMAGE = '/images/hero/hero-athlete-cutout.png'
+const HERO_DEFAULT_IMAGE = '/images/hero/hero-athlete-cutout.webp'
 
 /**
  * HeroComposition: layered editorial hero (canvas, headline, photo, content).

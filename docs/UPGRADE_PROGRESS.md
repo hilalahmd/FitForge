@@ -154,6 +154,34 @@ Legend: fixed (test) · fixed, frontend in Phase 2 · not reproducible (reason) 
 - Two accessibility fixes found on the way: wide tables are keyboard-scrollable (`Table.jsx`), and the coach dashboard's unread-messages tile takes its name from its text.
 - **Bug fixed (backend):** browsers could not open the realtime connection. Express and Socket.IO both answered `/socket.io` long-polling requests and Express's 404 won, so live chat updates, live notifications and video signalling never connected from a browser (the tests used the WebSocket transport, which was not affected). `backend/httpServer.js` now registers Express before Socket.IO attaches; `socket.test.js` has a long-polling test. Backend tests: 98 passing.
 
+## After the upgrade: loading speed (branch `feature/atelier-theme`, 2026-12-26)
+Measured with Lighthouse (mobile, simulated slow 4G) against a local production build. Numbers and method are in `docs/verification/README.md`.
+
+| Page | Score before | Score after | Largest paint before | after | Page weight before | after |
+|---|---|---|---|---|---|---|
+| `/` | 74 | 91 | 5.0 s | 3.2 s | 793 kB | 313 kB |
+| `/plans` | 78 | 93 | 4.8 s | 2.9 s | 12,193 kB | 262 kB |
+| `/auth/login` | 79 | 93 | 4.7 s | 2.9 s | 555 kB | 506 kB |
+| `/trainers` | 81 | 92 | 4.5 s | 3.1 s | 420 kB | 266 kB |
+
+What changed:
+- **Public pages no longer wait for the session check.** The whole app used to show a loading screen until `/api/auth/me` answered, so a slow or sleeping API blocked even the home page. Now `/`, `/plans`, `/trainers` and coach profiles render at once for a browser that was not signed in last time (`AuthContext.jsx`). A browser that was signed in still waits, so a member never sees the visitor version first. The only thing stored for this is a yes/no flag, `fitforge_signed_in`, in localStorage.
+- **The first page renders without a loading screen in between.** `main.jsx` fetches the first route's code before the first render (`shared/utils/lazyPage.js`). React otherwise keeps a fallback on screen for at least 300 ms.
+- **Removed the 39 MB background video** on the plans page (it was shown at 25% opacity under a blurred layer) and 24 other files in `frontend/public` that nothing used. The folder went from 60 MB to 1.4 MB.
+- **Images are WebP.** The four used images went from 2.4 MB to 0.26 MB together; the home hero is 45 kB (was 369 kB) and starts downloading before the page's script runs.
+- **Google's sign-in script (105 kB) loads only on pages that show the Google button**, not on every page (`GoogleSignIn.jsx`).
+- **The realtime client loads only for signed-in users** (`SocketContext.jsx`).
+- **No more Google Fonts request.** It loaded Syne, which the atelier skin does not use, and it blocked rendering. The right two Inter Tight weights (400, 500) are preloaded.
+- **Libraries are in their own files** (React, router, animation, icons), so a returning visitor keeps them cached across deploys (`vite.config.js`). `vercel.json` caches fonts for a year and images for a day.
+- **API:** the public coach list query no longer carries reviews, certificates and payout details through its sort (`trainer.controller.js`). The server keeps proxy connections open for 120 s instead of Node's default 5 s (`server.js`), which avoids reconnects and occasional 502s behind a hosting proxy.
+- Also corrected: the page description said "India's Premier…"; it now says what the product is.
+
+Checked after the changes: backend tests 98 passing; frontend lint 0 errors; build passes; every page for every role at 390 px with no overflow, page errors or failed calls; all 24 journey steps pass; a browser test of the new loading behaviour (13 checks: home renders while the session check is held for 6 s, protected pages still wait, realtime connects by polling and WebSocket after sign-in, the flag is set on sign-in and cleared on sign-out).
+
+Not done, on purpose:
+- Caching the public coach list at the CDN. It would let the list show while the API wakes up, but a coach who edits their profile, or a suspended coach, would show stale data for a few minutes. Worth doing only if the API stays on a plan that sleeps.
+- Replacing the animation library (framer-motion, 40 kB gzipped on every page). It is used in about 80 files.
+
 ## Owner actions (need you, outside the repo)
 - O1. Rotate the MongoDB Atlas database user password (it is in git history on `origin/main`); consider rewriting history or making the repo private. Also rotate the old Gmail app password from that commit if still valid.
 - O2. Add to the production API env: `BANK_ENCRYPTION_KEY` (32 bytes, `openssl rand -hex 32`), `RAZORPAY_WEBHOOK_SECRET`, `CORS_ORIGINS`, and check `JWT_SECRET` is 32+ random characters and `EMAIL_USER`/`EMAIL_PASS` are set. Startup now fails without them (`config/env.js`). Local `backend/.env` also needs `BANK_ENCRYPTION_KEY`.
@@ -168,7 +196,10 @@ Legend: fixed (test) · fixed, frontend in Phase 2 · not reproducible (reason) 
 - O10. Certificates are uploaded to Cloudinary as public raw files. Consider signed or authenticated delivery (deferred: needs Cloudinary account settings).
 - O12. The repo lives inside OneDrive. OneDrive restored files deleted during this upgrade (including the old seed script with the shared password) and locked MongoDB's files. Move the repo out of OneDrive (or exclude it from sync), and after any OneDrive restore check `git status` for untracked files that should stay deleted.
 
+- O13. Hosting speed: (a) Render's free plan stops the API after 15 minutes without traffic and the next request waits up to a minute; a paid instance stays on. (b) Create the Render service in the region nearest the Atlas cluster (Atlas shows the cluster's region on its overview page): every API request makes several database round trips, so a far-away database adds tens of milliseconds to each. `render.yaml` says Singapore, which is right for an Atlas cluster in Mumbai or Singapore.
+
 ## Decisions log
+- 2026-12-26: The browser keeps a yes/no flag (`fitforge_signed_in`) so public pages can render before the session check for visitors, without showing members the visitor version first. No user data is stored.
 - 2026-12-17: Did not connect to the Atlas DB in `.env` at all, rather than stopping — all runs are local in-memory, so there is no risk to production data.
 - 2026-12-17: The physique preview stays available to every signed-in client (it was public in the UI), protected by tight daily quotas rather than put behind a plan.
 - 2026-12-17: Booking history (`GET /api/schedule/bookings/my`) stays readable after a plan lapses; making new bookings needs the personal-training plan.

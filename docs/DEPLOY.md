@@ -26,7 +26,9 @@ The web app runs on Vercel. The API runs on Render and the web app reaches it th
 
 4. Wait for the deploy to finish, then open `https://<your-service>.onrender.com/api/health`. It should show `{"status":"ok"}`.
 
-The free plan stops the API after 15 minutes without traffic; the next visit then waits up to a minute while it starts. A paid instance stays on.
+**Speed.** Two choices here decide how fast the app feels:
+- **Region.** Pick the Render region nearest your Atlas cluster (Atlas shows the cluster's region on its overview page). Each API request makes several database round trips, so a database on another continent slows every one. `render.yaml` says `singapore`, the nearest Render region to an Atlas cluster in Mumbai or Singapore; change it there before creating the service if your cluster is elsewhere.
+- **Plan.** The free plan stops the API after 15 minutes without traffic; the next request then waits up to a minute while it starts. Public pages still open at once (they do not wait for the API), but sign-in and the coach list do wait. A paid instance stays on.
 
 ## 3. Web app (Vercel)
 
@@ -34,7 +36,11 @@ The free plan stops the API after 15 minutes without traffic; the next visit the
 2. In the Vercel project settings → Environment Variables: remove `VITE_API_URL` if it is set (the app then uses `/api` on its own domain), and keep `VITE_GOOGLE_CLIENT_ID`.
 3. Merge to the branch Vercel deploys from (`main`). Vercel builds and publishes it.
 
+Realtime (chat, notifications, live-session signalling) goes through the same Vercel rewrite and uses long-polling, because the session cookie belongs to the web app's domain. It works, with slightly more delay than a WebSocket. To get WebSockets, put the web app and the API on one custom domain (for example `app.example.com` and `api.example.com`), set `VITE_SOCKET_URL` to the API address in Vercel, and set `COOKIE_DOMAIN` to the parent domain (`example.com`) in Render.
+
 ## 4. After the first deploy
+
+Check that responses are compressed: `curl -sI -H "Accept-Encoding: br, gzip" https://<your-site>/api/trainers` should show a `content-encoding` header. Both Vercel and Render compress by default; if neither does, add the `compression` middleware to the API.
 
 Run both migrations once against the production database, from `backend/` on your computer. Each prints what it would change; add `-- --apply` to write. The second one must use the same `BANK_ENCRYPTION_KEY` as the API.
 

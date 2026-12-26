@@ -184,8 +184,12 @@ export default function LandingPage() {
       >
         <div className="h-[56%] sm:h-[80%] lg:h-[92%] w-full sm:w-[62%] lg:w-[56%] xl:w-[54%] flex items-end justify-center sm:justify-end sm:pr-0 lg:translate-x-[6%] pointer-events-none">
           <img 
-            src="/images/hero/hero-athlete-cutout.png" 
-            alt="" 
+            src="/images/hero/hero-athlete-cutout.webp"
+            alt=""
+            width={1376}
+            height={768}
+            fetchPriority="high"
+            decoding="async"
             className="h-full w-auto max-w-[125%] sm:max-w-none object-contain object-bottom pointer-events-none select-none"
           />
         </div>
@@ -290,8 +294,8 @@ export default function LandingPage() {
                     {/* Glassmorphic Frame */}
                     <div className="relative glass-l3 p-2.5 sm:p-3 rounded-panel border border-glass-border shadow-[0_24px_60px_-12px_rgba(0,0,0,0.18)] bg-white/45 backdrop-blur-xl w-full">
                       <BeforeAfterSlider
-                        beforeImage="/images/athlete-chubby.png"
-                        afterImage="/images/athlete-fit.png"
+                        beforeImage="/images/athlete-chubby.webp"
+                        afterImage="/images/athlete-fit.webp"
                       />
 
                       {/* Card Bottom Meta Bar: High-End UI Detail */}
@@ -346,7 +350,11 @@ export default function LandingPage() {
                 <motion.div variants={itemVariants} className="lg:col-span-6 hidden lg:flex justify-center">
                   <div className="glass-l3 p-3 rounded-panel border border-glass-border shadow-elevated max-w-[460px] w-full aspect-[4/5] overflow-hidden camera-float">
                     <img
-                      src="/images/bw-hands-1.png"
+                      src="/images/bw-hands-1.webp"
+                      width={1024}
+                      height={1024}
+                      loading="lazy"
+                      decoding="async"
                       alt="Nutrition Preparation"
                       className="w-full h-full object-cover rounded-tile filter grayscale contrast-110"
                     />

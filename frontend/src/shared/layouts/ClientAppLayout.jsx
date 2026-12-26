@@ -32,7 +32,7 @@ export default function ClientAppLayout() {
           />
           <div className="h-[75%] sm:h-[85%] lg:h-[92%] w-auto max-w-[56%] flex items-end justify-end pr-2 md:pr-8 pointer-events-none">
             <img 
-              src="/images/hero/hero-athlete-cutout.png" 
+              src="/images/hero/hero-athlete-cutout.webp" 
               alt="" 
               loading="eager"
               decoding="async"

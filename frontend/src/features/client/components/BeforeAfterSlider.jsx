@@ -5,8 +5,8 @@ import { useState, useRef, useCallback } from 'react'
  * Drag, click, touch, or use the arrow keys to move the divider.
  */
 export default function BeforeAfterSlider({
-  beforeImage = '/images/athlete-chubby.png',
-  afterImage = '/images/athlete-fit.png',
+  beforeImage = '/images/athlete-chubby.webp',
+  afterImage = '/images/athlete-fit.webp',
   beforeLabel = 'Initial',
   afterLabel = 'Target'
 }) {
@@ -52,6 +52,7 @@ export default function BeforeAfterSlider({
           src={afterImage}
           alt={`${afterLabel} illustration`}
           draggable={false}
+          decoding="async"
           className="w-full h-full object-cover object-top filter grayscale contrast-115"
         />
         <div className="absolute top-4 right-4 glass-l3 px-3.5 py-1.5 rounded-pill text-[10px] font-bold uppercase tracking-[0.16em] text-ink-950 border border-glass-border shadow-subtle">
@@ -68,6 +69,7 @@ export default function BeforeAfterSlider({
           src={beforeImage}
           alt={`${beforeLabel} illustration`}
           draggable={false}
+          decoding="async"
           className="w-full h-full object-cover object-top filter grayscale contrast-105"
         />
         <div className="absolute top-4 left-4 glass-l3 px-3.5 py-1.5 rounded-pill text-[10px] font-bold uppercase tracking-[0.16em] text-ink-950 border border-glass-border shadow-subtle">

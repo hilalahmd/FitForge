@@ -1,5 +1,4 @@
 import { createContext, useContext, useEffect, useState } from 'react'
-import { io } from 'socket.io-client'
 import { useAuth } from './AuthContext'
 import API from '../utils/api'
 
@@ -43,14 +42,21 @@ export const SocketProvider = ({ children }) => {
   const role = user?.role
 
   // The server identifies the user from the session cookie; reconnect only when the account changes.
+  // The client library is fetched here, so visitors who are not signed in never download it.
   useEffect(() => {
     if (!userId || role === 'manager') return undefined
-    const s = io(socketUrl(), { withCredentials: true, transports: ['polling', 'websocket'] })
-    // Publishing the connection created for this account is the effect's purpose (external system sync).
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSocket(s)
+    let s = null
+    let cancelled = false
+    import('socket.io-client')
+      .then(({ io }) => {
+        if (cancelled) return
+        s = io(socketUrl(), { withCredentials: true, transports: ['polling', 'websocket'] })
+        setSocket(s)
+      })
+      .catch(() => { /* offline or a stale deploy: the app works without live updates */ })
     return () => {
-      s.disconnect()
+      cancelled = true
+      s?.disconnect()
       setSocket(null)
     }
   }, [userId, role])

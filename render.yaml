@@ -23,9 +23,11 @@ services:
         value: https://fitforge-hd.vercel.app
       - key: CORS_ORIGINS
         value: https://fitforge-hd.vercel.app
-      # Proxies in front of the app: Vercel's rewrite, then Render's router.
+      # Proxies between a visitor and the app: Vercel's rewrite, two Cloudflare layers in front of
+      # Render, and Render's router. With a lower number every visitor looks like the same address
+      # and they all share one rate limit. Check it again if the web app stops going through Vercel.
       - key: TRUST_PROXY_HOPS
-        value: "2"
+        value: "4"
       # Razorpay test keys on a live site. Remove this when you switch to live keys.
       - key: ALLOW_TEST_PAYMENTS_IN_PRODUCTION
         value: "true"

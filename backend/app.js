@@ -50,7 +50,8 @@ export const createApp = ({ io } = {}) => {
   const allowedOrigins = getAllowedOrigins()
 
   app.disable('x-powered-by')
-  // Trust exactly one proxy hop (Vercel / Render / Nginx) so req.ip is the client, not the proxy.
+  // How many proxies sit in front of the app, so req.ip is the visitor and not a proxy (rate limits use it).
+  // Too low and every visitor shares one address; too high and a caller can forge theirs. See render.yaml.
   app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS ?? 1))
 
   app.use((req, res, next) => {

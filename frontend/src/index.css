@@ -19,7 +19,7 @@
     font-family: 'Inter Tight', 'Inter', system-ui, sans-serif;
     font-size: 12px;
     line-height: 1.25;
-    font-weight: 700;
+    font-weight: var(--fw-bold);
     letter-spacing: 0.16em;
     text-transform: uppercase;
     color: var(--ink-500);
@@ -40,7 +40,7 @@
     font-family: 'Inter Tight', 'Inter', system-ui, sans-serif;
     font-size: 12px;
     line-height: 1.2;
-    font-weight: 700;
+    font-weight: var(--fw-bold);
     letter-spacing: 0.12em;
     text-transform: uppercase;
     white-space: nowrap;
@@ -73,11 +73,11 @@
   .btn-primary {
     background-color: var(--ink-950);
     color: #FFFFFF;
-    box-shadow: 0 4px 16px rgba(11, 11, 12, 0.18);
+    box-shadow: var(--shadow-button);
   }
   .btn-primary:hover {
     background-color: var(--ink-700);
-    box-shadow: 0 6px 20px rgba(11, 11, 12, 0.25);
+    box-shadow: var(--shadow-button-hover);
   }
 
   .btn-secondary {
@@ -196,10 +196,7 @@
   /* Studio canvas at 90% (bg-canvas-gradient/90): modifiers do not apply to
      background-image utilities, so it is spelled out here. */
   .bg-canvas-gradient\/90 {
-    background-image: linear-gradient(180deg,
-      rgb(169 171 174 / 0.9) 0%,
-      rgb(189 190 193 / 0.9) 50%,
-      rgb(210 211 213 / 0.9) 100%);
+    background-image: var(--bg-canvas-90);
   }
 }
 

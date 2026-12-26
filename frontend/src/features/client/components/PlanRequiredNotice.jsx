@@ -8,7 +8,7 @@ export default function PlanRequiredNotice({
   className = ''
 }) {
   return (
-    <div className={`glass-l2 rounded-[24px] p-8 text-center flex flex-col items-center ${className}`} role="status">
+    <div className={`glass-l2 rounded-3xl p-8 text-center flex flex-col items-center ${className}`} role="status">
       <div className="w-14 h-14 rounded-full bg-ink-950 text-white flex items-center justify-center mb-4" aria-hidden="true">
         <Lock size={22} />
       </div>
@@ -16,7 +16,7 @@ export default function PlanRequiredNotice({
       <p className="text-sm text-ink-500 max-w-sm mb-6 leading-relaxed">{message}</p>
       <Link
         to="/plans"
-        className="inline-flex items-center justify-center h-11 px-6 rounded-full bg-[#0B0B0C] text-white text-xs font-bold uppercase tracking-[0.14em] hover:bg-[#2A2D31] transition-colors"
+        className="inline-flex items-center justify-center h-11 px-6 rounded-pill bg-ink-950 text-white text-xs font-bold uppercase tracking-[0.14em] hover:bg-ink-700 transition-colors"
       >
         See plans
       </Link>

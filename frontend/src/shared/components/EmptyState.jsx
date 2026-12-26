@@ -31,20 +31,20 @@ export default function EmptyState({
       {iconNode && (
         <div
           aria-hidden="true"
-          className="w-14 h-14 rounded-full bg-black/5 border border-black/10 flex items-center justify-center text-[#0B0B0C] mb-4 shadow-xs"
+          className="w-14 h-14 rounded-full bg-black/5 border border-black/10 flex items-center justify-center text-ink-950 mb-4 shadow-xs"
         >
           {iconNode}
         </div>
       )}
 
       {/* Bold Title */}
-      <h3 className="text-xl sm:text-2xl font-bold font-sans text-[#0B0B0C] tracking-tight mb-2">
+      <h3 className="text-xl sm:text-2xl font-bold font-sans text-ink-950 tracking-tight mb-2">
         {title}
       </h3>
 
       {/* Single Description Line */}
       {description && (
-        <p className="text-sm text-[#55595F] font-sans max-w-md mb-6 leading-relaxed">
+        <p className="text-sm text-ink-500 font-sans max-w-md mb-6 leading-relaxed">
           {description}
         </p>
       )}
@@ -56,7 +56,7 @@ export default function EmptyState({
         actionHref ? (
           <a
             href={actionHref}
-            className="inline-flex items-center justify-center h-12 px-6 rounded-full bg-[#0B0B0C] text-white text-xs font-bold uppercase tracking-[0.14em] font-sans shadow-sm hover:bg-[#2A2D31] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B0B0C] focus-visible:ring-offset-2"
+            className="inline-flex items-center justify-center h-12 px-6 rounded-pill bg-ink-950 text-white text-xs font-bold uppercase tracking-[0.14em] font-sans shadow-sm hover:bg-ink-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-950 focus-visible:ring-offset-2"
           >
             {actionLabel}
           </a>

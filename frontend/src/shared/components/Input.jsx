@@ -13,14 +13,14 @@ function splitHeightClasses(className = '') {
   return { controlHeight: control.join(' '), wrapperClass: wrapper.join(' ') }
 }
 
-const LABEL_CLASS = "text-[12px] font-bold uppercase tracking-[0.16em] text-[#55595F] mb-1.5 font-sans"
+const LABEL_CLASS = "text-[12px] font-bold uppercase tracking-[0.16em] text-ink-500 mb-1.5 font-sans"
 
 function FieldError({ id, children, className = '' }) {
   return (
     <p
       id={id}
       role="alert"
-      className={`flex items-center gap-1.5 text-xs font-medium text-[#B42318] mt-1.5 font-sans animate-in fade-in ${className}`}
+      className={`flex items-center gap-1.5 text-xs font-medium text-status-danger mt-1.5 font-sans animate-in fade-in ${className}`}
     >
       <AlertCircle size={14} className="shrink-0" aria-hidden="true" />
       <span>{children}</span>
@@ -76,14 +76,14 @@ export const Input = forwardRef(function Input(
           className={`${LABEL_CLASS} flex items-center justify-between`}
         >
           <span>
-            {label} {required && <span className="text-[#B42318]" aria-hidden="true">*</span>}
+            {label} {required && <span className="text-status-danger" aria-hidden="true">*</span>}
           </span>
         </label>
       )}
 
       <div className="relative flex items-center">
         {Icon && (
-          <div className="absolute left-4 text-[#55595F] pointer-events-none flex items-center" aria-hidden="true">
+          <div className="absolute left-4 text-ink-500 pointer-events-none flex items-center" aria-hidden="true">
             <Icon size={18} />
           </div>
         )}
@@ -99,11 +99,11 @@ export const Input = forwardRef(function Input(
           {...props}
           aria-label={ariaLabel}
           className={`
-            w-full ${controlHeight || 'h-[52px]'} px-4 rounded-[16px]
-            bg-white/80 hover:bg-white text-[#0B0B0C] placeholder-[#9EA3A9]
-            border ${error ? 'border-[#B42318] ring-1 ring-[#B42318]/20 animate-shake' : 'border-black/15 hover:border-black/30'}
-            focus:border-[#0B0B0C] focus:ring-[3px] focus:ring-black/10 focus:outline-none
-            focus-visible:ring-[#0B0B0C]/25
+            w-full ${controlHeight || 'h-[52px]'} px-4 rounded-2xl
+            bg-white/80 hover:bg-white text-ink-950 placeholder-ink-300
+            border ${error ? 'border-status-danger ring-1 ring-status-danger/20 animate-shake' : 'border-black/15 hover:border-black/30'}
+            focus:border-ink-950 focus:ring-[3px] focus:ring-black/10 focus:outline-none
+            focus-visible:ring-ink-950/25
             text-[16px] md:text-sm font-sans transition-all duration-200
             disabled:opacity-50 disabled:cursor-not-allowed
             ${Icon ? 'pl-11' : ''}
@@ -120,7 +120,7 @@ export const Input = forwardRef(function Input(
       {error ? (
         <FieldError id={errorId}>{error}</FieldError>
       ) : helperText ? (
-        <p id={helperId} className="text-xs text-[#55595F] mt-1.5 font-sans">
+        <p id={helperId} className="text-xs text-ink-500 mt-1.5 font-sans">
           {helperText}
         </p>
       ) : null}
@@ -157,7 +157,7 @@ export const PasswordInput = forwardRef(function PasswordInput(
           onClick={() => setShow(!show)}
           aria-label={show ? 'Hide password' : 'Show password'}
           aria-pressed={show}
-          className="text-[#55595F] hover:text-[#0B0B0C] p-1 rounded-md cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B0B0C]"
+          className="text-ink-500 hover:text-ink-950 p-1 rounded-md cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-950"
         >
           {show ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
         </button>
@@ -208,7 +208,7 @@ export const Select = forwardRef(function Select(
     <div className={`w-full flex flex-col ${wrapperClass}`}>
       {label && (
         <label htmlFor={selectId} className={LABEL_CLASS}>
-          {label} {required && <span className="text-[#B42318]" aria-hidden="true">*</span>}
+          {label} {required && <span className="text-status-danger" aria-hidden="true">*</span>}
         </label>
       )}
 
@@ -220,10 +220,10 @@ export const Select = forwardRef(function Select(
         aria-invalid={error ? 'true' : 'false'}
         aria-describedby={error ? errorId : helperText ? helperId : undefined}
         className={`
-          w-full ${controlHeight || 'h-[52px]'} px-4 rounded-[16px]
-          bg-white/80 hover:bg-white text-[#0B0B0C]
-          border ${error ? 'border-[#B42318]' : 'border-black/15 hover:border-black/30'}
-          focus:border-[#0B0B0C] focus:ring-[3px] focus:ring-black/10 focus:outline-none
+          w-full ${controlHeight || 'h-[52px]'} px-4 rounded-2xl
+          bg-white/80 hover:bg-white text-ink-950
+          border ${error ? 'border-status-danger' : 'border-black/15 hover:border-black/30'}
+          focus:border-ink-950 focus:ring-[3px] focus:ring-black/10 focus:outline-none
           text-[16px] md:text-sm font-sans transition-all duration-200
           disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer
           ${selectClassName}
@@ -241,7 +241,7 @@ export const Select = forwardRef(function Select(
       {error ? (
         <FieldError id={errorId}>{error}</FieldError>
       ) : helperText ? (
-        <p id={helperId} className="text-xs text-[#55595F] mt-1.5 font-sans">{helperText}</p>
+        <p id={helperId} className="text-xs text-ink-500 mt-1.5 font-sans">{helperText}</p>
       ) : null}
     </div>
   )
@@ -285,7 +285,7 @@ export const Textarea = forwardRef(function Textarea(
     <div className={`w-full flex flex-col ${className}`}>
       {label && (
         <label htmlFor={textareaId} className={LABEL_CLASS}>
-          {label} {required && <span className="text-[#B42318]" aria-hidden="true">*</span>}
+          {label} {required && <span className="text-status-danger" aria-hidden="true">*</span>}
         </label>
       )}
 
@@ -298,10 +298,10 @@ export const Textarea = forwardRef(function Textarea(
         aria-invalid={error ? 'true' : 'false'}
         aria-describedby={error ? errorId : helperText ? helperId : undefined}
         className={`
-          w-full p-4 rounded-[16px]
-          bg-white/80 hover:bg-white text-[#0B0B0C] placeholder-[#9EA3A9]
-          border ${error ? 'border-[#B42318]' : 'border-black/15 hover:border-black/30'}
-          focus:border-[#0B0B0C] focus:ring-[3px] focus:ring-black/10 focus:outline-none
+          w-full p-4 rounded-2xl
+          bg-white/80 hover:bg-white text-ink-950 placeholder-ink-300
+          border ${error ? 'border-status-danger' : 'border-black/15 hover:border-black/30'}
+          focus:border-ink-950 focus:ring-[3px] focus:ring-black/10 focus:outline-none
           text-[16px] md:text-sm font-sans transition-all duration-200
           disabled:opacity-50 disabled:cursor-not-allowed resize-y
           ${textareaClassName}
@@ -312,7 +312,7 @@ export const Textarea = forwardRef(function Textarea(
       {error ? (
         <FieldError id={errorId}>{error}</FieldError>
       ) : helperText ? (
-        <p id={helperId} className="text-xs text-[#55595F] mt-1.5 font-sans">{helperText}</p>
+        <p id={helperId} className="text-xs text-ink-500 mt-1.5 font-sans">{helperText}</p>
       ) : null}
     </div>
   )
@@ -401,9 +401,9 @@ export function OtpInput({ length = 6, value = '', onChange, error, label = 'One
             aria-describedby={error ? errorId : undefined}
             className={`
               w-12 h-14 sm:w-14 sm:h-16 text-center text-xl font-bold font-syne
-              rounded-[14px] bg-white/80 text-[#0B0B0C]
-              border ${error ? 'border-[#B42318]' : 'border-black/15'}
-              focus:border-[#0B0B0C] focus:ring-[3px] focus:ring-black/10 focus:outline-none
+              rounded-2xl bg-white/80 text-ink-950
+              border ${error ? 'border-status-danger' : 'border-black/15'}
+              focus:border-ink-950 focus:ring-[3px] focus:ring-black/10 focus:outline-none
               transition-all duration-200
             `}
           />
@@ -523,12 +523,12 @@ export function FileDrop({
         onDragLeave={() => setIsDragOver(false)}
         onDrop={handleDrop}
         className={`
-          flex flex-col items-center justify-center p-6 rounded-[20px]
+          flex flex-col items-center justify-center p-6 rounded-tile
           border-2 border-dashed transition-all duration-200
-          has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#0B0B0C] has-[:focus-visible]:ring-offset-2
+          has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ink-950 has-[:focus-visible]:ring-offset-2
           ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}
-          ${isDragOver ? 'border-[#0B0B0C] bg-white/90 scale-[1.01]' : 'border-black/15 bg-white/50 hover:bg-white/80 hover:border-black/30'}
-          ${error ? 'border-[#B42318]' : ''}
+          ${isDragOver ? 'border-ink-950 bg-white/90 scale-[1.01]' : 'border-black/15 bg-white/50 hover:bg-white/80 hover:border-black/30'}
+          ${error ? 'border-status-danger' : ''}
         `}
       >
         <input
@@ -547,20 +547,20 @@ export function FileDrop({
           onChange={handleInputChange}
         />
 
-        <div className="w-12 h-12 rounded-full bg-black/5 flex items-center justify-center mb-3 text-[#0B0B0C]" aria-hidden="true">
-          {shownName ? <Check size={20} className="text-[#067647]" /> : <Upload size={20} />}
+        <div className="w-12 h-12 rounded-full bg-black/5 flex items-center justify-center mb-3 text-ink-950" aria-hidden="true">
+          {shownName ? <Check size={20} className="text-status-success" /> : <Upload size={20} />}
         </div>
 
         {shownName ? (
-          <p className="text-sm font-bold text-[#0B0B0C] font-sans truncate max-w-full px-4">
+          <p className="text-sm font-bold text-ink-950 font-sans truncate max-w-full px-4">
             {shownName}
           </p>
         ) : (
           <>
-            <p className="text-sm font-bold text-[#0B0B0C] font-sans">
+            <p className="text-sm font-bold text-ink-950 font-sans">
               {multiple ? 'Click or drag files to upload' : 'Click or drag file to upload'}
             </p>
-            <p id={helperId} className="text-xs text-[#55595F] mt-1 font-sans">{helper}</p>
+            <p id={helperId} className="text-xs text-ink-500 mt-1 font-sans">{helper}</p>
           </>
         )}
       </label>
@@ -585,10 +585,10 @@ export function PasswordStrengthBar({ password = '' }) {
   if (/[^A-Za-z0-9]/.test(password)) score++
 
   const levels = [
-    { label: 'Very Weak', color: 'bg-[#B42318]' },
-    { label: 'Weak', color: 'bg-[#93370D]' },
-    { label: 'Fair', color: 'bg-[#55595F]' },
-    { label: 'Strong', color: 'bg-[#067647]' },
+    { label: 'Very Weak', color: 'bg-status-danger' },
+    { label: 'Weak', color: 'bg-status-warning' },
+    { label: 'Fair', color: 'bg-ink-500' },
+    { label: 'Strong', color: 'bg-status-success' },
   ]
   const current = levels[Math.min(score, 3)]
 
@@ -604,9 +604,9 @@ export function PasswordStrengthBar({ password = '' }) {
           />
         ))}
       </div>
-      <div className="flex justify-between items-center text-[12px] uppercase tracking-wider font-bold text-[#55595F]">
+      <div className="flex justify-between items-center text-[12px] uppercase tracking-wider font-bold text-ink-500">
         <span>Password strength</span>
-        <span className={score >= 3 ? 'text-[#067647]' : score <= 1 ? 'text-[#B42318]' : 'text-[#93370D]'}>
+        <span className={score >= 3 ? 'text-status-success' : score <= 1 ? 'text-status-danger' : 'text-status-warning'}>
           {current.label}
         </span>
       </div>

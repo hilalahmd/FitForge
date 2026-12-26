@@ -143,7 +143,7 @@ export const ToastProvider = ({ children }) => {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -12, scale: 0.94, transition: { duration: 0.15 } }}
               layout
-              className="pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-[#0B0B0C]/95 text-white border border-white/15 shadow-[0_16px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl"
+              className="pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 rounded-pill bg-ink-950/95 text-white border border-white/15 shadow-elevated backdrop-blur-xl"
             >
               {icons[t.type] || icons.info}
               <p className="text-xs font-semibold font-sans leading-tight select-none tracking-tight">
@@ -183,7 +183,7 @@ export const ToastProvider = ({ children }) => {
               exit={{ opacity: 0, scale: 0.92, y: 12 }}
               transition={{ type: 'spring', damping: 26, stiffness: 340 }}
               ref={dialogRef}
-              className="relative w-full max-w-sm bg-white border border-black/10 rounded-[24px] p-6 sm:p-7 shadow-[0_24px_64px_rgba(11,11,12,0.25)] text-ink-950"
+              className="relative w-full max-w-sm bg-white border border-black/10 rounded-3xl p-6 sm:p-7 shadow-hero text-ink-950"
               role="alertdialog"
               aria-modal="true"
               aria-labelledby="confirm-dialog-title"
@@ -193,7 +193,7 @@ export const ToastProvider = ({ children }) => {
                 <div className="flex items-center justify-between">
                   <div
                     className={`w-11 h-11 rounded-2xl flex items-center justify-center ${
-                      confirmDialog.type === 'danger' ? 'bg-[#FEF3F2] text-[#B42318]' : 'bg-black/5 text-ink-950'
+                      confirmDialog.type === 'danger' ? 'bg-[#FEF3F2] text-status-danger' : 'bg-black/5 text-ink-950'
                     }`}
                     aria-hidden="true"
                   >
@@ -203,7 +203,7 @@ export const ToastProvider = ({ children }) => {
                   <button
                     type="button"
                     onClick={() => confirmDialog.resolve(false)}
-                    className="p-2 rounded-full text-[#55595F] hover:text-ink-950 hover:bg-black/5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-950"
+                    className="p-2 rounded-full text-ink-500 hover:text-ink-950 hover:bg-black/5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-950"
                     aria-label="Close"
                   >
                     <X size={16} aria-hidden="true" />
@@ -214,7 +214,7 @@ export const ToastProvider = ({ children }) => {
                   <h3 id="confirm-dialog-title" className="text-lg font-black font-syne tracking-tight uppercase">
                     {confirmDialog.title}
                   </h3>
-                  <p id="confirm-dialog-desc" className="text-sm text-[#3F4247] leading-relaxed">
+                  <p id="confirm-dialog-desc" className="text-sm text-ink-600 leading-relaxed">
                     {confirmDialog.message}
                   </p>
                 </div>
@@ -224,7 +224,7 @@ export const ToastProvider = ({ children }) => {
                     ref={cancelRef}
                     type="button"
                     onClick={() => confirmDialog.resolve(false)}
-                    className="px-5 py-2.5 min-h-[44px] rounded-full text-xs font-bold uppercase tracking-wider text-ink-950 bg-white border border-black/15 hover:bg-black/5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-ink-950"
+                    className="px-5 py-2.5 min-h-[44px] rounded-pill text-xs font-bold uppercase tracking-wider text-ink-950 bg-white border border-black/15 hover:bg-black/5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-ink-950"
                   >
                     {confirmDialog.cancelText}
                   </button>
@@ -232,10 +232,10 @@ export const ToastProvider = ({ children }) => {
                   <button
                     type="button"
                     onClick={() => confirmDialog.resolve(true)}
-                    className={`px-5 py-2.5 min-h-[44px] rounded-full text-xs font-bold uppercase tracking-wider text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
+                    className={`px-5 py-2.5 min-h-[44px] rounded-pill text-xs font-bold uppercase tracking-wider text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
                       confirmDialog.type === 'danger'
-                        ? 'bg-[#B42318] hover:bg-[#912018] focus-visible:ring-[#B42318]'
-                        : 'bg-ink-950 hover:bg-[#2A2D31] focus-visible:ring-ink-950'
+                        ? 'bg-status-danger hover:bg-[#912018] focus-visible:ring-status-danger'
+                        : 'bg-ink-950 hover:bg-ink-700 focus-visible:ring-ink-950'
                     }`}
                   >
                     {confirmDialog.confirmText}

@@ -31,31 +31,31 @@ export default function Button({
   const base = `
     inline-flex items-center justify-center font-sans font-bold
     uppercase tracking-[0.12em] transition-all duration-200 cursor-pointer
-    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B0B0C] focus-visible:ring-offset-2
+    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-950 focus-visible:ring-offset-2
     disabled:opacity-40 disabled:pointer-events-none disabled:cursor-not-allowed
-    rounded-full select-none
+    rounded-pill select-none
   `
 
   const variants = {
     primary: `
-      bg-[#0B0B0C] text-white border border-transparent
-      shadow-[0_4px_16px_rgba(11,11,12,0.18)]
-      hover:bg-[#2A2D31] hover:shadow-[0_6px_20px_rgba(11,11,12,0.25)]
+      bg-ink-950 text-white border border-transparent
+      shadow-button
+      hover:bg-ink-700 hover:shadow-button-hover
       active:scale-[0.98]
     `,
     secondary: `
-      bg-white/70 hover:bg-white text-[#0B0B0C]
-      border border-white/80 backdrop-blur-md
+      bg-white/70 hover:bg-white text-ink-950
+      border border-glass-border
       shadow-sm hover:shadow-md
       active:scale-[0.98]
     `,
     ghost: `
-      bg-transparent text-[#2A2D31] hover:text-[#0B0B0C]
+      bg-transparent text-ink-700 hover:text-ink-950
       hover:bg-black/5 underline-offset-4
       active:scale-[0.98]
     `,
     tertiary: `
-      bg-transparent text-[#2A2D31] hover:text-[#0B0B0C]
+      bg-transparent text-ink-700 hover:text-ink-950
       underline underline-offset-4
     `,
     danger: `
@@ -64,8 +64,8 @@ export default function Button({
       active:scale-[0.98]
     `,
     glass: `
-      bg-white/40 hover:bg-white/70 text-[#0B0B0C]
-      border border-white/60 backdrop-blur-lg
+      bg-white/40 hover:bg-white/70 text-ink-950
+      border border-glass-border backdrop-blur-lg
       active:scale-[0.98]
     `
   }

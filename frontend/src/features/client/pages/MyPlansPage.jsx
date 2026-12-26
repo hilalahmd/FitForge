@@ -165,21 +165,21 @@ export default function MyPlansPage() {
       {/* ── Header ── */}
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-2 border-b border-black/[0.06]">
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-[10px] font-mono font-bold uppercase tracking-wider text-[#55595F]">
-            <span className="text-[#0B0B0C]">{planLabel}</span>
+          <div className="flex items-center gap-2 text-[10px] font-mono font-bold uppercase tracking-wider text-ink-500">
+            <span className="text-ink-950">{planLabel}</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black font-syne uppercase tracking-tight text-[#0B0B0C] leading-none">
+          <h1 className="text-2xl sm:text-3xl font-black font-syne uppercase tracking-tight text-ink-950 leading-none">
             {plan?.title || 'Training & Nutrition'}
           </h1>
           {plan?.description && (
-            <p className="text-xs text-[#55595F] font-medium max-w-2xl">{plan.description}</p>
+            <p className="text-xs text-ink-500 font-medium max-w-2xl">{plan.description}</p>
           )}
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
           <Link
             to="/dashboard/progress"
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider bg-[#0B0B0C] text-white hover:bg-black/80 transition-all shadow-xs active:scale-95"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-pill text-xs font-bold uppercase tracking-wider bg-ink-950 text-white hover:bg-black/80 transition-all shadow-xs active:scale-95"
           >
             <Dumbbell size={13} className="text-emerald-400" aria-hidden="true" />
             <span>Workout log</span>
@@ -190,7 +190,7 @@ export default function MyPlansPage() {
             <button
               type="button"
               onClick={openModal}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider bg-white/80 border border-black/10 text-[#0B0B0C] hover:bg-white transition-all shadow-xs cursor-pointer active:scale-95"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-pill text-xs font-bold uppercase tracking-wider bg-white/80 border border-black/10 text-ink-950 hover:bg-white transition-all shadow-xs cursor-pointer active:scale-95"
             >
               <Plus size={13} aria-hidden="true" />
               <span>Add Day</span>
@@ -200,7 +200,7 @@ export default function MyPlansPage() {
       </header>
 
       {/* ── Tabs ── */}
-      <div className="bg-white/80 backdrop-blur-md rounded-xl border border-white/90 p-1.5 shadow-xs">
+      <div className="bg-white/80 backdrop-blur-md rounded-xl border border-glass-border p-1.5 shadow-xs">
         <div className="inline-flex p-0.5 rounded-lg bg-black/[0.04]" role="tablist" aria-label="Plan sections">
           {[
             { id: 'workout', label: 'Workouts', icon: Dumbbell, count: workouts.length },
@@ -213,13 +213,13 @@ export default function MyPlansPage() {
               aria-selected={activeTab === tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
-                activeTab === tab.id ? 'bg-white text-[#0B0B0C] shadow-xs' : 'text-[#55595F] hover:text-[#0B0B0C]'
+                activeTab === tab.id ? 'bg-white text-ink-950 shadow-xs' : 'text-ink-500 hover:text-ink-950'
               }`}
             >
               <tab.icon size={12} aria-hidden="true" />
               <span>{tab.label}</span>
               {!loading && (
-                <span className="text-[10px] px-1.5 rounded bg-black/5 text-[#0B0B0C] font-mono">{tab.count}</span>
+                <span className="text-[10px] px-1.5 rounded bg-black/5 text-ink-950 font-mono">{tab.count}</span>
               )}
             </button>
           ))}
@@ -234,15 +234,15 @@ export default function MyPlansPage() {
             <SkeletonCard lines={2} />
           </div>
         ) : loadError ? (
-          <div className="bg-white/80 rounded-xl border border-white/90 p-6 text-center space-y-3" role="alert">
-            <AlertCircle size={24} className="mx-auto text-[#B42318]" aria-hidden="true" />
-            <p className="text-sm font-semibold text-[#0B0B0C]">{loadError}</p>
+          <div className="bg-white/80 rounded-xl border border-glass-border p-6 text-center space-y-3" role="alert">
+            <AlertCircle size={24} className="mx-auto text-status-danger" aria-hidden="true" />
+            <p className="text-sm font-semibold text-ink-950">{loadError}</p>
             <Button variant="primary" size="sm" onClick={retry}>Retry</Button>
           </div>
         ) : activeTab === 'workout' ? (
           /* ─── WORKOUT PLAN VIEW ─── */
           workouts.length === 0 ? (
-            <div className="bg-white/80 rounded-xl border border-white/90 shadow-xs">
+            <div className="bg-white/80 rounded-xl border border-glass-border shadow-xs">
               <EmptyState
                 icon={ClipboardList}
                 title={plan ? 'No workout days in this plan' : 'No plan yet'}
@@ -257,7 +257,7 @@ export default function MyPlansPage() {
                 <div className="flex flex-wrap items-center justify-center gap-2">
                   {canAddDay && <Button variant="primary" size="sm" onClick={openModal}><Plus size={13} aria-hidden="true" /> Add a day</Button>}
                   {!user?.assignedTrainer && (
-                    <Link to="/trainers" className="px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider bg-white border border-black/10 text-[#0B0B0C] hover:bg-zinc-50">
+                    <Link to="/trainers" className="px-4 py-2 rounded-pill text-xs font-bold uppercase tracking-wider bg-white border border-black/10 text-ink-950 hover:bg-zinc-50">
                       Find a coach
                     </Link>
                   )}
@@ -273,7 +273,7 @@ export default function MyPlansPage() {
                 const panelId = `day-panel-${wDay._id}`
 
                 return (
-                  <div key={wDay._id} className="bg-white/80 backdrop-blur-md rounded-xl border border-white/90 shadow-xs overflow-hidden transition-all duration-200">
+                  <div key={wDay._id} className="bg-white/80 backdrop-blur-md rounded-xl border border-glass-border shadow-xs overflow-hidden transition-all duration-200">
                     <button
                       type="button"
                       onClick={() => setExpandedDay(isExpanded ? null : wDay.dayNumber)}
@@ -282,20 +282,20 @@ export default function MyPlansPage() {
                       aria-controls={panelId}
                     >
                       <div className="flex items-center gap-3 flex-1 min-w-0">
-                        <div className="w-8 h-8 rounded-lg bg-[#0B0B0C] text-white flex flex-col items-center justify-center shrink-0">
+                        <div className="w-8 h-8 rounded-lg bg-ink-950 text-white flex flex-col items-center justify-center shrink-0">
                           <span className="text-[7px] uppercase font-mono tracking-wider text-white/60 leading-none">Day</span>
                           <span className="text-xs font-black font-syne leading-tight">{wDay.dayNumber}</span>
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="font-bold text-xs sm:text-sm text-[#0B0B0C] uppercase tracking-tight font-syne truncate">
+                            <h3 className="font-bold text-xs sm:text-sm text-ink-950 uppercase tracking-tight font-syne truncate">
                               {wDay.title}
                             </h3>
                             {wDay.isCompleted && (
                               <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-800">Done</span>
                             )}
                           </div>
-                          <div className="text-[11px] text-[#55595F] truncate">
+                          <div className="text-[11px] text-ink-500 truncate">
                             {hasExs ? `${wDay.exercises.length} exercises` : 'Rest day'}
                           </div>
                         </div>
@@ -305,12 +305,12 @@ export default function MyPlansPage() {
                         {progress && (
                           <div className="hidden sm:flex items-center gap-2 w-24" aria-hidden="true">
                             <div className="flex-1 bg-black/10 h-1.5 rounded-full overflow-hidden">
-                              <div className="h-full bg-[#0B0B0C] rounded-full transition-all duration-300" style={{ width: `${progress.percent}%` }} />
+                              <div className="h-full bg-ink-950 rounded-full transition-all duration-300" style={{ width: `${progress.percent}%` }} />
                             </div>
-                            <span className="text-[10px] font-bold text-[#0B0B0C] font-mono">{progress.percent}%</span>
+                            <span className="text-[10px] font-bold text-ink-950 font-mono">{progress.percent}%</span>
                           </div>
                         )}
-                        <ChevronDown size={15} aria-hidden="true" className={`text-[#55595F] transform transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`} />
+                        <ChevronDown size={15} aria-hidden="true" className={`text-ink-500 transform transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`} />
                       </div>
                     </button>
 
@@ -333,17 +333,17 @@ export default function MyPlansPage() {
                                   >
                                     <span className="flex items-center gap-2.5 min-w-0">
                                       <span className={`w-4.5 h-4.5 rounded flex items-center justify-center transition-all shrink-0 ${
-                                        ex.isCompleted ? 'bg-[#0B0B0C] text-white' : 'bg-white border border-black/20'
+                                        ex.isCompleted ? 'bg-ink-950 text-white' : 'bg-white border border-black/20'
                                       }`} aria-hidden="true">
                                         {ex.isCompleted && <Check size={10} strokeWidth={3} />}
                                       </span>
-                                      <span className={`text-xs font-bold truncate transition-colors ${ex.isCompleted ? 'text-black/40 line-through' : 'text-[#0B0B0C]'}`}>
+                                      <span className={`text-xs font-bold truncate transition-colors ${ex.isCompleted ? 'text-ink-500 line-through' : 'text-ink-950'}`}>
                                         {ex.name}
                                       </span>
                                     </span>
                                     <span className="flex items-center gap-1.5 shrink-0">
-                                      <span className="bg-black/5 text-[#0B0B0C] px-2 py-0.5 rounded font-mono text-[10px] font-bold">{ex.sets}</span>
-                                      {ex.weight && <span className="bg-black/5 text-[#55595F] px-2 py-0.5 rounded font-mono text-[10px]">{ex.weight}</span>}
+                                      <span className="bg-black/5 text-ink-950 px-2 py-0.5 rounded font-mono text-[10px] font-bold">{ex.sets}</span>
+                                      {ex.weight && <span className="bg-black/5 text-ink-500 px-2 py-0.5 rounded font-mono text-[10px]">{ex.weight}</span>}
                                     </span>
                                   </button>
                                 </li>
@@ -353,7 +353,7 @@ export default function MyPlansPage() {
                             <div className="pt-1.5 flex justify-end">
                               <Link
                                 to="/dashboard/progress"
-                                className="px-3 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[#0B0B0C] text-white hover:bg-black/85 transition-colors shadow-xs inline-flex items-center gap-1"
+                                className="px-3 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider bg-ink-950 text-white hover:bg-black/85 transition-colors shadow-xs inline-flex items-center gap-1"
                               >
                                 <Dumbbell size={11} aria-hidden="true" />
                                 <span>Log in workout log</span>
@@ -362,7 +362,7 @@ export default function MyPlansPage() {
                             </div>
                           </>
                         ) : (
-                          <div className="p-3 bg-white/60 border border-white/80 rounded-lg text-xs text-[#55595F]">
+                          <div className="p-3 bg-white/60 border border-glass-border rounded-lg text-xs text-ink-500">
                             No exercises listed for this day.
                           </div>
                         )}
@@ -386,7 +386,7 @@ export default function MyPlansPage() {
                     aria-selected={activeDietDayNumber === day.dayNumber}
                     onClick={() => setActiveDietDayNumber(day.dayNumber)}
                     className={`px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
-                      activeDietDayNumber === day.dayNumber ? 'bg-[#0B0B0C] text-white shadow-xs' : 'bg-white/60 text-[#0B0B0C] border border-white/80 hover:bg-white'
+                      activeDietDayNumber === day.dayNumber ? 'bg-ink-950 text-white shadow-xs' : 'bg-white/60 text-ink-950 border border-glass-border hover:bg-white'
                     }`}
                   >
                     Day {day.dayNumber} - {day.title}
@@ -397,7 +397,7 @@ export default function MyPlansPage() {
               <div className="space-y-2">
                 {currentDietDay?.meals?.length > 0 ? (
                   currentDietDay.meals.map((meal) => (
-                    <div key={meal._id} className="bg-white/80 backdrop-blur-md rounded-xl p-3 sm:p-4 border border-white/90 shadow-xs space-y-2">
+                    <div key={meal._id} className="bg-white/80 backdrop-blur-md rounded-xl p-3 sm:p-4 border border-glass-border shadow-xs space-y-2">
                       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2">
                         <button
                           type="button"
@@ -409,48 +409,48 @@ export default function MyPlansPage() {
                           className="flex items-center gap-2 cursor-pointer text-left disabled:opacity-60"
                         >
                           <span className={`w-4.5 h-4.5 rounded flex items-center justify-center transition-all shrink-0 ${
-                            meal.isCompleted ? 'bg-[#0B0B0C] text-white' : 'bg-white border border-black/15'
+                            meal.isCompleted ? 'bg-ink-950 text-white' : 'bg-white border border-black/15'
                           }`} aria-hidden="true">
                             {meal.isCompleted && <Check size={10} strokeWidth={3} />}
                           </span>
-                          <span className={`text-xs font-bold font-syne uppercase ${meal.isCompleted ? 'text-black/35 line-through' : 'text-[#0B0B0C]'}`}>
+                          <span className={`text-xs font-bold font-syne uppercase ${meal.isCompleted ? 'text-ink-500 line-through' : 'text-ink-950'}`}>
                             {meal.name}
                           </span>
                         </button>
                         <div className="flex flex-wrap gap-1">
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold font-mono bg-[#0B0B0C] text-white">{meal.calories} kcal</span>
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold font-mono bg-ink-950 text-white">{meal.calories} kcal</span>
                           {meal.protein > 0 && <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold font-mono bg-blue-500/10 text-blue-800">{meal.protein}g P</span>}
                           {meal.carbs > 0 && <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold font-mono bg-amber-500/10 text-amber-800">{meal.carbs}g C</span>}
                           {meal.fat > 0 && <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold font-mono bg-emerald-500/10 text-emerald-800">{meal.fat}g F</span>}
                         </div>
                       </div>
-                      <div className="p-2.5 bg-white/70 rounded-lg border border-white/80 text-[11px] text-[#55595F]">
+                      <div className="p-2.5 bg-white/70 rounded-lg border border-glass-border text-[11px] text-ink-500">
                         {meal.foods}
                       </div>
                     </div>
                   ))
                 ) : (
-                  <div className="bg-white/60 rounded-xl p-4 text-center text-xs text-[#55595F]">
+                  <div className="bg-white/60 rounded-xl p-4 text-center text-xs text-ink-500">
                     No meals scheduled for this day.
                   </div>
                 )}
               </div>
             </div>
           ) : (
-            <div className="bg-white/80 backdrop-blur-md p-5 rounded-xl border border-white/90 shadow-xs text-center space-y-3">
-              <div className="w-9 h-9 rounded-lg bg-[#0B0B0C] text-white flex items-center justify-center mx-auto shadow-xs" aria-hidden="true">
+            <div className="bg-white/80 backdrop-blur-md p-5 rounded-xl border border-glass-border shadow-xs text-center space-y-3">
+              <div className="w-9 h-9 rounded-lg bg-ink-950 text-white flex items-center justify-center mx-auto shadow-xs" aria-hidden="true">
                 <Salad size={16} className="text-emerald-400" />
               </div>
               <div className="max-w-sm mx-auto space-y-1">
-                <h2 className="text-base font-bold font-syne uppercase tracking-tight text-[#0B0B0C]">No meal plan</h2>
-                <p className="text-xs text-[#55595F]">
+                <h2 className="text-base font-bold font-syne uppercase tracking-tight text-ink-950">No meal plan</h2>
+                <p className="text-xs text-ink-500">
                   {isCoachPlan ? 'Your coach has not added meals to this plan.' : 'Generate a diet plan or log your meals directly.'}
                 </p>
               </div>
               <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
                 <Link
                   to="/free-diet-plan"
-                  className="px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider bg-[#0B0B0C] text-white hover:bg-black/85 transition-all shadow-xs inline-flex items-center gap-1.5"
+                  className="px-3.5 py-1.5 rounded-pill text-xs font-bold uppercase tracking-wider bg-ink-950 text-white hover:bg-black/85 transition-all shadow-xs inline-flex items-center gap-1.5"
                 >
                   <Sparkles size={12} className="text-amber-400" aria-hidden="true" />
                   <span>Generate a diet plan</span>
@@ -458,7 +458,7 @@ export default function MyPlansPage() {
                 </Link>
                 <Link
                   to="/dashboard/nutrition"
-                  className="px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider bg-white border border-black/10 text-[#0B0B0C] hover:bg-zinc-50 transition-all shadow-xs inline-flex items-center gap-1.5"
+                  className="px-3.5 py-1.5 rounded-pill text-xs font-bold uppercase tracking-wider bg-white border border-black/10 text-ink-950 hover:bg-zinc-50 transition-all shadow-xs inline-flex items-center gap-1.5"
                 >
                   <Salad size={12} aria-hidden="true" />
                   <span>Nutrition tracker</span>
@@ -502,7 +502,7 @@ export default function MyPlansPage() {
                         type="button"
                         onClick={() => setNewExercises(prev => prev.filter(item => item.key !== ex.key))}
                         aria-label={`Remove ${ex.name}`}
-                        className="p-1 text-ink-500 hover:text-[#B42318] cursor-pointer"
+                        className="p-1 text-ink-500 hover:text-status-danger cursor-pointer"
                       >
                         <Trash2 size={13} aria-hidden="true" />
                       </button>
@@ -524,7 +524,7 @@ export default function MyPlansPage() {
               </Button>
             </fieldset>
 
-            {modalError && <p className="text-xs font-semibold text-[#B42318]" role="alert">{modalError}</p>}
+            {modalError && <p className="text-xs font-semibold text-status-danger" role="alert">{modalError}</p>}
 
             <div className="pt-2 flex justify-end gap-3">
               <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>Cancel</Button>

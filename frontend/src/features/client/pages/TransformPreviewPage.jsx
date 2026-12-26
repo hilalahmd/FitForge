@@ -17,11 +17,11 @@ const TIMELINE_CONFIG = {
 }
 const IDLE_IMAGES = { threeMonths: { status: 'idle' }, sixMonths: { status: 'idle' }, oneYear: { status: 'idle' } }
 
-const CARD = 'bg-white/75 backdrop-blur-md border border-white/60 shadow-sm rounded-[24px]'
+const CARD = 'bg-white/75 backdrop-blur-md border border-glass-border shadow-sm rounded-3xl'
 
 function ErrorBanner({ children }) {
   return (
-    <div className="bg-red-50 border border-[#B42318]/25 text-[#B42318] p-4 rounded-2xl flex items-start gap-3" role="alert">
+    <div className="bg-red-50 border border-status-danger/25 text-status-danger p-4 rounded-2xl flex items-start gap-3" role="alert">
       <AlertCircle size={20} className="shrink-0 mt-0.5" aria-hidden="true" />
       <p className="text-sm font-semibold">{children}</p>
     </div>
@@ -185,7 +185,7 @@ export default function TransformPreviewPage() {
                   role="radio"
                   aria-checked={goal === g}
                   onClick={() => setGoal(g)}
-                  className={`px-6 py-3 rounded-full text-xs font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-950 focus-visible:ring-offset-2 ${
+                  className={`px-6 py-3 rounded-pill text-xs font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-950 focus-visible:ring-offset-2 ${
                     goal === g ? 'bg-ink-950 text-white shadow-md' : 'bg-white/60 hover:bg-white text-ink-700 border border-black/10'
                   }`}
                 >
@@ -208,7 +208,7 @@ export default function TransformPreviewPage() {
                 type="checkbox"
                 checked={consent}
                 onChange={(e) => setConsent(e.target.checked)}
-                className="mt-1 w-4 h-4 accent-[#0B0B0C] shrink-0"
+                className="mt-1 w-4 h-4 accent-ink-950 shrink-0"
               />
               <span className="text-sm text-ink-700 leading-relaxed">
                 I agree that my photo is sent to Google Gemini for analysis and to Stability AI to draw the projected images.
@@ -311,7 +311,7 @@ export default function TransformPreviewPage() {
                     ) : (
                       <div className="flex flex-col items-center gap-3 p-6 text-center">
                         <ImageIcon size={28} className="text-ink-300" aria-hidden="true" />
-                        {img.status === 'error' && <p className="text-xs font-semibold text-[#B42318]" role="alert">{img.error}</p>}
+                        {img.status === 'error' && <p className="text-xs font-semibold text-status-danger" role="alert">{img.error}</p>}
                         {expired ? (
                           <p className="text-xs text-ink-500">This preview has expired. Start again to generate images.</p>
                         ) : (

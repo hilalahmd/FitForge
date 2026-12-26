@@ -41,15 +41,15 @@ const ProtectedRoute = ({ allowedRoles }) => {
     if (user.trainerStatus === 'pending') {
       return (
         <div className="min-h-screen bg-canvas flex flex-col items-center justify-center p-6">
-          <div className="glass-l3 p-8 sm:p-10 rounded-[28px] max-w-md w-full text-center space-y-6 shadow-xl border border-white/70">
-            <div className="w-12 h-12 rounded-full bg-black/5 mx-auto flex items-center justify-center text-[#0B0B0C] font-bold">
+          <div className="glass-l3 p-8 sm:p-10 rounded-panel max-w-md w-full text-center space-y-6 shadow-xl border border-glass-border">
+            <div className="w-12 h-12 rounded-full bg-black/5 mx-auto flex items-center justify-center text-ink-950 font-bold">
               ⏳
             </div>
             <div>
-              <h2 className="text-2xl font-bold text-[#0B0B0C] font-sans tracking-tight">
+              <h2 className="text-2xl font-bold text-ink-950 font-sans tracking-tight">
                 Application Under Review
               </h2>
-              <p className="text-sm text-[#55595F] mt-2 font-sans leading-relaxed">
+              <p className="text-sm text-ink-500 mt-2 font-sans leading-relaxed">
                 Your coach application is being reviewed. You'll get a notification when it's decided; you can also check again here.
               </p>
             </div>
@@ -69,15 +69,15 @@ const ProtectedRoute = ({ allowedRoles }) => {
     if (user.trainerStatus === 'suspended') {
       return (
         <div className="min-h-screen bg-canvas flex flex-col items-center justify-center p-6">
-          <div className="glass-l3 p-8 sm:p-10 rounded-[28px] max-w-md w-full text-center space-y-6 shadow-xl border border-white/70">
-            <div className="w-12 h-12 rounded-full bg-red-500/10 mx-auto flex items-center justify-center text-[#B42318] font-bold">
+          <div className="glass-l3 p-8 sm:p-10 rounded-panel max-w-md w-full text-center space-y-6 shadow-xl border border-glass-border">
+            <div className="w-12 h-12 rounded-full bg-red-500/10 mx-auto flex items-center justify-center text-status-danger font-bold">
               ⚠️
             </div>
             <div>
-              <h2 className="text-2xl font-bold text-[#B42318] font-sans tracking-tight">
+              <h2 className="text-2xl font-bold text-status-danger font-sans tracking-tight">
                 Account Suspended
               </h2>
-              <p className="text-sm text-[#55595F] mt-2 font-sans leading-relaxed">
+              <p className="text-sm text-ink-500 mt-2 font-sans leading-relaxed">
                 Your trainer account has been suspended by administration. Please contact support for assistance.
               </p>
             </div>

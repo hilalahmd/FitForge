@@ -113,10 +113,10 @@ function ChoiceButton({ selected, onClick, children, className = '' }) {
       role="radio"
       aria-checked={selected}
       onClick={onClick}
-      className={`border transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B0B0C] focus-visible:ring-offset-2 ${
+      className={`border transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-950 focus-visible:ring-offset-2 ${
         selected
-          ? 'bg-[#0B0B0C] text-white border-[#0B0B0C] shadow-sm'
-          : 'bg-white/60 hover:bg-white text-[#0B0B0C] border-black/10'
+          ? 'bg-ink-950 text-white border-ink-950 shadow-sm'
+          : 'bg-white/60 hover:bg-white text-ink-950 border-black/10'
       } ${className}`}
     >
       {children}
@@ -126,15 +126,15 @@ function ChoiceButton({ selected, onClick, children, className = '' }) {
 
 function SignInGate({ onSignIn, onRegister }) {
   return (
-    <div className="min-h-screen bg-canvas text-[#0B0B0C] font-sans flex flex-col justify-center items-center px-4 py-16">
-      <div className="w-full max-w-md glass-l3 border border-white/80 p-8 sm:p-10 rounded-[28px] shadow-[0_24px_64px_rgba(11,11,12,0.14)] text-center space-y-6">
+    <div className="min-h-screen bg-canvas text-ink-950 font-sans flex flex-col justify-center items-center px-4 py-16">
+      <div className="w-full max-w-md glass-l3 border border-glass-border p-8 sm:p-10 rounded-panel shadow-hero text-center space-y-6">
         <div className="w-14 h-14 rounded-full bg-black/5 border border-black/10 flex items-center justify-center mx-auto" aria-hidden="true">
           <Leaf size={24} />
         </div>
         <div>
-          <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-[#55595F] mb-2">Free diet plan</p>
+          <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-ink-500 mb-2">Free diet plan</p>
           <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight">Sign in to build your plan</h1>
-          <p className="text-sm text-[#55595F] mt-2 font-medium leading-relaxed">
+          <p className="text-sm text-ink-500 mt-2 font-medium leading-relaxed">
             The plan is generated for your body and goal, so it needs a free FitForge account. Free accounts get 3 plans a month.
           </p>
         </div>
@@ -193,10 +193,10 @@ export default function FreeDietPlanPage() {
 
   if (!isClient) {
     return (
-      <div className="min-h-screen bg-canvas text-[#0B0B0C] font-sans flex flex-col justify-center items-center px-4 py-16">
-        <div className="w-full max-w-md glass-l3 border border-white/80 p-8 rounded-[28px] text-center space-y-4" role="status">
+      <div className="min-h-screen bg-canvas text-ink-950 font-sans flex flex-col justify-center items-center px-4 py-16">
+        <div className="w-full max-w-md glass-l3 border border-glass-border p-8 rounded-panel text-center space-y-4" role="status">
           <h1 className="text-2xl font-black uppercase tracking-tight">For client accounts</h1>
-          <p className="text-sm text-[#55595F] leading-relaxed">
+          <p className="text-sm text-ink-500 leading-relaxed">
             The diet plan generator builds a plan for the signed-in client. Coach, manager and admin accounts can't use it.
           </p>
           <Link to="/" className="text-sm font-bold underline underline-offset-4">Back to home</Link>
@@ -259,7 +259,7 @@ export default function FreeDietPlanPage() {
   }
 
   const allowanceLine = allowance ? (
-    <p className="text-xs font-semibold text-[#55595F] text-center tabular-nums" aria-live="polite">
+    <p className="text-xs font-semibold text-ink-500 text-center tabular-nums" aria-live="polite">
       {allowance.remaining} of {allowance.limit} plans left this month
     </p>
   ) : null
@@ -269,11 +269,11 @@ export default function FreeDietPlanPage() {
     <div className="space-y-6">
       <div className="text-center mb-6">
         <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight mb-1">Your body metrics</h1>
-        <p className="text-sm text-[#55595F] font-medium">Used to estimate how much energy you need each day.</p>
+        <p className="text-sm text-ink-500 font-medium">Used to estimate how much energy you need each day.</p>
       </div>
 
       <div>
-        <p id="diet-gender-label" className="block text-[12px] font-bold uppercase tracking-[0.16em] text-[#55595F] mb-2">
+        <p id="diet-gender-label" className="block text-[12px] font-bold uppercase tracking-[0.16em] text-ink-500 mb-2">
           Sex (for the calorie formula)
         </p>
         <div className="grid grid-cols-3 gap-3" role="radiogroup" aria-labelledby="diet-gender-label">
@@ -282,13 +282,13 @@ export default function FreeDietPlanPage() {
               key={g}
               selected={formData.gender === g}
               onClick={() => setField('gender', g)}
-              className="py-3.5 px-4 rounded-[16px] text-xs font-bold uppercase tracking-wider"
+              className="py-3.5 px-4 rounded-2xl text-xs font-bold uppercase tracking-wider"
             >
               {g}
             </ChoiceButton>
           ))}
         </div>
-        {fieldErrors.gender && <p className="text-xs font-semibold text-[#B42318] mt-1.5" role="alert">{fieldErrors.gender}</p>}
+        {fieldErrors.gender && <p className="text-xs font-semibold text-status-danger mt-1.5" role="alert">{fieldErrors.gender}</p>}
       </div>
 
       <div className="grid grid-cols-3 gap-3">
@@ -308,13 +308,13 @@ export default function FreeDietPlanPage() {
         {COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
       </Select>
 
-      <div className="rounded-[18px] border border-black/10 bg-white/40 overflow-hidden">
+      <div className="rounded-tile border border-black/10 bg-white/40 overflow-hidden">
         <button
           type="button"
           onClick={() => setShowMeasurements(!showMeasurements)}
           aria-expanded={showMeasurements}
           aria-controls="diet-measurements"
-          className="w-full flex items-center justify-between px-5 py-3.5 text-left text-xs font-bold uppercase tracking-wider text-[#2A2D31] hover:bg-white/60 transition-colors cursor-pointer"
+          className="w-full flex items-center justify-between px-5 py-3.5 text-left text-xs font-bold uppercase tracking-wider text-ink-700 hover:bg-white/60 transition-colors cursor-pointer"
         >
           <span>Optional measurements (body fat estimate)</span>
           <ChevronRight size={16} aria-hidden="true" className={`transition-transform duration-200 ${showMeasurements ? 'rotate-90' : ''}`} />
@@ -322,7 +322,7 @@ export default function FreeDietPlanPage() {
 
         {showMeasurements && (
           <div id="diet-measurements" className="p-4 border-t border-black/10 bg-white/60 space-y-3">
-            <p className="text-xs text-[#55595F] leading-relaxed">
+            <p className="text-xs text-ink-500 leading-relaxed">
               Neck, waist and hip let us estimate body fat with the US Navy method. Skip this if you don't have a tape measure.
             </p>
             <div className="grid grid-cols-2 gap-3">
@@ -356,7 +356,7 @@ export default function FreeDietPlanPage() {
     <div className="space-y-6">
       <div className="text-center mb-6">
         <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight mb-1">Your goal</h1>
-        <p className="text-sm text-[#55595F] font-medium">Sets whether calories go below, above or at your estimated needs.</p>
+        <p className="text-sm text-ink-500 font-medium">Sets whether calories go below, above or at your estimated needs.</p>
       </div>
 
       <div className="space-y-3" role="radiogroup" aria-label="Goal">
@@ -368,14 +368,14 @@ export default function FreeDietPlanPage() {
               key={goal.id}
               selected={isSelected}
               onClick={() => setField('goal', goal.id)}
-              className="w-full p-4 rounded-[20px] flex items-center gap-4 text-left"
+              className="w-full p-4 rounded-tile flex items-center gap-4 text-left"
             >
               <span className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${isSelected ? 'bg-white/15' : 'bg-black/5'}`} aria-hidden="true">
                 <Icon size={20} />
               </span>
               <span>
                 <span className="block font-bold uppercase tracking-wider text-sm">{goal.title}</span>
-                <span className={`block text-xs mt-0.5 ${isSelected ? 'text-white/70' : 'text-[#55595F]'}`}>{goal.desc}</span>
+                <span className={`block text-xs mt-0.5 ${isSelected ? 'text-white/70' : 'text-ink-500'}`}>{goal.desc}</span>
               </span>
             </ChoiceButton>
           )
@@ -396,7 +396,7 @@ export default function FreeDietPlanPage() {
     <div className="space-y-6">
       <div className="text-center mb-6">
         <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight mb-1">How you eat</h1>
-        <p className="text-sm text-[#55595F] font-medium">The plan only uses foods that fit this choice.</p>
+        <p className="text-sm text-ink-500 font-medium">The plan only uses foods that fit this choice.</p>
       </div>
 
       <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Diet preference">
@@ -408,7 +408,7 @@ export default function FreeDietPlanPage() {
               key={diet.id}
               selected={isSelected}
               onClick={() => setFormData(prev => ({ ...prev, dietPref: diet.id }))}
-              className="p-5 rounded-[20px] flex flex-col items-center text-center gap-3"
+              className="p-5 rounded-tile flex flex-col items-center text-center gap-3"
             >
               <span className={`w-11 h-11 rounded-full flex items-center justify-center ${isSelected ? 'bg-white/15' : 'bg-black/5'}`} aria-hidden="true">
                 <Icon size={20} />
@@ -420,17 +420,17 @@ export default function FreeDietPlanPage() {
       </div>
 
       {error && (
-        <p className="flex items-start gap-2 text-sm font-semibold text-[#B42318]" role="alert">
+        <p className="flex items-start gap-2 text-sm font-semibold text-status-danger" role="alert">
           <AlertCircle size={16} className="shrink-0 mt-0.5" aria-hidden="true" /> {error}
         </p>
       )}
       {outOfPlans && !error && (
-        <p className="text-sm font-semibold text-[#2A2D31] text-center" role="status">
+        <p className="text-sm font-semibold text-ink-700 text-center" role="status">
           You've used this month's plans. <Link to="/plans" className="underline underline-offset-4">See coaching plans</Link> for a higher allowance.
         </p>
       )}
 
-      <p className="text-xs text-[#55595F] leading-relaxed text-center">
+      <p className="text-xs text-ink-500 leading-relaxed text-center">
         Generating a plan saves your height, weight, age, goal and the plan's calorie target to your profile.
       </p>
 
@@ -447,10 +447,10 @@ export default function FreeDietPlanPage() {
   // ── Step 4: Generating ──
   const renderStep4 = () => (
     <div className="flex flex-col items-center justify-center py-16 text-center space-y-4" role="status" aria-live="polite">
-      <div className="w-16 h-16 rounded-full border-[3px] border-black/15 border-t-[#0B0B0C] animate-spin" aria-hidden="true" />
+      <div className="w-16 h-16 rounded-full border-[3px] border-black/15 border-t-ink-950 animate-spin" aria-hidden="true" />
       <div>
         <h1 className="text-xl font-bold uppercase tracking-tight">Building your plan</h1>
-        <p className="text-xs text-[#55595F] mt-1 font-medium max-w-xs mx-auto">
+        <p className="text-xs text-ink-500 mt-1 font-medium max-w-xs mx-auto">
           A {formData.dietPref.toLowerCase()} plan for {formData.country || 'your country'}, aimed at: {GOAL_LABEL[formData.goal]?.toLowerCase()}. This can take up to a minute.
         </p>
       </div>
@@ -502,40 +502,40 @@ export default function FreeDietPlanPage() {
         {/* ─── On-screen view ─── */}
         <div className="grid lg:grid-cols-12 gap-8 w-full max-w-6xl mx-auto print:hidden">
           <div className="lg:col-span-5 space-y-6">
-            <div className="glass-l3 p-6 sm:p-8 rounded-[28px] border border-white/80 shadow-sm text-left">
+            <div className="glass-l3 p-6 sm:p-8 rounded-panel border border-glass-border shadow-sm text-left">
               <div className="mb-4"><LabelBox>Plan ready</LabelBox></div>
               <h1 className="text-3xl sm:text-4xl font-black uppercase tracking-tight mb-1">Your nutrition plan</h1>
               <div className="flex items-baseline gap-1 my-3">
                 <span className="text-4xl font-black font-syne tabular-nums">~{Math.round(dietPlan.dailyCalorieTarget)}</span>
-                <span className="text-xs font-bold uppercase tracking-wider text-[#55595F]">kcal / day</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-ink-500">kcal / day</span>
               </div>
-              <p className="text-xs text-[#55595F]">Estimated from your details. Adjust it if your weight moves faster or slower than you want.</p>
+              <p className="text-xs text-ink-500">Estimated from your details. Adjust it if your weight moves faster or slower than you want.</p>
 
               {hasBodyFat && (
                 <div className="mt-4 pt-4 border-t border-black/10">
-                  <span className="text-[12px] font-bold uppercase tracking-[0.16em] text-[#55595F]">Estimated body fat</span>
+                  <span className="text-[12px] font-bold uppercase tracking-[0.16em] text-ink-500">Estimated body fat</span>
                   <div className="text-2xl font-black font-syne mt-0.5">{dietPlan.estimatedBodyFatPercent}%</div>
-                  {dietPlan.bodyFatNote && <p className="text-xs text-[#55595F] mt-1 leading-relaxed">{dietPlan.bodyFatNote}</p>}
+                  {dietPlan.bodyFatNote && <p className="text-xs text-ink-500 mt-1 leading-relaxed">{dietPlan.bodyFatNote}</p>}
                 </div>
               )}
             </div>
 
             {macros && (
-              <div className="glass-l3 p-6 sm:p-8 rounded-[28px] border border-white/80 shadow-sm space-y-5">
-                <h2 className="text-[12px] font-bold uppercase tracking-[0.16em] text-[#55595F]">Daily macros</h2>
+              <div className="glass-l3 p-6 sm:p-8 rounded-panel border border-glass-border shadow-sm space-y-5">
+                <h2 className="text-[12px] font-bold uppercase tracking-[0.16em] text-ink-500">Daily macros</h2>
                 <div className="grid grid-cols-3 gap-3">
                   {[['Protein', macros.protein, pPct], ['Carbs', macros.carbs, cPct], ['Fat', macros.fat, fPct]].map(([label, grams, pct]) => (
-                    <div key={label} className="p-3.5 rounded-[18px] bg-white/70 border border-white/80 text-center">
-                      <p className="text-[12px] font-bold uppercase tracking-wider text-[#55595F]">{label}</p>
+                    <div key={label} className="p-3.5 rounded-tile bg-white/70 border border-glass-border text-center">
+                      <p className="text-[12px] font-bold uppercase tracking-wider text-ink-500">{label}</p>
                       <p className="text-xl sm:text-2xl font-black font-syne my-0.5 tabular-nums">{Math.round(grams)}g</p>
-                      <p className="text-[12px] font-bold text-[#55595F]">{pct}% of kcal</p>
+                      <p className="text-[12px] font-bold text-ink-500">{pct}% of kcal</p>
                     </div>
                   ))}
                 </div>
                 <div className="h-2.5 w-full rounded-full bg-black/10 overflow-hidden flex" role="img" aria-label={`Protein ${pPct}%, carbs ${cPct}%, fat ${fPct}% of calories`}>
-                  <div className="h-full bg-[#0B0B0C]" style={{ width: `${pPct}%` }} />
-                  <div className="h-full bg-[#55595F]" style={{ width: `${cPct}%` }} />
-                  <div className="h-full bg-[#9EA3A9]" style={{ width: `${fPct}%` }} />
+                  <div className="h-full bg-ink-950" style={{ width: `${pPct}%` }} />
+                  <div className="h-full bg-ink-500" style={{ width: `${cPct}%` }} />
+                  <div className="h-full bg-ink-300" style={{ width: `${fPct}%` }} />
                 </div>
               </div>
             )}
@@ -544,7 +544,7 @@ export default function FreeDietPlanPage() {
               <Button onClick={() => window.print()} variant="primary" size="lg" fullWidth disabled={dayCount === 0}>
                 <Download size={16} className="mr-2" aria-hidden="true" /> Save as PDF
               </Button>
-              <p className="text-xs font-semibold text-[#55595F] text-center mt-2.5">Opens the print dialog. Choose "Save as PDF" to keep a copy.</p>
+              <p className="text-xs font-semibold text-ink-500 text-center mt-2.5">Opens the print dialog. Choose "Save as PDF" to keep a copy.</p>
             </div>
             <div className="flex flex-col items-center gap-2">
               {allowanceLine}
@@ -555,9 +555,9 @@ export default function FreeDietPlanPage() {
           </div>
 
           <div className="lg:col-span-7 space-y-6">
-            <div className="glass-l3 rounded-[28px] border border-white/80 shadow-sm overflow-hidden">
+            <div className="glass-l3 rounded-panel border border-glass-border shadow-sm overflow-hidden">
               {dayCount === 0 ? (
-                <p className="p-6 text-sm text-[#55595F]">The plan came back without any meals. Please try generating it again.</p>
+                <p className="p-6 text-sm text-ink-500">The plan came back without any meals. Please try generating it again.</p>
               ) : (
                 <>
                   <div className="p-4 sm:p-5 border-b border-black/10 flex items-center justify-between gap-3 bg-white/40">
@@ -569,8 +569,8 @@ export default function FreeDietPlanPage() {
                           role="tab"
                           aria-selected={activeDayIdx === idx}
                           onClick={() => { setActiveDayIdx(idx); setExpandedMeal(null) }}
-                          className={`whitespace-nowrap px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
-                            activeDayIdx === idx ? 'bg-[#0B0B0C] text-white' : 'bg-white/60 hover:bg-white text-[#2A2D31] border border-black/5'
+                          className={`whitespace-nowrap px-4 py-2 rounded-pill text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                            activeDayIdx === idx ? 'bg-ink-950 text-white' : 'bg-white/60 hover:bg-white text-ink-700 border border-black/5'
                           }`}
                         >
                           {d.day || `Day ${idx + 1}`}
@@ -595,11 +595,11 @@ export default function FreeDietPlanPage() {
                               className="w-full text-left p-5 sm:p-6 flex justify-between items-center cursor-pointer hover:bg-white/40 transition-colors"
                             >
                               <span>
-                                <span className="block text-[12px] font-bold text-[#55595F] uppercase tracking-[0.16em]">{meal.name}</span>
+                                <span className="block text-[12px] font-bold text-ink-500 uppercase tracking-[0.16em]">{meal.name}</span>
                                 <span className="block font-bold text-base mt-0.5">{meal.time}</span>
                               </span>
                               <span className="flex items-center gap-3">
-                                <span className="text-xs font-bold text-[#55595F] tabular-nums">{Math.round(meal.calories)} kcal</span>
+                                <span className="text-xs font-bold text-ink-500 tabular-nums">{Math.round(meal.calories)} kcal</span>
                                 <span className="w-8 h-8 rounded-full bg-black/5 flex items-center justify-center" aria-hidden="true">
                                   <ChevronRight size={16} className={`transition-transform duration-200 ${open ? 'rotate-90' : ''}`} />
                                 </span>
@@ -609,10 +609,10 @@ export default function FreeDietPlanPage() {
                               <div id={`meal-${key}`} className="pb-5 px-5 sm:px-6">
                                 <p className="text-sm font-bold leading-relaxed mb-3">{meal.items}</p>
                                 <div className="flex flex-wrap gap-2 text-[12px] font-bold uppercase tracking-wider">
-                                  <span className="bg-black/5 px-2.5 py-1 rounded-full border border-black/5">{Math.round(meal.calories)} kcal</span>
-                                  <span className="bg-[#0B0B0C] text-white px-2.5 py-1 rounded-full">{Math.round(meal.protein)}g protein</span>
-                                  <span className="bg-black/5 px-2.5 py-1 rounded-full border border-black/5">{Math.round(meal.carbs)}g carbs</span>
-                                  <span className="bg-black/5 px-2.5 py-1 rounded-full border border-black/5">{Math.round(meal.fat)}g fat</span>
+                                  <span className="bg-black/5 px-2.5 py-1 rounded-pill border border-black/5">{Math.round(meal.calories)} kcal</span>
+                                  <span className="bg-ink-950 text-white px-2.5 py-1 rounded-pill">{Math.round(meal.protein)}g protein</span>
+                                  <span className="bg-black/5 px-2.5 py-1 rounded-pill border border-black/5">{Math.round(meal.carbs)}g carbs</span>
+                                  <span className="bg-black/5 px-2.5 py-1 rounded-pill border border-black/5">{Math.round(meal.fat)}g fat</span>
                                 </div>
                               </div>
                             )}
@@ -626,17 +626,17 @@ export default function FreeDietPlanPage() {
             </div>
 
             {dietPlan.closingNote && (
-              <p className="text-sm text-[#55595F] leading-relaxed px-2">{dietPlan.closingNote}</p>
+              <p className="text-sm text-ink-500 leading-relaxed px-2">{dietPlan.closingNote}</p>
             )}
-            <p className="text-xs text-[#55595F] leading-relaxed px-2">
+            <p className="text-xs text-ink-500 leading-relaxed px-2">
               This plan is generated automatically and is general guidance, not medical advice. Talk to a doctor or dietitian if you have a medical condition, allergies or are pregnant.
             </p>
 
             {user.subscriptionTier === 'free' && (
-              <div className="glass-l3 p-6 sm:p-8 rounded-[28px] border border-white/80 shadow-sm space-y-4 text-left">
+              <div className="glass-l3 p-6 sm:p-8 rounded-panel border border-glass-border shadow-sm space-y-4 text-left">
                 <LabelBox>Work with a coach</LabelBox>
                 <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight">Want a coach to adjust it with you?</h2>
-                <p className="text-sm text-[#55595F] leading-relaxed">
+                <p className="text-sm text-ink-500 leading-relaxed">
                   A coaching plan pairs you with a coach who can review your progress and change your plan as you go.
                 </p>
                 <Button onClick={() => navigate('/plans')} variant="primary" size="lg">See coaching plans</Button>
@@ -646,33 +646,33 @@ export default function FreeDietPlanPage() {
         </div>
 
         {/* ─── Print version ─── */}
-        <div id="fitforge-print-plan" className="hidden print:block w-full bg-white text-[#0B0B0C]">
+        <div id="fitforge-print-plan" className="hidden print:block w-full bg-white text-ink-950">
           <div className="border-b-2 border-black pb-4 mb-6 flex justify-between items-start">
             <div>
               <span className="font-black font-syne text-2xl tracking-tight">FITFORGE</span>
               <h1 className="text-2xl font-black uppercase tracking-tight mt-2">{dayCount}-day meal plan</h1>
             </div>
-            <div className="text-right text-[12px] text-[#55595F]">
+            <div className="text-right text-[12px] text-ink-500">
               Generated {new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
             </div>
           </div>
 
           <div className="grid grid-cols-4 gap-3 p-3.5 bg-black/[0.03] border border-black/10 rounded-xl mb-6 text-xs print-avoid-break">
-            <div><span className="text-[12px] font-bold uppercase text-[#55595F] block">For</span><span className="font-bold">{user.name}</span></div>
-            <div><span className="text-[12px] font-bold uppercase text-[#55595F] block">Details</span><span className="font-bold">{who.age} yrs · {who.height} cm · {who.weight} kg</span></div>
-            <div><span className="text-[12px] font-bold uppercase text-[#55595F] block">Goal</span><span className="font-bold">{GOAL_LABEL[who.goal]}</span></div>
-            <div><span className="text-[12px] font-bold uppercase text-[#55595F] block">Diet</span><span className="font-bold">{who.dietPref} ({who.country})</span></div>
+            <div><span className="text-[12px] font-bold uppercase text-ink-500 block">For</span><span className="font-bold">{user.name}</span></div>
+            <div><span className="text-[12px] font-bold uppercase text-ink-500 block">Details</span><span className="font-bold">{who.age} yrs · {who.height} cm · {who.weight} kg</span></div>
+            <div><span className="text-[12px] font-bold uppercase text-ink-500 block">Goal</span><span className="font-bold">{GOAL_LABEL[who.goal]}</span></div>
+            <div><span className="text-[12px] font-bold uppercase text-ink-500 block">Diet</span><span className="font-bold">{who.dietPref} ({who.country})</span></div>
           </div>
 
           <div className="grid grid-cols-4 gap-3 mb-6 print-avoid-break">
             <div className="p-3.5 rounded-xl border border-black/20">
-              <span className="text-[12px] font-bold uppercase text-[#55595F] block">Daily calories</span>
+              <span className="text-[12px] font-bold uppercase text-ink-500 block">Daily calories</span>
               <div className="text-2xl font-black mt-1">~{Math.round(dietPlan.dailyCalorieTarget)} kcal</div>
             </div>
             {macros && [['Protein', macros.protein, pPct], ['Carbs', macros.carbs, cPct], ['Fat', macros.fat, fPct]].map(([label, grams, pct]) => (
               <div key={label} className="p-3.5 rounded-xl border border-black/20">
-                <span className="text-[12px] font-bold uppercase text-[#55595F] block">{label}</span>
-                <div className="text-2xl font-black mt-1">{Math.round(grams)}g <span className="text-xs text-[#55595F]">({pct}%)</span></div>
+                <span className="text-[12px] font-bold uppercase text-ink-500 block">{label}</span>
+                <div className="text-2xl font-black mt-1">{Math.round(grams)}g <span className="text-xs text-ink-500">({pct}%)</span></div>
               </div>
             ))}
           </div>
@@ -680,7 +680,7 @@ export default function FreeDietPlanPage() {
           {hasBodyFat && (
             <p className="p-3 border border-black/10 rounded-xl mb-6 text-xs print-avoid-break">
               <span className="font-bold uppercase mr-2">Estimated body fat:</span>{dietPlan.estimatedBodyFatPercent}%
-              {dietPlan.bodyFatNote && <span className="text-[#55595F] ml-3">{dietPlan.bodyFatNote}</span>}
+              {dietPlan.bodyFatNote && <span className="text-ink-500 ml-3">{dietPlan.bodyFatNote}</span>}
             </p>
           )}
 
@@ -692,7 +692,7 @@ export default function FreeDietPlanPage() {
                   {(dayObj.meals || []).map((m, mIdx) => (
                     <div key={mIdx} className="p-3.5 flex items-start justify-between gap-3 text-xs">
                       <div className="flex-1 pr-4">
-                        <div className="font-black uppercase mb-1">{m.name} <span className="font-normal text-[#55595F] ml-2">{m.time}</span></div>
+                        <div className="font-black uppercase mb-1">{m.name} <span className="font-normal text-ink-500 ml-2">{m.time}</span></div>
                         <p className="leading-relaxed">{m.items}</p>
                       </div>
                       <div className="shrink-0 text-right tabular-nums">
@@ -705,7 +705,7 @@ export default function FreeDietPlanPage() {
             ))}
           </div>
 
-          <div className="print-avoid-break mt-6 pt-4 border-t-2 border-black text-xs text-[#55595F] space-y-2">
+          <div className="print-avoid-break mt-6 pt-4 border-t-2 border-black text-xs text-ink-500 space-y-2">
             {dietPlan.closingNote && <p>{dietPlan.closingNote}</p>}
             <p>Generated automatically by FitForge. General guidance, not medical advice.</p>
           </div>
@@ -715,7 +715,7 @@ export default function FreeDietPlanPage() {
   }
 
   return (
-    <div className="min-h-screen bg-canvas text-[#0B0B0C] font-sans selection:bg-[#0B0B0C] selection:text-white flex flex-col">
+    <div className="min-h-screen bg-canvas text-ink-950 font-sans selection:bg-ink-950 selection:text-white flex flex-col">
       <main className="flex-1 flex flex-col items-center justify-center px-4 py-8 sm:py-12">
         <div className={`w-full transition-all duration-300 ${step === 5 ? 'max-w-6xl' : 'max-w-md'}`}>
           {step < 4 && (
@@ -725,7 +725,7 @@ export default function FreeDietPlanPage() {
             </div>
           )}
 
-          <div className={step === 5 ? '' : 'glass-l3 p-6 sm:p-8 rounded-[28px] border border-white/80 shadow-md'}>
+          <div className={step === 5 ? '' : 'glass-l3 p-6 sm:p-8 rounded-panel border border-glass-border shadow-md'}>
             {step === 1 && renderStep1()}
             {step === 2 && renderStep2()}
             {step === 3 && renderStep3()}

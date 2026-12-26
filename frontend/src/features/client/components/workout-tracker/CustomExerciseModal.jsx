@@ -56,7 +56,7 @@ export default function CustomExerciseModal({ isOpen, onClose, onExerciseCreated
             placeholder="e.g. Incline Smith Machine Press"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-[#0B0B0C] transition-colors"
+            className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-ink-950 transition-colors"
           />
         </div>
 
@@ -69,7 +69,7 @@ export default function CustomExerciseModal({ isOpen, onClose, onExerciseCreated
               id="custom-exercise-muscle"
               value={muscle}
               onChange={(e) => setMuscle(e.target.value)}
-              className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-[#0B0B0C] transition-colors cursor-pointer"
+              className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-ink-950 transition-colors cursor-pointer"
             >
               {MUSCLES.map((m) => (
                 <option key={m} value={m}>{m}</option>
@@ -85,7 +85,7 @@ export default function CustomExerciseModal({ isOpen, onClose, onExerciseCreated
               id="custom-exercise-equipment"
               value={equipment}
               onChange={(e) => setEquipment(e.target.value)}
-              className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-[#0B0B0C] transition-colors cursor-pointer"
+              className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-ink-950 transition-colors cursor-pointer"
             >
               {EQUIPMENTS.map((eq) => (
                 <option key={eq} value={eq}>{eq}</option>
@@ -98,14 +98,14 @@ export default function CustomExerciseModal({ isOpen, onClose, onExerciseCreated
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2.5 border border-gray-300 text-ink-950 hover:bg-gray-100 rounded-full text-xs font-bold transition-colors cursor-pointer"
+            className="px-5 py-2.5 border border-gray-300 text-ink-950 hover:bg-gray-100 rounded-pill text-xs font-bold transition-colors cursor-pointer"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={loading}
-            className="px-6 py-2.5 bg-[#0B0B0C] hover:bg-[#1E2024] text-white rounded-full text-xs font-black transition-all shadow-md cursor-pointer disabled:opacity-50"
+            className="px-6 py-2.5 bg-ink-950 hover:bg-ink-700 text-white rounded-pill text-xs font-black transition-all shadow-md cursor-pointer disabled:opacity-50"
           >
             {loading ? 'Creating...' : 'Save Exercise'}
           </button>

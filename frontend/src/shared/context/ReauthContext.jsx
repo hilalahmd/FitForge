@@ -62,7 +62,7 @@ export function ReauthProvider({ children }) {
       {children}
       <Modal isOpen={open} onClose={() => finish(false)} title="Confirm it's you" subtitle="Sensitive actions need your password again" size="sm">
         <form onSubmit={submit} className="flex flex-col gap-5">
-          <div className="flex items-start gap-3 text-sm text-[#2A2D31]">
+          <div className="flex items-start gap-3 text-sm text-ink-700">
             <ShieldCheck size={20} className="shrink-0 mt-0.5" aria-hidden="true" />
             <p>Enter your password to continue. You won't be asked again for the next 10 minutes.</p>
           </div>

@@ -68,7 +68,7 @@ export default function SubscriptionPlansPage() {
             <h2 className="text-3xl font-black font-syne uppercase tracking-tight text-ink-950">
               Frequently Asked Questions
             </h2>
-            <p className="text-xs text-[#3F4247] mt-2">
+            <p className="text-xs text-ink-600 mt-2">
               How plans, payments, coaches and live sessions work.
             </p>
           </div>

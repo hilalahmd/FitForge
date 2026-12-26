@@ -354,7 +354,7 @@ export default function MyCoachPage() {
         </div>
 
         <div className="flex items-center gap-3">
-          <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${hasPlan ? 'bg-ink-950 text-white' : 'bg-black/10 text-ink-700'}`}>
+          <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-pill text-xs font-bold ${hasPlan ? 'bg-ink-950 text-white' : 'bg-black/10 text-ink-700'}`}>
             {hasPlan ? 'Active' : 'Ended'}
           </span>
           <Button variant={hasPlan ? 'secondary' : 'primary'} size="sm" onClick={() => navigate(renewPath)}>

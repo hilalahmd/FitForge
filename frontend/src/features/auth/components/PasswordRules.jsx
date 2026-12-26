@@ -10,7 +10,7 @@ export default function PasswordRules({ password = '', className = '' }) {
         return (
           <li
             key={rule.id}
-            className={`flex items-center gap-1.5 text-[11px] font-semibold ${ok ? 'text-[#067647]' : 'text-ink-500'}`}
+            className={`flex items-center gap-1.5 text-[11px] font-semibold ${ok ? 'text-status-success' : 'text-ink-500'}`}
           >
             {ok ? <Check size={12} strokeWidth={3} aria-hidden="true" /> : <Circle size={10} aria-hidden="true" />}
             <span>{rule.label}</span>

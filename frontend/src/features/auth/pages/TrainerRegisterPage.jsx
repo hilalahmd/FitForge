@@ -102,7 +102,7 @@ function ChipGroup({ legend, options, selected, onToggle, error }) {
               type="button"
               aria-pressed={active}
               onClick={() => onToggle(o)}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer border ${
+              className={`px-3 py-1.5 rounded-pill text-xs font-semibold transition-all cursor-pointer border ${
                 active
                   ? 'bg-ink-950 text-white border-ink-950'
                   : 'bg-white/60 hover:bg-white text-ink-700 border-line'
@@ -113,7 +113,7 @@ function ChipGroup({ legend, options, selected, onToggle, error }) {
           )
         })}
       </div>
-      {error && <p className="text-xs font-medium text-[#B42318] mt-1.5" role="alert">{error}</p>}
+      {error && <p className="text-xs font-medium text-status-danger mt-1.5" role="alert">{error}</p>}
     </fieldset>
   )
 }
@@ -287,7 +287,7 @@ export default function TrainerRegisterPage() {
           <span className="text-2xl font-black tracking-tight text-ink-950 font-syne group-hover:opacity-80 transition-opacity">
             FITFORGE
           </span>
-          <span className="text-ink-950 font-bold text-[10px] tracking-widest uppercase ml-2 border border-line px-2.5 py-0.5 rounded-full bg-white/70 hidden sm:block shadow-sm">
+          <span className="text-ink-950 font-bold text-[10px] tracking-widest uppercase ml-2 border border-line px-2.5 py-0.5 rounded-pill bg-white/70 hidden sm:block shadow-sm">
             COACH ADMISSIONS
           </span>
         </Link>
@@ -344,7 +344,7 @@ export default function TrainerRegisterPage() {
             ].map(({ icon: Icon, text }) => (
               <div
                 key={text}
-                className="inline-flex items-center gap-2 px-3.5 py-2 bg-white/70 backdrop-blur-md border border-line rounded-full shadow-sm text-xs font-bold text-ink-700"
+                className="inline-flex items-center gap-2 px-3.5 py-2 bg-white/70 backdrop-blur-md border border-line rounded-pill shadow-sm text-xs font-bold text-ink-700"
               >
                 <PlusChip />
                 <Icon size={14} className="text-ink-950" aria-hidden="true" />

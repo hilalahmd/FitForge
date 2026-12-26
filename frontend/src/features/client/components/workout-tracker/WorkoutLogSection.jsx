@@ -727,7 +727,7 @@ export default function WorkoutLogSection({ onWorkoutSaved }) {
                   type="button"
                   onClick={handleFinishWorkout}
                   disabled={!currentExercises.length || saving}
-                  className={`inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full text-xs font-black tracking-wide transition-all shadow-xs cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-5 py-2.5 rounded-pill text-xs font-black tracking-wide transition-all shadow-xs cursor-pointer ${
                     currentExercises.length > 0
                       ? 'bg-black hover:bg-zinc-800 text-white active:scale-95'
                       : 'bg-zinc-200 text-zinc-400 cursor-not-allowed'
@@ -747,7 +747,7 @@ export default function WorkoutLogSection({ onWorkoutSaved }) {
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-black uppercase tracking-wider bg-white text-black px-2 py-0.5 rounded-full">
+                      <span className="text-[10px] font-black uppercase tracking-wider bg-white text-black px-2 py-0.5 rounded-pill">
                         Coach Prescribed
                       </span>
                       <span className="text-xs font-bold text-zinc-300">
@@ -967,7 +967,7 @@ export default function WorkoutLogSection({ onWorkoutSaved }) {
                                   {/* Progressive Overload Indicator */}
                                   <td className="py-2.5 px-2 text-center">
                                     {overloadBadge ? (
-                                      <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                      <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-pill text-[10px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200">
                                         <Flame size={11} className="text-amber-500 shrink-0" />
                                         {overloadBadge.text}
                                       </span>
@@ -1052,7 +1052,7 @@ export default function WorkoutLogSection({ onWorkoutSaved }) {
                   type="button"
                   onClick={handleFinishWorkout}
                   disabled={saving}
-                  className="w-full sm:w-auto px-8 py-3 bg-black hover:bg-zinc-800 text-white rounded-full text-xs font-black uppercase tracking-wider transition-all shadow-sm active:scale-95 cursor-pointer text-center shrink-0"
+                  className="w-full sm:w-auto px-8 py-3 bg-black hover:bg-zinc-800 text-white rounded-pill text-xs font-black uppercase tracking-wider transition-all shadow-sm active:scale-95 cursor-pointer text-center shrink-0"
                 >
                   Save & Finish Workout ({completedSets}/{totalSets} Sets) →
                 </button>

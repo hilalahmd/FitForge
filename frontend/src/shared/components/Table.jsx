@@ -27,7 +27,7 @@ export default function Table({
       <div
         role="status"
         aria-label="Loading"
-        className={`w-full overflow-hidden rounded-[24px] glass-l2 border border-white/60 p-4 space-y-3 ${className}`}
+        className={`w-full overflow-hidden rounded-3xl glass-l2 border border-glass-border p-4 space-y-3 ${className}`}
       >
         <div className="h-10 bg-black/5 rounded-xl animate-pulse" />
         {Array.from({ length: 5 }).map((_, i) => (
@@ -39,7 +39,7 @@ export default function Table({
 
   if (!data || data.length === 0) {
     return (
-      <div className={`w-full rounded-[24px] glass-l2 border border-white/60 p-8 ${className}`}>
+      <div className={`w-full rounded-3xl glass-l2 border border-glass-border p-8 ${className}`}>
         <EmptyState title={emptyTitle} description={emptyMessage} />
       </div>
     )
@@ -59,10 +59,10 @@ export default function Table({
       }
     : {}
 
-  const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0B0B0C]'
+  const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink-950'
 
   return (
-    <div className={`w-full rounded-[24px] glass-l2 border border-white/60 overflow-hidden shadow-sm ${className}`}>
+    <div className={`w-full rounded-3xl glass-l2 border border-glass-border overflow-hidden shadow-sm ${className}`}>
       {/* ── Desktop / Tablet Table View (>= 768px) ── */}
       <div className="hidden md:block overflow-x-auto">
         <table className="w-full text-left border-collapse" aria-label={ariaLabel}>
@@ -74,7 +74,7 @@ export default function Table({
                   scope="col"
                   className={`
                     py-4 px-6 text-[12px] font-bold uppercase tracking-[0.16em]
-                    text-[#55595F] font-sans
+                    text-ink-500 font-sans
                     ${col.headerClassName || ''}
                   `}
                 >
@@ -90,7 +90,7 @@ export default function Table({
                 {...rowInteraction(row)}
                 className={`
                   h-14 transition-colors duration-150
-                  hover:bg-white/60 font-sans text-sm text-[#0B0B0C]
+                  hover:bg-white/60 font-sans text-sm text-ink-950
                   ${onRowClick ? `cursor-pointer ${focusRing}` : ''}
                 `}
               >
@@ -121,7 +121,7 @@ export default function Table({
               // Primary headline/title cell (usually first column)
               if (colIdx === 0) {
                 return (
-                  <div key={col.key || colIdx} className="font-bold text-[#0B0B0C] text-base mb-1">
+                  <div key={col.key || colIdx} className="font-bold text-ink-950 text-base mb-1">
                     {col.render ? col.render(row, rowIdx) : row[col.key]}
                   </div>
                 )
@@ -129,10 +129,10 @@ export default function Table({
 
               return (
                 <div key={col.key || colIdx} className="flex items-center justify-between gap-4 text-xs">
-                  <span className="font-bold uppercase tracking-[0.12em] text-[#55595F]">
+                  <span className="font-bold uppercase tracking-[0.12em] text-ink-500">
                     {col.header}
                   </span>
-                  <span className="text-[#0B0B0C] text-right font-medium">
+                  <span className="text-ink-950 text-right font-medium">
                     {col.render ? col.render(row, rowIdx) : row[col.key]}
                   </span>
                 </div>

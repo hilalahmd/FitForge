@@ -58,7 +58,7 @@ function AnimatedStat({ target, duration = 1200, delay = 0, decimals = 0 }) {
 }
 
 // ─── Mini SVG Line Chart (Scroll Scrubbed & Morphing) ──────────────────────
-function LineChartSVG({ data, color = '#0B0B0C', height = 120 }) {
+function LineChartSVG({ data, color = 'var(--ink-950)', height = 120 }) {
   const containerRef = useRef(null)
   const { scrollYProgress } = useScroll({
     target: containerRef,
@@ -158,7 +158,7 @@ function ChartPoint({ p, color }) {
 }
 
 // ─── Mini SVG Bar Chart (Scroll Scrubbed & Morphing) ───────────────────────
-function BarChartSVG({ data, color = '#0B0B0C', height = 120 }) {
+function BarChartSVG({ data, color = 'var(--ink-950)', height = 120 }) {
   const containerRef = useRef(null)
   const { scrollYProgress } = useScroll({
     target: containerRef,
@@ -224,7 +224,7 @@ function Bar({ x, targetBarH, height, barW, scrollYProgress, start, end }) {
   )
 }
 
-const GLASS = 'bg-white/75 backdrop-blur-md border border-white/50 shadow-sm rounded-[24px] hover:border-white transition-colors'
+const GLASS = 'bg-white/75 backdrop-blur-md border border-glass-border shadow-sm rounded-3xl hover:border-white transition-colors'
 
 export default function ProgressTrackerPage() {
   const { user } = useAuth()
@@ -599,7 +599,7 @@ export default function ProgressTrackerPage() {
               onClick={openCheckIn}
               variant="primary"
               size="md"
-              className="shadow-[0_4px_16px_rgba(11,11,12,0.18)] hover:shadow-[0_8px_24px_rgba(11,11,12,0.28)]"
+              className="shadow-card hover:shadow-card"
             >
               <Plus size={16} className="mr-1.5" strokeWidth={2.5} aria-hidden="true" /> Log Today's Metrics
             </Button>
@@ -628,7 +628,7 @@ export default function ProgressTrackerPage() {
               {activeTab === tab.id && (
                 <motion.div
                   layoutId="activeTabIndicator"
-                  className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#0B0B0C] shadow-[0_0_12px_rgba(11,11,12,0.2)]"
+                  className="absolute bottom-0 left-0 right-0 h-0.5 bg-ink-950 shadow-subtle"
                 />
               )}
             </button>
@@ -671,7 +671,7 @@ export default function ProgressTrackerPage() {
                 </div>
               ) : loadError ? (
                 <div className={`${GLASS} p-8 text-center space-y-4`} role="alert">
-                  <AlertCircle size={28} className="mx-auto text-[#B42318]" aria-hidden="true" />
+                  <AlertCircle size={28} className="mx-auto text-status-danger" aria-hidden="true" />
                   <p className="text-sm font-semibold text-ink-950">{loadError}</p>
                   <Button variant="primary" onClick={retryProgress}>Retry</Button>
                 </div>
@@ -726,12 +726,12 @@ export default function ProgressTrackerPage() {
                       const Icon = s.icon
                       return (
                         <div key={i} className={`${GLASS} p-5 sm:p-6 relative overflow-hidden group`}>
-                          <div className="absolute -top-10 -right-10 w-32 h-32 bg-[#0B0B0C]/10 rounded-full blur-2xl pointer-events-none" />
+                          <div className="absolute -top-10 -right-10 w-32 h-32 bg-ink-950/10 rounded-full blur-2xl pointer-events-none" />
                           
                           <div className="flex items-center justify-between mb-4 relative z-10">
                             <p className="text-[11px] font-bold text-ink-500 uppercase tracking-widest">{s.label}</p>
                             <div className="w-8 h-8 rounded-full bg-[rgba(11,11,12,0.06)] border border-[rgba(11,11,12,0.12)] flex items-center justify-center">
-                              <Icon size={14} className="text-[#0B0B0C]" />
+                              <Icon size={14} className="text-ink-950" />
                             </div>
                           </div>
                           
@@ -745,7 +745,7 @@ export default function ProgressTrackerPage() {
                             whileInView={{ opacity: 1 }}
                             viewport={{ once: true, amount: 0.5 }}
                             transition={{ delay: 0.8 + (i * 0.08), duration: 0.5 }}
-                            className={`text-[11px] font-bold flex items-center gap-1 relative z-10 ${s.up === false ? 'text-[#0B0B0C]' : s.up === true ? 'text-red-500' : 'text-ink-500'}`}
+                            className={`text-[11px] font-bold flex items-center gap-1 relative z-10 ${s.up === false ? 'text-ink-950' : s.up === true ? 'text-red-500' : 'text-ink-500'}`}
                           >
                             {s.up === false && <ArrowDownRight size={14} strokeWidth={3} className="rotate-90" />}
                             {s.delta}
@@ -767,7 +767,7 @@ export default function ProgressTrackerPage() {
                         <button
                           type="button"
                           onClick={openCheckIn}
-                          className="px-3 py-1.5 bg-[#0B0B0C] hover:bg-black text-white rounded-lg text-xs font-bold transition-all inline-flex items-center gap-1 cursor-pointer shadow-2xs"
+                          className="px-3 py-1.5 bg-ink-950 hover:bg-black text-white rounded-lg text-xs font-bold transition-all inline-flex items-center gap-1 cursor-pointer shadow-2xs"
                         >
                           <Plus size={12} /> Log Weight
                         </button>
@@ -785,7 +785,7 @@ export default function ProgressTrackerPage() {
                           <button
                             type="button"
                             onClick={openCheckIn}
-                            className="px-4 py-2 bg-[#0B0B0C] text-white rounded-xl text-xs font-bold hover:bg-black/80 transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+                            className="px-4 py-2 bg-ink-950 text-white rounded-xl text-xs font-bold hover:bg-black/80 transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
                           >
                             <Plus size={13} /> Add First Weigh-in
                           </button>
@@ -803,7 +803,7 @@ export default function ProgressTrackerPage() {
                                 {[0, 50, 100].map(p => (
                                   <div key={p} className="absolute w-full border-t border-gray-200/50" style={{ top: `${p}%` }} />
                                 ))}
-                                <LineChartSVG data={weightHistory} color="#0B0B0C" height={140} />
+                                <LineChartSVG data={weightHistory} color="var(--ink-950)" height={140} />
                               </div>
                             </div>
                             <div className="flex justify-between pl-[52px] mt-2">
@@ -826,7 +826,7 @@ export default function ProgressTrackerPage() {
                                     className="flex justify-between text-xs font-bold py-3 border-t border-gray-100 px-2 items-center hover:bg-black/5 transition-colors rounded-lg">
                                     <span className="text-ink-500">{row.label}</span>
                                     <span className="text-ink-950">{row.value.toFixed(1)} kg</span>
-                                    <span className={diff < 0 ? 'text-[#0B0B0C]' : diff > 0 ? 'text-red-500' : 'text-ink-500'}>
+                                    <span className={diff < 0 ? 'text-ink-950' : diff > 0 ? 'text-red-500' : 'text-ink-500'}>
                                       {diff < 0 ? `−${Math.abs(diff).toFixed(1)} kg` : diff > 0 ? `+${diff.toFixed(1)} kg` : '—'}
                                     </span>
                                   </div>
@@ -849,7 +849,7 @@ export default function ProgressTrackerPage() {
                             value={strengthExercise}
                             aria-label="Exercise to chart"
                             onChange={e => setStrengthExercise(e.target.value)}
-                            className="text-sm font-bold bg-black/5 border border-black/10 rounded-full px-4 py-2 pr-8 text-ink-950 focus:outline-none focus:border-[#0B0B0C] transition-all cursor-pointer appearance-none hover:bg-black/10"
+                            className="text-sm font-bold bg-black/5 border border-black/10 rounded-pill px-4 py-2 pr-8 text-ink-950 focus:outline-none focus:border-ink-950 transition-all cursor-pointer appearance-none hover:bg-black/10"
                           >
                             <option value="Bench Press">Bench Press</option>
                             <option value="Squat">Squat</option>
@@ -871,7 +871,7 @@ export default function ProgressTrackerPage() {
                           <button
                             type="button"
                             onClick={() => setActiveTab('workouts')}
-                            className="px-4 py-2 bg-[#0B0B0C] text-white rounded-xl text-xs font-bold hover:bg-black/80 transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+                            className="px-4 py-2 bg-ink-950 text-white rounded-xl text-xs font-bold hover:bg-black/80 transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
                           >
                             <Dumbbell size={13} aria-hidden="true" /> Go to workout log
                           </button>
@@ -888,9 +888,9 @@ export default function ProgressTrackerPage() {
                                   initial={{ opacity: 0, y: -10 }}
                                   animate={{ opacity: 1, y: 0 }}
                                   exit={{ opacity: 0, height: 0 }}
-                                  className={`p-4 rounded-[14px] text-[13px] font-bold mb-6 border leading-relaxed ${
+                                  className={`p-4 rounded-2xl text-[13px] font-bold mb-6 border leading-relaxed ${
                                     alertObj.type === 'warning' 
-                                      ? 'spotlight-warning text-[#0B0B0C]' 
+                                      ? 'spotlight-warning text-ink-950' 
                                       : 'spotlight-success text-[#22C55E]'
                                   }`}
                                 >
@@ -911,7 +911,7 @@ export default function ProgressTrackerPage() {
                                 {[0, 50, 100].map(p => (
                                   <div key={p} className="absolute w-full border-t border-gray-200/50" style={{ top: `${p}%` }} />
                                 ))}
-                                <BarChartSVG data={strengthData} color="#0B0B0C" height={140} />
+                                <BarChartSVG data={strengthData} color="var(--ink-950)" height={140} />
                               </div>
                             </div>
                             <div className="flex justify-between pl-[52px] mt-2">
@@ -963,7 +963,7 @@ export default function ProgressTrackerPage() {
                                     <span className="text-ink-950 w-16 text-center">{row.weight} kg</span>
                                     <span className={`w-16 text-center ${diffClass}`}>{diffText}</span>
                                     <span className="text-ink-950 w-16 text-center">{row.max1RM}</span>
-                                    <span className="text-[#0B0B0C] w-16 text-right">{row.vol}</span>
+                                    <span className="text-ink-950 w-16 text-right">{row.vol}</span>
                                   </motion.div>
                                 )
                               })}
@@ -991,7 +991,7 @@ export default function ProgressTrackerPage() {
                             whileInView={{ opacity: 1 }}
                             viewport={{ once: true, amount: 0.5 }}
                             transition={{ delay: 0.8 + (i * 0.08), duration: 0.5 }}
-                            className={`text-[10px] font-bold ${m.down === true ? 'text-[#0B0B0C]' : m.down === false ? 'text-red-500' : 'text-ink-500'}`}
+                            className={`text-[10px] font-bold ${m.down === true ? 'text-ink-950' : m.down === false ? 'text-red-500' : 'text-ink-500'}`}
                           >
                             {m.prev ? `prev ${m.prev} ${m.unit}` : m.value > 0 ? 'Current' : 'No logs yet'}
                           </motion.p>
@@ -1021,7 +1021,7 @@ export default function ProgressTrackerPage() {
               max={today}
               value={formDate}
               onChange={e => setFormDate(e.target.value)}
-              className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-[#0B0B0C] transition-colors cursor-pointer"
+              className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-ink-950 transition-colors cursor-pointer"
             />
           </div>
 
@@ -1037,7 +1037,7 @@ export default function ProgressTrackerPage() {
                 placeholder="e.g. 72.5"
                 value={formWeight}
                 onChange={e => setFormWeight(e.target.value)}
-                className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-[#0B0B0C] transition-colors"
+                className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-ink-950 transition-colors"
               />
             </div>
             <div>
@@ -1051,13 +1051,13 @@ export default function ProgressTrackerPage() {
                 placeholder="e.g. 15.0"
                 value={formBodyFat}
                 onChange={e => setFormBodyFat(e.target.value)}
-                className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-[#0B0B0C] transition-colors"
+                className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-ink-950 transition-colors"
               />
             </div>
           </div>
 
           <div className="border-t border-gray-200 pt-5 mt-2">
-            <h4 className="text-[13px] font-bold uppercase tracking-widest text-[#0B0B0C] mb-4">Strength Entry (Optional)</h4>
+            <h4 className="text-[13px] font-bold uppercase tracking-widest text-ink-950 mb-4">Strength Entry (Optional)</h4>
             <div className="grid grid-cols-2 gap-4 mb-4">
               <div>
                 <label htmlFor="checkin-exercise" className="block text-[11px] font-bold text-ink-500 uppercase tracking-wider mb-2">Exercise</label>
@@ -1065,7 +1065,7 @@ export default function ProgressTrackerPage() {
                   id="checkin-exercise"
                   value={strengthExercise}
                   onChange={e => setStrengthExercise(e.target.value)}
-                  className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-[#0B0B0C] transition-colors cursor-pointer"
+                  className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-ink-950 transition-colors cursor-pointer"
                 >
                   <option value="Bench Press">Bench Press</option>
                   <option value="Squat">Squat</option>
@@ -1081,7 +1081,7 @@ export default function ProgressTrackerPage() {
                   placeholder="0"
                   value={formExWeight}
                   onChange={e => setFormExWeight(e.target.value)}
-                  className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-[#0B0B0C] transition-colors"
+                  className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-ink-950 transition-colors"
                 />
               </div>
             </div>
@@ -1094,7 +1094,7 @@ export default function ProgressTrackerPage() {
                   placeholder="0"
                   value={formExReps}
                   onChange={e => setFormExReps(e.target.value)}
-                  className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-[#0B0B0C] transition-colors"
+                  className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-ink-950 transition-colors"
                 />
               </div>
               <div>
@@ -1105,14 +1105,14 @@ export default function ProgressTrackerPage() {
                   placeholder="0"
                   value={formExSets}
                   onChange={e => setFormExSets(e.target.value)}
-                  className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-[#0B0B0C] transition-colors"
+                  className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-ink-950 transition-colors"
                 />
               </div>
             </div>
           </div>
 
           <div className="border-t border-gray-200 pt-5 mt-2">
-            <h4 className="text-[13px] font-bold uppercase tracking-widest text-[#0B0B0C] mb-4">Measurements (cm) (Optional)</h4>
+            <h4 className="text-[13px] font-bold uppercase tracking-widest text-ink-950 mb-4">Measurements (cm) (Optional)</h4>
             <div className="grid grid-cols-3 gap-3">
               {MEASUREMENT_FIELDS.map((field) => (
                 <div key={field}>
@@ -1125,27 +1125,27 @@ export default function ProgressTrackerPage() {
                     placeholder="—"
                     value={formMeasurements[field] ?? ''}
                     onChange={e => setFormMeasurements(prev => ({ ...prev, [field]: e.target.value }))}
-                    className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-[#0B0B0C] transition-colors"
+                    className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-ink-950 text-sm focus:outline-none focus:border-ink-950 transition-colors"
                   />
                 </div>
               ))}
             </div>
           </div>
 
-          {formError && <p className="text-xs font-semibold text-[#B42318]" role="alert">{formError}</p>}
+          {formError && <p className="text-xs font-semibold text-status-danger" role="alert">{formError}</p>}
 
           <div className="pt-6 border-t border-gray-200 flex justify-end gap-3">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="px-6 py-3 border border-gray-300 text-ink-950 hover:bg-gray-100 rounded-full text-[13px] font-bold transition-colors cursor-pointer"
+              className="px-6 py-3 border border-gray-300 text-ink-950 hover:bg-gray-100 rounded-pill text-[13px] font-bold transition-colors cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-6 py-3 bg-[#0B0B0C] hover:bg-[#1E2024] text-white rounded-full text-[13px] font-black transition-all shadow-md cursor-pointer disabled:opacity-50"
+              className="px-6 py-3 bg-ink-950 hover:bg-ink-700 text-white rounded-pill text-[13px] font-black transition-all shadow-md cursor-pointer disabled:opacity-50"
             >
               {saving ? 'Saving…' : 'Save Check-in'}
             </button>

@@ -1,0 +1,165 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   ATELIER SKIN: the client-facing look (public pages, sign-in, client app).
+   Warm off-white canvas, near-black ink, hairline borders, square corners,
+   light type with open tracking, almost no shadow.
+
+   It only re-values the tokens from tokens.css, so every component that uses
+   tokens follows. `src/shared/utils/skin.js` puts data-skin="atelier" on <html>
+   for client-facing routes. The coach and staff workspace keeps the default
+   (editorial) values.
+   ══════════════════════════════════════════════════════════════════════════ */
+:root[data-skin="atelier"] {
+  /* ── Canvas: flat warm paper ── */
+  --bg-top: #F2F0EC;
+  --bg-mid: #F2F0EC;
+  --bg-bottom: #F2F0EC;
+  --bg-canvas: linear-gradient(180deg, #F2F0EC 0%, #F2F0EC 100%);
+  --bg-canvas-90: linear-gradient(180deg, rgb(242 240 236 / 0.92) 0%, rgb(242 240 236 / 0.92) 100%);
+  --canvas-scrim-rgb: 242 240 236;
+  --bg-dense-top: #F6F5F2;
+  --bg-dense-bottom: #F6F5F2;
+  --bg-dense: linear-gradient(180deg, #F6F5F2 0%, #F6F5F2 100%);
+  --on-canvas-display: #1C1C1A;
+
+  /* ── Ink: warm near-black ramp ── */
+  --ink-950: #1C1C1A;
+  --headline: #1C1C1A;
+  --ink-700: #33322F;
+  --ink-600: #45443F;
+  --ink-500: #5E5C57; /* 5.6:1 on the canvas */
+  --ink-400: #7C7A74;
+  --ink-300: #B4B1AA;
+  --ink-100: #E3E0DA;
+
+  --ink-950-rgb: 28 28 26;
+  --headline-rgb: 28 28 26;
+  --ink-700-rgb: 51 50 47;
+  --ink-600-rgb: 69 68 63;
+  --ink-500-rgb: 94 92 87;
+  --ink-400-rgb: 124 122 116;
+  --ink-300-rgb: 180 177 170;
+  --ink-100-rgb: 227 224 218;
+
+  --label-bg: #FFFFFF;
+  --inverse-surface: #1C1C1A;
+  --inverse-text: #FFFFFF;
+
+  /* Neutral palettes all take one warm ramp */
+  --gray-50: 250 249 247; --gray-100: 243 241 237; --gray-200: 230 227 221; --gray-300: 211 207 200; --gray-400: 163 159 152; --gray-500: 107 104 98; --gray-600: 85 82 77; --gray-700: 64 62 58; --gray-800: 42 41 39; --gray-900: 28 28 26; --gray-950: 15 15 14;
+  --zinc-50: 250 249 247; --zinc-100: 243 241 237; --zinc-200: 230 227 221; --zinc-300: 211 207 200; --zinc-400: 163 159 152; --zinc-500: 107 104 98; --zinc-600: 85 82 77; --zinc-700: 64 62 58; --zinc-800: 42 41 39; --zinc-900: 28 28 26; --zinc-950: 15 15 14;
+  --neutral-50: 250 249 247; --neutral-100: 243 241 237; --neutral-200: 230 227 221; --neutral-300: 211 207 200; --neutral-400: 163 159 152; --neutral-500: 107 104 98; --neutral-600: 85 82 77; --neutral-700: 64 62 58; --neutral-800: 42 41 39; --neutral-900: 28 28 26; --neutral-950: 15 15 14;
+
+  /* ── Surfaces: solid paper layers, no blur ── */
+  --glass-l1-bg: #F7F6F3;
+  --glass-l1-blur: 0px;
+  --glass-l2-bg: #FBFAF8;
+  --glass-l2-blur: 0px;
+  --glass-l3-bg: #FFFFFF;
+  --glass-l3-blur: 0px;
+  --glass-border: rgba(28, 28, 26, 0.12);
+  --glass-line: rgba(28, 28, 26, 0.10);
+  --card-hover-border: rgba(28, 28, 26, 0.32);
+  --glass-dark-bg: rgba(28, 28, 26, 0.94);
+
+  /* ── Shadows: hairlines do the work; shadow only lifts overlays ── */
+  --shadow-subtle: 0 0 #0000;
+  --shadow-card: 0 0 #0000;
+  --shadow-hover: 0 12px 28px -18px rgba(28, 28, 26, 0.30);
+  --shadow-elevated: 0 1px 2px rgba(28, 28, 26, 0.04);
+  --shadow-hero: 0 18px 40px -30px rgba(28, 28, 26, 0.30);
+  --shadow-tw-sm: 0 0 #0000;
+  --shadow-tw: 0 0 #0000;
+  --shadow-tw-md: 0 6px 16px -12px rgba(28, 28, 26, 0.25);
+  --shadow-tw-lg: 0 12px 28px -18px rgba(28, 28, 26, 0.30);
+  --shadow-tw-xl: 0 24px 48px -28px rgba(28, 28, 26, 0.35);
+  --shadow-tw-2xl: 0 32px 64px -32px rgba(28, 28, 26, 0.40);
+  --shadow-button: 0 0 #0000;
+  --shadow-button-hover: 0 0 #0000;
+
+  /* ── Radii: near-square ── */
+  --radius-label: 2px;
+  --radius-sm: 2px;
+  --radius-control: 2px;
+  --radius-input: 2px;
+  --radius-tile: 3px;
+  --radius-panel: 4px;
+  --radius-pill: 2px;
+  --radius-tw: 2px;
+  --radius-tw-md: 2px;
+  --radius-tw-lg: 2px;
+  --radius-tw-xl: 2px;
+  --radius-tw-2xl: 3px;
+  --radius-tw-3xl: 4px;
+
+  /* ── Type: one light sans voice, open tracking ── */
+  --font-display: 'Inter Tight';
+  --font-mono: 'Inter Tight';
+  --fw-medium: 400;
+  --fw-semibold: 500;
+  --fw-bold: 500;
+  --fw-extrabold: 500;
+  --fw-black: 500;
+  --tracking-tighter: 0em;
+  --tracking-tight: 0em;
+  --display-weight: 400;
+  --display-tracking: 0.05em;
+  --numeral-weight: 400;
+  --numeral-tracking: 0em;
+}
+
+/* Surfaces lose their blur entirely (a 0px backdrop-filter still costs a layer). */
+[data-skin="atelier"] .glass-l1,
+[data-skin="atelier"] .glass-l2,
+[data-skin="atelier"] .glass-l3 {
+  backdrop-filter: 0 0 #0000;
+  -webkit-backdrop-filter: 0 0 #0000;
+}
+[data-skin="atelier"] .glass-l1 .glass-l1,
+[data-skin="atelier"] .glass-l1 .glass-l2,
+[data-skin="atelier"] .glass-l2 .glass-l1,
+[data-skin="atelier"] .glass-l2 .glass-l2,
+[data-skin="atelier"] .glass-l3 .glass-l1,
+[data-skin="atelier"] .glass-l3 .glass-l2,
+[data-skin="atelier"] .glass-l3 .glass-l3 {
+  background: #FFFFFF !important;
+}
+[data-skin="atelier"] .glass-tile {
+  background: #FBFAF8;
+}
+
+/* Display voice (headlines, big numerals): light, open, never compressed. */
+[data-skin="atelier"] .font-syne,
+[data-skin="atelier"] .font-display {
+  font-weight: var(--display-weight);
+  letter-spacing: var(--display-tracking);
+}
+[data-skin="atelier"] .font-mono {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+/* Buttons: flat. The label carries the emphasis, so no lift or scale on hover. */
+[data-skin="atelier"] .btn-tactile:hover {
+  transform: 0 0 #0000;
+}
+[data-skin="atelier"] .card-hover-lift:hover {
+  transform: 0 0 #0000;
+}
+
+/* Skeleton shimmer tuned for paper */
+[data-skin="atelier"] .shimmer-bg {
+  background: linear-gradient(90deg, rgba(28, 28, 26, 0.04) 25%, rgba(28, 28, 26, 0.09) 37%, rgba(28, 28, 26, 0.04) 63%);
+  background-size: 400% 100%;
+}
+
+[data-skin="atelier"] ::selection {
+  background-color: #1C1C1A;
+  color: #FFFFFF;
+}
+
+/* Page titles: light, uppercase, open. Size and case carry the hierarchy, not weight. */
+[data-skin="atelier"] h1 {
+  font-weight: var(--display-weight);
+  letter-spacing: var(--display-tracking);
+  text-transform: uppercase;
+}

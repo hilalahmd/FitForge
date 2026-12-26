@@ -74,7 +74,7 @@ export default function LoginPage() {
           <span className="text-2xl font-black tracking-tight text-ink-950 font-syne group-hover:opacity-80 transition-opacity">
             FITFORGE
           </span>
-          <span className="text-ink-950 font-bold text-[10px] tracking-widest uppercase ml-2 border border-line px-2.5 py-0.5 rounded-full bg-white/70 hidden sm:block shadow-subtle">
+          <span className="text-ink-950 font-bold text-[10px] tracking-widest uppercase ml-2 border border-line px-2.5 py-0.5 rounded-pill bg-white/70 hidden sm:block shadow-subtle">
             MEMBER PORTAL
           </span>
         </Link>
@@ -121,7 +121,7 @@ export default function LoginPage() {
               return (
                 <div
                   key={i}
-                  className="inline-flex items-center gap-2 px-3.5 py-2 bg-white/70 backdrop-blur-md border border-line rounded-full shadow-subtle text-xs font-bold text-ink-700"
+                  className="inline-flex items-center gap-2 px-3.5 py-2 bg-white/70 backdrop-blur-md border border-line rounded-pill shadow-subtle text-xs font-bold text-ink-700"
                 >
                   <PlusChip />
                   <Icon size={14} className="text-ink-950" />
@@ -148,7 +148,7 @@ export default function LoginPage() {
             </div>
 
             {generalError && (
-              <div role="alert" className="mb-4 p-3.5 rounded-[16px] bg-[#B42318]/10 border border-[#B42318]/25 text-[#B42318] text-xs font-semibold flex items-center gap-2 animate-shake">
+              <div role="alert" className="mb-4 p-3.5 rounded-2xl bg-status-danger/10 border border-status-danger/25 text-status-danger text-xs font-semibold flex items-center gap-2 animate-shake">
                 <AlertCircle size={16} className="shrink-0" />
                 <span>{generalError}</span>
               </div>

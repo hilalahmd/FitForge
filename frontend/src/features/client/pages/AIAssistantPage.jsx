@@ -177,7 +177,7 @@ export default function AIAssistantPage() {
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
-        className="relative w-full h-full bg-white/95 backdrop-blur-2xl rounded-3xl border border-black/10 shadow-[0_20px_50px_rgba(0,0,0,0.06)] overflow-hidden flex flex-col md:flex-row"
+        className="relative w-full h-full bg-white/95 backdrop-blur-2xl rounded-3xl border border-black/10 shadow-hero overflow-hidden flex flex-col md:flex-row"
       >
         {/* Plan lock overlay (402 / no coaching plan) */}
         {locked && (
@@ -199,7 +199,7 @@ export default function AIAssistantPage() {
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
               onClick={() => navigate('/plans')}
-              className="px-8 py-3.5 bg-black hover:bg-neutral-800 text-white rounded-full text-sm font-bold shadow-lg transition-all cursor-pointer"
+              className="px-8 py-3.5 bg-black hover:bg-neutral-800 text-white rounded-pill text-sm font-bold shadow-lg transition-all cursor-pointer"
             >
               See plans
             </motion.button>
@@ -448,7 +448,7 @@ export default function AIAssistantPage() {
           {/* ── Input Area ── */}
           <div className="p-4 sm:p-6 bg-gradient-to-t from-white via-white/95 to-transparent absolute bottom-0 left-0 right-0 z-20">
             <div className="max-w-3xl mx-auto relative group">
-              <div className="relative flex items-center bg-white border border-black/15 rounded-full pr-2 pl-5 sm:pl-6 py-1.5 focus-within:border-black focus-within:ring-1 focus-within:ring-black shadow-[0_10px_35px_rgba(0,0,0,0.08)] transition-all">
+              <div className="relative flex items-center bg-white border border-black/15 rounded-pill pr-2 pl-5 sm:pl-6 py-1.5 focus-within:border-black focus-within:ring-1 focus-within:ring-black shadow-elevated transition-all">
                 <label htmlFor="ai-input" className="sr-only">Message FitForge AI</label>
                 <input
                   id="ai-input"
@@ -465,7 +465,7 @@ export default function AIAssistantPage() {
                   whileTap={{ scale: 0.92 }}
                   onClick={() => handleSendMessage(input)}
                   disabled={isLoading || !input.trim() || locked || remainingToday === 0}
-                  className="p-3 min-w-[42px] min-h-[42px] flex items-center justify-center bg-black hover:bg-neutral-800 disabled:bg-neutral-100 disabled:text-neutral-400 text-white rounded-full transition-all shadow-md disabled:shadow-none cursor-pointer shrink-0"
+                  className="p-3 min-w-[42px] min-h-[42px] flex items-center justify-center bg-black hover:bg-neutral-800 disabled:bg-neutral-100 disabled:text-neutral-400 text-white rounded-pill transition-all shadow-md disabled:shadow-none cursor-pointer shrink-0"
                   aria-label="Send message"
                 >
                   <ArrowUp size={18} strokeWidth={2.5} />

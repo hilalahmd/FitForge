@@ -11,7 +11,7 @@ export default function Skeleton({ className = '', rounded = 'rounded-xl', style
       aria-hidden="true"
       style={style}
       className={`
-        shimmer-bg border border-white/50 relative overflow-hidden
+        shimmer-bg border border-glass-border relative overflow-hidden
         ${rounded} ${className}
       `}
       {...props}
@@ -26,7 +26,7 @@ export default function Skeleton({ className = '', rounded = 'rounded-xl', style
  */
 export function SkeletonCard({ lines = 3, className = '' }) {
   return (
-    <div className={`glass-l2 p-6 rounded-[24px] space-y-4 ${className}`} aria-hidden="true">
+    <div className={`glass-l2 p-6 rounded-3xl space-y-4 ${className}`} aria-hidden="true">
       <Skeleton className="h-5 w-1/3 rounded-lg" />
       <div className="space-y-2.5">
         {Array.from({ length: lines }).map((_, i) => (
@@ -43,7 +43,7 @@ export function SkeletonCard({ lines = 3, className = '' }) {
  */
 export function SkeletonStat({ className = '' }) {
   return (
-    <div className={`glass-l2 p-6 rounded-[24px] space-y-3 ${className}`} aria-hidden="true">
+    <div className={`glass-l2 p-6 rounded-3xl space-y-3 ${className}`} aria-hidden="true">
       <div className="flex justify-between items-center">
         <Skeleton className="h-3 w-20 rounded-md" />
         <Skeleton className="h-4 w-4 rounded-full" />
@@ -77,7 +77,7 @@ export function SkeletonAvatar({ size = 48, className = '' }) {
  */
 export function SkeletonTable({ rows = 5, cols = 4, className = '' }) {
   return (
-    <div className={`glass-l2 p-6 rounded-[24px] space-y-4 ${className}`} aria-hidden="true">
+    <div className={`glass-l2 p-6 rounded-3xl space-y-4 ${className}`} aria-hidden="true">
       <div className="flex justify-between items-center pb-3 border-b border-black/10">
         <Skeleton className="h-4 w-1/4 rounded-md" />
         <Skeleton className="h-8 w-24 rounded-full" />

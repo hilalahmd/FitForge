@@ -254,7 +254,7 @@ export default function SchedulePage() {
                 <Video size={13} className="mr-1.5" aria-hidden="true" /> Join session
               </Button>
             ) : (
-              <span className="text-xs font-semibold text-ink-500 bg-black/5 px-2.5 py-1 rounded-full">
+              <span className="text-xs font-semibold text-ink-500 bg-black/5 px-2.5 py-1 rounded-pill">
                 Room opens in {countdown(new Date(slot.startTime).getTime() - JOIN_EARLY_MINUTES * 60000, now)}
               </span>
             )
@@ -419,7 +419,7 @@ export default function SchedulePage() {
                           {slot.capacity > 1 ? `Small group, up to ${slot.capacity} people · ${seatsLeft} ${seatsLeft === 1 ? 'seat' : 'seats'} left` : '1-on-1 session'}
                         </span>
                       </span>
-                      <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${isSelected ? 'bg-white/20 text-white' : 'bg-black/5 text-ink-700'}`}>
+                      <span className={`text-xs font-bold px-2 py-0.5 rounded-pill ${isSelected ? 'bg-white/20 text-white' : 'bg-black/5 text-ink-700'}`}>
                         {alreadyBooked ? 'Booked' : isSelected ? 'Selected' : 'Select'}
                       </span>
                     </button>

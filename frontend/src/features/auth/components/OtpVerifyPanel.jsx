@@ -83,7 +83,7 @@ export default function OtpVerifyPanel({
       </fieldset>
 
       {notice && (
-        <p className="text-xs text-center text-[#067647] font-semibold" role="status">
+        <p className="text-xs text-center text-status-success font-semibold" role="status">
           {notice}
         </p>
       )}

@@ -37,7 +37,7 @@ export default function RestTimerPill({ initialSeconds = 60, onComplete, onClose
       initial={{ opacity: 0, y: 30, scale: 0.95 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 30, scale: 0.95 }}
-      className="fixed bottom-6 right-6 z-50 flex items-center gap-3 bg-black text-white px-5 py-3 rounded-full shadow-2xl border border-zinc-800"
+      className="fixed bottom-6 right-6 z-50 flex items-center gap-3 bg-black text-white px-5 py-3 rounded-pill shadow-2xl border border-zinc-800"
     >
       <Timer size={16} className="text-zinc-400 animate-pulse" />
 
@@ -58,7 +58,7 @@ export default function RestTimerPill({ initialSeconds = 60, onComplete, onClose
       <button
         type="button"
         onClick={() => addTime(30)}
-        className="px-2 py-0.5 text-[10px] font-bold bg-zinc-800 hover:bg-zinc-700 text-white rounded-full transition-colors flex items-center gap-0.5 cursor-pointer"
+        className="px-2 py-0.5 text-[10px] font-bold bg-zinc-800 hover:bg-zinc-700 text-white rounded-pill transition-colors flex items-center gap-0.5 cursor-pointer"
         title="Add 30 seconds"
       >
         <Plus size={10} /> 30s

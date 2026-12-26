@@ -147,6 +147,12 @@ Legend: fixed (test) · fixed, frontend in Phase 2 · not reproducible (reason) 
   - npm audit: 0 / 0 / 0 (backend, frontend, e2e).
 - Known leftover: axe flags the footer's giant decorative "FITFORGE" word for contrast. It is `aria-hidden` decoration and is kept as a design choice.
 
+## After the upgrade: atelier theme (branch `feature/atelier-theme`, 2026-12-26)
+- Client-facing pages (public, sign-in, client app) take a new skin: warm paper canvas, light type, hairline borders, square corners. The coach and staff workspace is unchanged. See `DESIGN_SYSTEM.md` section 7.
+- Hardcoded colours, radii and shadows in the client-facing files were moved to token utilities (about 60 files); the landing hero was recomposed.
+- Checked: frontend lint 0 errors, build passes; every client-facing page at 390, 768 and 1440 px with no overflow or failed calls; axe-core finds only the decorative footer word; visitor and client journeys pass.
+- **Bug fixed (backend):** browsers could not open the realtime connection. Express and Socket.IO both answered `/socket.io` long-polling requests and Express's 404 won, so live chat updates, live notifications and video signalling never connected from a browser (the tests used the WebSocket transport, which was not affected). `backend/httpServer.js` now registers Express before Socket.IO attaches; `socket.test.js` has a long-polling test. Backend tests: 98 passing.
+
 ## Owner actions (need you, outside the repo)
 - O1. Rotate the MongoDB Atlas database user password (it is in git history on `origin/main`); consider rewriting history or making the repo private. Also rotate the old Gmail app password from that commit if still valid.
 - O2. Add to the production API env: `BANK_ENCRYPTION_KEY` (32 bytes, `openssl rand -hex 32`), `RAZORPAY_WEBHOOK_SECRET`, `CORS_ORIGINS`, and check `JWT_SECRET` is 32+ random characters and `EMAIL_USER`/`EMAIL_PASS` are set. Startup now fails without them (`config/env.js`). Local `backend/.env` also needs `BANK_ENCRYPTION_KEY`.

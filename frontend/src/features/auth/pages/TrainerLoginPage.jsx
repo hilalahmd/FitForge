@@ -44,7 +44,7 @@ export default function TrainerLoginPage() {
           <span className="text-2xl font-black tracking-tight text-ink-950 font-syne group-hover:opacity-80 transition-opacity">
             FITFORGE
           </span>
-          <span className="text-ink-950 font-bold text-[10px] tracking-widest uppercase ml-2 border border-line px-2.5 py-0.5 rounded-full bg-white/70 hidden sm:block shadow-sm">
+          <span className="text-ink-950 font-bold text-[10px] tracking-widest uppercase ml-2 border border-line px-2.5 py-0.5 rounded-pill bg-white/70 hidden sm:block shadow-sm">
             COACH TERMINAL
           </span>
         </Link>
@@ -91,7 +91,7 @@ export default function TrainerLoginPage() {
               return (
                 <div
                   key={i}
-                  className="inline-flex items-center gap-2 px-3.5 py-2 bg-white/70 backdrop-blur-md border border-line rounded-full shadow-sm text-xs font-bold text-ink-700"
+                  className="inline-flex items-center gap-2 px-3.5 py-2 bg-white/70 backdrop-blur-md border border-line rounded-pill shadow-sm text-xs font-bold text-ink-700"
                 >
                   <PlusChip />
                   <Icon size={14} className="text-ink-950" />

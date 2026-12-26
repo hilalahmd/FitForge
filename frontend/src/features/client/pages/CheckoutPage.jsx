@@ -212,7 +212,7 @@ export default function CheckoutPage() {
           callout={plan === 'personal_training'
             ? 'Personal Training is sold by personal trainers only. Pick the trainer you want to work with.'
             : 'Pick the coach you want for your Wellness plan.'}
-          action={<span className="text-xs font-bold px-3 py-1 rounded-full bg-ink-950 text-white">STEP 1 / 2</span>}
+          action={<span className="text-xs font-bold px-3 py-1 rounded-pill bg-ink-950 text-white">STEP 1 / 2</span>}
         />
 
         {trainersState.loading ? (
@@ -248,7 +248,7 @@ export default function CheckoutPage() {
                   className={`relative text-left p-6 rounded-panel transition-all cursor-pointer border ${
                     isSelected
                       ? 'glass-l2 border-ink-950 shadow-card'
-                      : 'glass-l1 border-white/60 hover:border-black/20 hover:bg-white/80'
+                      : 'glass-l1 border-glass-border hover:border-black/20 hover:bg-white/80'
                   }`}
                 >
                   {isSelected && (
@@ -277,7 +277,7 @@ export default function CheckoutPage() {
                   {trainer.specialties?.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
                       {trainer.specialties.slice(0, 3).map((s) => (
-                        <span key={s} className="text-xs font-medium text-ink-700 bg-black/5 px-2.5 py-0.5 rounded-full">{s}</span>
+                        <span key={s} className="text-xs font-medium text-ink-700 bg-black/5 px-2.5 py-0.5 rounded-pill">{s}</span>
                       ))}
                     </div>
                   )}
@@ -318,7 +318,7 @@ export default function CheckoutPage() {
         eyebrow="PAYMENT CHECKOUT"
         title="Complete your order"
         callout="Payments are processed securely by Razorpay."
-        action={<span className="text-xs font-bold px-3 py-1 rounded-full bg-ink-950 text-white">STEP 2 / 2</span>}
+        action={<span className="text-xs font-bold px-3 py-1 rounded-pill bg-ink-950 text-white">STEP 2 / 2</span>}
       />
 
       {verifyFailed && (

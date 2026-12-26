@@ -10,10 +10,10 @@ export default function ClientAppLayout() {
   const hideFab = /^\/dashboard\/(ai|chat|video)(\/|$)/.test(location.pathname)
 
   return (
-    <div className="flex flex-col min-h-[100dvh] h-[100dvh] overflow-hidden text-[#0B0B0C] font-sans selection:bg-[#0B0B0C] selection:text-white relative bg-canvas">
+    <div className="flex flex-col min-h-[100dvh] h-[100dvh] overflow-hidden text-ink-950 font-sans selection:bg-ink-950 selection:text-white relative bg-canvas">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 z-[999] px-4 py-2 bg-[#0B0B0C] text-white rounded-full text-xs font-bold uppercase tracking-wider shadow-lg"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 z-[999] px-4 py-2 bg-ink-950 text-white rounded-pill text-xs font-bold uppercase tracking-wider shadow-lg"
       >
         Skip to content
       </a>
@@ -27,7 +27,7 @@ export default function ClientAppLayout() {
           <div 
             className="absolute inset-0 pointer-events-none z-10"
             style={{
-              background: 'linear-gradient(to right, #c9c9cd 0%, rgba(201,201,205,0.92) 44%, rgba(201,201,205,0.3) 78%, rgba(201,201,205,0.6) 100%)'
+              background: 'linear-gradient(to right, rgb(var(--canvas-scrim-rgb)) 0%, rgb(var(--canvas-scrim-rgb) / 0.92) 44%, rgb(var(--canvas-scrim-rgb) / 0.3) 78%, rgb(var(--canvas-scrim-rgb) / 0.6) 100%)'
             }}
           />
           <div className="h-[75%] sm:h-[85%] lg:h-[92%] w-auto max-w-[56%] flex items-end justify-end pr-2 md:pr-8 pointer-events-none">
@@ -63,7 +63,7 @@ export default function ClientAppLayout() {
       <Link
         to="/dashboard/ai"
         aria-label="Ask FitForge AI"
-        className="fixed bottom-6 right-6 z-fab flex items-center justify-center w-14 h-14 rounded-full bg-[#0B0B0C] text-white shadow-[0_12px_32px_rgba(11,11,12,0.3)] hover:scale-105 active:scale-95 transition-all duration-200 group"
+        className="fixed bottom-6 right-6 z-fab flex items-center justify-center w-14 h-14 rounded-full bg-ink-950 text-white shadow-elevated hover:scale-105 active:scale-95 transition-all duration-200 group"
         title="Ask FitForge AI"
       >
         <div className="absolute inset-0 rounded-full bg-black motion-safe:animate-ping opacity-15 pointer-events-none" aria-hidden="true" />

@@ -162,7 +162,7 @@ export default function TrainerPublicProfilePage() {
         <Card variant="l2" padding="none" className="overflow-hidden mb-8">
           <div className="h-40 sm:h-48 w-full bg-ink-950 relative">
             <div className="absolute top-4 right-4">
-              <span className="px-3 py-1 bg-white/90 backdrop-blur-md rounded-full text-xs font-bold text-ink-950 flex items-center gap-1.5 shadow-sm">
+              <span className="px-3 py-1 bg-white/90 backdrop-blur-md rounded-pill text-xs font-bold text-ink-950 flex items-center gap-1.5 shadow-sm">
                 {t.rating != null ? (
                   <>
                     <Star size={13} className="fill-ink-950 text-ink-950" aria-hidden="true" />
@@ -235,7 +235,7 @@ export default function TrainerPublicProfilePage() {
                       <span className="text-xs font-bold uppercase tracking-widest text-ink-500 block mb-2 font-mono">Specialties</span>
                       <div className="flex flex-wrap items-center gap-2">
                         {t.specialties.map(tag => (
-                          <span key={tag} className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/80 border border-line rounded-full text-xs font-semibold text-ink-700">
+                          <span key={tag} className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/80 border border-line rounded-pill text-xs font-semibold text-ink-700">
                             <PlusChip />
                             {tag}
                           </span>
@@ -262,7 +262,7 @@ export default function TrainerPublicProfilePage() {
               {canReview && (
                 <form onSubmit={submitReview} className="glass-tile rounded-tile p-4 space-y-3 mb-6">
                   <fieldset>
-                    <legend className="text-[12px] font-bold uppercase tracking-[0.16em] text-[#55595F] mb-2">Your rating</legend>
+                    <legend className="text-[12px] font-bold uppercase tracking-[0.16em] text-ink-500 mb-2">Your rating</legend>
                     <div className="flex items-center gap-1">
                       {[1, 2, 3, 4, 5].map(n => (
                         <label key={n} className="cursor-pointer p-1">
@@ -292,7 +292,7 @@ export default function TrainerPublicProfilePage() {
                     onChange={(e) => setComment(e.target.value)}
                     placeholder={`How has training with ${t.name?.split(' ')[0] || 'this coach'} gone?`}
                   />
-                  {reviewError && <p role="alert" className="text-sm text-[#B42318]">{reviewError}</p>}
+                  {reviewError && <p role="alert" className="text-sm text-status-danger">{reviewError}</p>}
                   <div className="flex justify-end">
                     <Button type="submit" size="sm" loading={submitting} disabled={submitting}>Post Review</Button>
                   </div>

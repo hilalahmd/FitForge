@@ -35,7 +35,7 @@ function AnimatedNumber({ target, duration = 1200 }) {
 }
 
 // ─── Macro Progress Bar (Monochrome Greyscale Ramp) ──────────────────────────
-function MacroBar({ label, current, target, color = '#0B0B0C', delay = 0 }) {
+function MacroBar({ label, current, target, color = 'var(--ink-950)', delay = 0 }) {
   const pct = target > 0 ? Math.min((current / target) * 100, 100) : 0
   const [animated, setAnimated] = useState(false)
   useEffect(() => { const t = setTimeout(() => setAnimated(true), delay); return () => clearTimeout(t) }, [delay])
@@ -116,7 +116,7 @@ function WaterSection({ intake, goal, onSetIntake, onSetGoal, disabled }) {
       <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden opacity-20" aria-hidden="true">
         <svg viewBox="0 0 100 240" className="absolute bottom-0 left-0 w-full h-full" preserveAspectRatio="none">
           <g style={{ transform: `translateY(${fillY}px)`, transition: 'transform 1.2s cubic-bezier(0.34,1.56,0.64,1)' }}>
-            <path d="M -20 8 Q 15 -6, 50 8 T 120 8 L 120 260 L -20 260 Z" fill="#0B0B0C">
+            <path d="M -20 8 Q 15 -6, 50 8 T 120 8 L 120 260 L -20 260 Z" fill="var(--ink-950)">
               <animate attributeName="d"
                 values="M -20 8 Q 15 -6, 50 8 T 120 8 L 120 260 L -20 260 Z;M -20 8 Q 15 18, 50 8 T 120 8 L 120 260 L -20 260 Z;M -20 8 Q 15 -6, 50 8 T 120 8 L 120 260 L -20 260 Z"
                 dur="6s" repeatCount="indefinite" />
@@ -135,11 +135,11 @@ function WaterSection({ intake, goal, onSetIntake, onSetGoal, disabled }) {
             <h2 className="text-2xl font-black text-ink-950 font-syne uppercase tracking-tight">Water Intake</h2>
           </div>
           {goalReached ? (
-            <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-3 py-1.5 rounded-full bg-status-success/10 text-status-success border border-status-success/30">
+            <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-3 py-1.5 rounded-pill bg-status-success/10 text-status-success border border-status-success/30">
               <CheckCircle2 size={13} aria-hidden="true" /> Target Met!
             </span>
           ) : (
-            <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-3 py-1.5 rounded-full bg-ink-950 text-white font-mono">
+            <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-3 py-1.5 rounded-pill bg-ink-950 text-white font-mono">
               {Math.round(percentage)}% LOGGED
             </span>
           )}
@@ -156,9 +156,9 @@ function WaterSection({ intake, goal, onSetIntake, onSetGoal, disabled }) {
                   <path d="M22 5 L22 12 Q10 16 10 28 L10 88 Q10 95 20 95 L40 95 Q50 95 50 88 L50 28 Q50 16 38 12 L38 5 Z" />
                 </clipPath>
                 <g clipPath="url(#bottleClip)" style={{ transform: `translateY(${100 - percentage}%)`, transition: 'transform 1.2s cubic-bezier(0.34,1.56,0.64,1)' }}>
-                  <rect x="0" y="0" width="60" height="110" fill="#0B0B0C" />
+                  <rect x="0" y="0" width="60" height="110" fill="var(--ink-950)" />
                 </g>
-                <rect x="23" y="2" width="14" height="6" rx="2" fill="#0B0B0C" />
+                <rect x="23" y="2" width="14" height="6" rx="2" fill="var(--ink-950)" />
               </svg>
             </div>
             <div className="text-center font-mono">
@@ -178,7 +178,7 @@ function WaterSection({ intake, goal, onSetIntake, onSetGoal, disabled }) {
                     className="w-24 px-3 py-1.5 rounded-lg text-xs font-bold text-ink-950 bg-white border border-line focus:outline-none" autoFocus />
                   <Button size="sm" variant="primary" onClick={saveGoal}>Save</Button>
                   <button type="button" onClick={() => setIsEditingGoal(false)} className="text-xs text-ink-500 hover:text-ink-950">Cancel</button>
-                  {goalError && <span className="w-full text-[11px] font-semibold text-[#B42318]" role="alert">{goalError}</span>}
+                  {goalError && <span className="w-full text-[11px] font-semibold text-status-danger" role="alert">{goalError}</span>}
                 </div>
               ) : (
                 <>
@@ -204,7 +204,7 @@ function WaterSection({ intake, goal, onSetIntake, onSetGoal, disabled }) {
                     type="button"
                     disabled={disabled}
                     onClick={() => addWater(amount)}
-                    className="px-4 py-2 rounded-full text-xs font-bold text-ink-700 hover:text-ink-950 bg-white/70 hover:bg-white border border-line shadow-sm transition-all cursor-pointer font-mono disabled:opacity-40"
+                    className="px-4 py-2 rounded-pill text-xs font-bold text-ink-700 hover:text-ink-950 bg-white/70 hover:bg-white border border-line shadow-sm transition-all cursor-pointer font-mono disabled:opacity-40"
                   >
                     +{amount}ml
                   </button>
@@ -223,7 +223,7 @@ function WaterSection({ intake, goal, onSetIntake, onSetGoal, disabled }) {
                 disabled={disabled}
                 onChange={e => setCustomAmount(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && handleAddCustom()}
-                className="w-28 px-4 py-2 rounded-full text-xs text-ink-950 bg-white border border-line focus:outline-none font-mono"
+                className="w-28 px-4 py-2 rounded-pill text-xs text-ink-950 bg-white border border-line focus:outline-none font-mono"
               />
               <Button size="sm" variant="primary" onClick={handleAddCustom} disabled={!customAmount || disabled}>
                 <Plus size={13} aria-hidden="true" /> Add
@@ -390,12 +390,12 @@ export default function NutritionTrackerPage() {
         </div>
 
         {/* Date Selector */}
-        <div className="flex items-center gap-1 self-start sm:self-auto rounded-full p-1 bg-white/70 border border-line shadow-sm">
+        <div className="flex items-center gap-1 self-start sm:self-auto rounded-pill p-1 bg-white/70 border border-line shadow-sm">
           <button
             type="button"
             onClick={() => changeDate(addDays(date, -1))}
             aria-label="Previous day"
-            className="w-8 h-8 flex items-center justify-center rounded-full text-ink-500 hover:text-ink-950 hover:bg-black/5 transition-all cursor-pointer"
+            className="w-8 h-8 flex items-center justify-center rounded-pill text-ink-500 hover:text-ink-950 hover:bg-black/5 transition-all cursor-pointer"
           >
             <ChevronLeft size={16} aria-hidden="true" />
           </button>
@@ -407,7 +407,7 @@ export default function NutritionTrackerPage() {
             onClick={() => changeDate(addDays(date, 1))}
             disabled={!canGoNext}
             aria-label="Next day"
-            className="w-8 h-8 flex items-center justify-center rounded-full text-ink-500 hover:text-ink-950 hover:bg-black/5 transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+            className="w-8 h-8 flex items-center justify-center rounded-pill text-ink-500 hover:text-ink-950 hover:bg-black/5 transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
           >
             <ChevronRight size={16} aria-hidden="true" />
           </button>
@@ -423,7 +423,7 @@ export default function NutritionTrackerPage() {
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-mono">
+                <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-pill font-mono">
                   Coach plan active
                 </span>
                 <span className="text-xs font-black text-black font-syne">{plan.title}</span>
@@ -450,13 +450,13 @@ export default function NutritionTrackerPage() {
 
       {loading ? (
         <div className="space-y-6" aria-busy="true" aria-label="Loading nutrition log">
-          <Skeleton className="h-64 w-full rounded-[24px]" />
+          <Skeleton className="h-64 w-full rounded-3xl" />
           <SkeletonCard lines={4} />
           <SkeletonCard lines={6} />
         </div>
       ) : loadError ? (
         <Card variant="glass-l2" className="p-8 text-center space-y-4" role="alert">
-          <AlertCircle size={28} className="mx-auto text-[#B42318]" aria-hidden="true" />
+          <AlertCircle size={28} className="mx-auto text-status-danger" aria-hidden="true" />
           <p className="text-sm font-semibold text-ink-950">{loadError}</p>
           <Button variant="primary" onClick={retry}>Retry</Button>
         </Card>
@@ -471,7 +471,7 @@ export default function NutritionTrackerPage() {
                   <svg className="w-full h-full -rotate-90" viewBox="0 0 192 192" role="img"
                     aria-label={targets.calories ? `Calories: ${totals.calories} of ${targets.calories}` : `Calories: ${totals.calories}`}>
                     <circle cx="96" cy="96" r={R} strokeWidth="12" fill="none" stroke="rgba(11,11,12,0.08)" />
-                    <circle cx="96" cy="96" r={R} strokeWidth="12" fill="none" stroke="#0B0B0C"
+                    <circle cx="96" cy="96" r={R} strokeWidth="12" fill="none" stroke="var(--ink-950)"
                       strokeDasharray={CIRC} strokeDashoffset={dashOffset} strokeLinecap="round"
                       style={{ transition: 'stroke-dashoffset 1.4s cubic-bezier(0.22,1,0.36,1)' }} />
                   </svg>
@@ -481,7 +481,7 @@ export default function NutritionTrackerPage() {
                     </span>
                     <span className="text-[10px] text-ink-500 font-bold uppercase tracking-widest mt-1">kcal consumed</span>
                     {targets.calories > 0 && (
-                      <span className="text-xs font-bold mt-1 px-2.5 py-0.5 rounded-full bg-ink-950 text-white">
+                      <span className="text-xs font-bold mt-1 px-2.5 py-0.5 rounded-pill bg-ink-950 text-white">
                         {calPct}%
                       </span>
                     )}
@@ -509,9 +509,9 @@ export default function NutritionTrackerPage() {
                   <MacroPill label="Fat" value={totals.fat} />
                 </div>
 
-                <MacroBar label="Protein" current={totals.protein} target={targets.protein} color="#0B0B0C" delay={100} />
-                <MacroBar label="Carbohydrates" current={totals.carbs} target={targets.carbs} color="#55595F" delay={200} />
-                <MacroBar label="Fat" current={totals.fat} target={targets.fat} color="#9EA3A9" delay={300} />
+                <MacroBar label="Protein" current={totals.protein} target={targets.protein} color="var(--ink-950)" delay={100} />
+                <MacroBar label="Carbohydrates" current={totals.carbs} target={targets.carbs} color="var(--ink-500)" delay={200} />
+                <MacroBar label="Fat" current={totals.fat} target={targets.fat} color="var(--ink-300)" delay={300} />
               </div>
             </div>
           </Card>
@@ -560,7 +560,7 @@ export default function NutritionTrackerPage() {
                     </div>
                     <div className="flex items-center gap-3">
                       {mealCalories > 0 && (
-                        <span className="text-xs font-bold font-mono px-3 py-1 rounded-full bg-ink-950 text-white">
+                        <span className="text-xs font-bold font-mono px-3 py-1 rounded-pill bg-ink-950 text-white">
                           {Math.round(mealCalories)} kcal
                         </span>
                       )}
@@ -596,7 +596,7 @@ export default function NutritionTrackerPage() {
                                 onClick={() => handleRemoveItem(index, item)}
                                 disabled={removingId === item._id}
                                 aria-label={`Remove ${item.name} from ${meal.name}`}
-                                className="p-1.5 rounded-lg text-ink-500 hover:text-[#B42318] hover:bg-red-50 transition-colors cursor-pointer disabled:opacity-40"
+                                className="p-1.5 rounded-lg text-ink-500 hover:text-status-danger hover:bg-red-50 transition-colors cursor-pointer disabled:opacity-40"
                               >
                                 <Trash2 size={13} aria-hidden="true" />
                               </button>
@@ -652,7 +652,7 @@ export default function NutritionTrackerPage() {
               onChange={e => setForm(f => ({ ...f, fat: e.target.value }))} />
           </div>
 
-          {formError && <p className="text-xs font-semibold text-[#B42318]" role="alert">{formError}</p>}
+          {formError && <p className="text-xs font-semibold text-status-danger" role="alert">{formError}</p>}
 
           <div className="pt-3 flex justify-end gap-3 border-t border-line">
             <Button variant="secondary" type="button" onClick={() => setModalOpen(false)}>

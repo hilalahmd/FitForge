@@ -30,14 +30,14 @@ function RemoteVideo({ stream, label }) {
   return (
     <>
       <video ref={ref} autoPlay playsInline className="w-full h-full object-cover" aria-label={`Video of ${label}`} />
-      <div className="absolute bottom-4 left-4 bg-black/60 px-3 py-1 rounded-full text-xs font-semibold text-white">{label}</div>
+      <div className="absolute bottom-4 left-4 bg-black/60 px-3 py-1 rounded-pill text-xs font-semibold text-white">{label}</div>
     </>
   )
 }
 
 function DarkScreen({ children }) {
   return (
-    <div className="min-h-dvh w-full bg-[#0B0B0C] flex flex-col items-center justify-center text-center px-6 text-gray-300">
+    <div className="min-h-dvh w-full bg-ink-950 flex flex-col items-center justify-center text-center px-6 text-gray-300">
       {children}
     </div>
   )
@@ -409,7 +409,7 @@ export default function GroupSessionPage() {
   // A. Lobby
   if (!inCall) {
     return (
-      <div className="min-h-dvh w-full bg-[#0B0B0C] flex flex-col items-center justify-center px-6 py-10">
+      <div className="min-h-dvh w-full bg-ink-950 flex flex-col items-center justify-center px-6 py-10">
         <div className="max-w-md w-full text-center space-y-6">
           <h1 className="text-3xl font-black text-white">Ready to join?</h1>
           <p className="text-gray-400 text-sm">
@@ -424,7 +424,7 @@ export default function GroupSessionPage() {
             </div>
           )}
 
-          <div className="relative aspect-video bg-[#141517] rounded-2xl overflow-hidden border border-white/10 shadow-2xl">
+          <div className="relative aspect-video bg-ink-950 rounded-2xl overflow-hidden border border-white/10 shadow-2xl">
             <video ref={localVideoRef} autoPlay playsInline muted className="w-full h-full object-cover scale-x-[-1]" aria-label="Your camera preview" />
             {(isVideoOff || mediaState === 'failed') && (
               <div className="absolute inset-0 flex items-center justify-center bg-black/90 text-gray-400 text-xs tracking-widest uppercase">
@@ -463,23 +463,23 @@ export default function GroupSessionPage() {
   const sessionOver = endsAt && now > new Date(endsAt).getTime()
 
   return (
-    <div className="min-h-dvh w-full bg-[#0B0B0C] flex flex-col p-4 sm:p-6 overflow-y-auto overflow-x-hidden">
+    <div className="min-h-dvh w-full bg-ink-950 flex flex-col p-4 sm:p-6 overflow-y-auto overflow-x-hidden">
       <div className="max-w-6xl mx-auto w-full flex items-center justify-between text-xs text-gray-400 mb-3">
         <span>{peerEntries.length + 1} in session</span>
         {endsAt && <span>{sessionOver ? 'The scheduled time is over' : `Ends at ${formatTime(endsAt, tz)}`}</span>}
       </div>
 
       <div className="flex-1 grid gap-4 grid-cols-1 lg:grid-cols-2 max-w-6xl mx-auto w-full">
-        <div className="relative bg-[#141517] border border-white/5 rounded-2xl overflow-hidden aspect-video">
+        <div className="relative bg-ink-950 border border-white/5 rounded-2xl overflow-hidden aspect-video">
           <video ref={localVideoRef} autoPlay playsInline muted className="w-full h-full object-cover scale-x-[-1]" aria-label="Your camera" />
           {(isVideoOff || mediaState === 'failed') && (
             <div className="absolute inset-0 flex items-center justify-center bg-black/90 text-gray-400 text-xs tracking-widest uppercase">Camera off</div>
           )}
-          <div className="absolute bottom-4 left-4 bg-black/60 px-3 py-1 rounded-full text-xs font-semibold text-white">You ({user?.name})</div>
+          <div className="absolute bottom-4 left-4 bg-black/60 px-3 py-1 rounded-pill text-xs font-semibold text-white">You ({user?.name})</div>
         </div>
 
         {peerEntries.length === 0 && (
-          <div className="bg-[#141517] border border-white/5 rounded-2xl flex flex-col items-center justify-center aspect-video text-sm" role="status">
+          <div className="bg-ink-950 border border-white/5 rounded-2xl flex flex-col items-center justify-center aspect-video text-sm" role="status">
             <Loader2 size={32} className="animate-spin text-gray-600 mb-3" aria-hidden="true" />
             <span className="text-gray-400 font-medium">
               {isCoach ? 'Waiting for your clients to join…' : 'Waiting for your trainer to join…'}
@@ -488,7 +488,7 @@ export default function GroupSessionPage() {
         )}
 
         {peerEntries.map(([peerUserId, peer]) => (
-          <div key={peerUserId} className="relative bg-[#141517] border border-white/5 rounded-2xl overflow-hidden aspect-video flex items-center justify-center">
+          <div key={peerUserId} className="relative bg-ink-950 border border-white/5 rounded-2xl overflow-hidden aspect-video flex items-center justify-center">
             {peer.stream ? (
               <RemoteVideo stream={peer.stream} label={peer.userName || 'Participant'} />
             ) : (
@@ -521,7 +521,7 @@ export default function GroupSessionPage() {
               <MessageSquare size={22} aria-hidden="true" />
             </button>
             {showChatMenu && chatTargets.length > 1 && (
-              <div className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 w-52 bg-[#141517] border border-white/10 rounded-xl shadow-2xl overflow-hidden z-50">
+              <div className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 w-52 bg-ink-950 border border-white/10 rounded-xl shadow-2xl overflow-hidden z-50">
                 <div className="px-3 py-2 border-b border-white/5 text-xs font-semibold text-gray-400">Message (opens a new tab)</div>
                 {chatTargets.map(([pId, p]) => (
                   <button key={pId} type="button" onClick={() => openChat(pId)} className="w-full text-left px-4 py-2.5 text-sm text-gray-200 hover:bg-white/5 truncate">
@@ -533,7 +533,7 @@ export default function GroupSessionPage() {
           </div>
         )}
 
-        <button type="button" onClick={leave} className="p-3.5 rounded-full bg-[#B42318] hover:bg-[#912015] text-white shadow-lg transition-all" aria-label="Leave session">
+        <button type="button" onClick={leave} className="p-3.5 rounded-full bg-status-danger hover:bg-[#912015] text-white shadow-lg transition-all" aria-label="Leave session">
           <PhoneOff size={22} aria-hidden="true" />
         </button>
       </div>

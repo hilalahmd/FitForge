@@ -1,3 +1,8 @@
+// Neutral palettes read their channels from CSS variables (tokens.css), so a
+// skin can re-tint them. The defaults are Tailwind's own values.
+const SHADES = ['50', '100', '200', '300', '400', '500', '600', '700', '800', '900', '950']
+const palette = (name) => Object.fromEntries(SHADES.map(s => [s, `rgb(var(--${name}-${s}) / <alpha-value>)`]))
+
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: ['class', '[data-theme="dark"]'],
@@ -13,12 +18,18 @@ export default {
         ink: {
           950: 'rgb(var(--ink-950-rgb) / <alpha-value>)',
           700: 'rgb(var(--ink-700-rgb) / <alpha-value>)',
+          600: 'rgb(var(--ink-600-rgb) / <alpha-value>)',
           500: 'rgb(var(--ink-500-rgb) / <alpha-value>)',
           400: 'rgb(var(--ink-400-rgb) / <alpha-value>)',
           300: 'rgb(var(--ink-300-rgb) / <alpha-value>)',
           100: 'rgb(var(--ink-100-rgb) / <alpha-value>)',
         },
         headline: 'rgb(var(--headline-rgb) / <alpha-value>)',
+        gray: palette('gray'),
+        zinc: palette('zinc'),
+        neutral: palette('neutral'),
+        // Display type set straight on the canvas (white on studio grey, ink on paper)
+        'on-canvas': 'var(--on-canvas-display)',
         label: 'var(--label-bg)',
         // Hairline divider / border token (border-line, bg-line, divide-line)
         line: 'var(--glass-line)',
@@ -57,9 +68,21 @@ export default {
       fontFamily: {
         sans: ['"Inter Tight"', 'Inter', 'system-ui', 'sans-serif'],
         editorial: ['"Inter Tight"', 'sans-serif'],
-        syne: ['Syne', 'sans-serif'],
-        // Display numerals / wordmark voice (DESIGN_SYSTEM.md section 2)
-        display: ['Syne', '"Inter Tight"', 'sans-serif'],
+        // Display numerals / wordmark voice (DESIGN_SYSTEM.md section 2). Skins set --font-display.
+        syne: ['var(--font-display)', '"Inter Tight"', 'sans-serif'],
+        display: ['var(--font-display)', '"Inter Tight"', 'sans-serif'],
+        mono: ['var(--font-mono)', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace'],
+      },
+      fontWeight: {
+        medium: 'var(--fw-medium)',
+        semibold: 'var(--fw-semibold)',
+        bold: 'var(--fw-bold)',
+        extrabold: 'var(--fw-extrabold)',
+        black: 'var(--fw-black)',
+      },
+      letterSpacing: {
+        tighter: 'var(--tracking-tighter)',
+        tight: 'var(--tracking-tight)',
       },
       fontSize: {
         'display-xl': ['clamp(38px, 5.5vw, 76px)', { lineHeight: '0.92', letterSpacing: '-0.04em' }],
@@ -70,6 +93,14 @@ export default {
       },
       borderRadius: {
         xs: '2px',
+        DEFAULT: 'var(--radius-tw)',
+        md: 'var(--radius-tw-md)',
+        lg: 'var(--radius-tw-lg)',
+        xl: 'var(--radius-tw-xl)',
+        '2xl': 'var(--radius-tw-2xl)',
+        '3xl': 'var(--radius-tw-3xl)',
+        // Pill-shaped controls. Circles (avatars, dots) keep rounded-full.
+        pill: 'var(--radius-pill)',
         label: 'var(--radius-label)',
         sm: 'var(--radius-sm)',
         control: 'var(--radius-control)',
@@ -80,6 +111,14 @@ export default {
       boxShadow: {
         '2xs': '0 1px 0 rgba(11, 11, 12, 0.05)',
         xs: '0 1px 2px 0 rgba(11, 11, 12, 0.06)',
+        sm: 'var(--shadow-tw-sm)',
+        DEFAULT: 'var(--shadow-tw)',
+        md: 'var(--shadow-tw-md)',
+        lg: 'var(--shadow-tw-lg)',
+        xl: 'var(--shadow-tw-xl)',
+        '2xl': 'var(--shadow-tw-2xl)',
+        button: 'var(--shadow-button)',
+        'button-hover': 'var(--shadow-button-hover)',
         subtle: 'var(--shadow-subtle)',
         card: 'var(--shadow-card)',
         hover: 'var(--shadow-hover)',

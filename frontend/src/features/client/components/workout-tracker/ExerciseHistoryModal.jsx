@@ -334,14 +334,14 @@ export default function ExerciseHistoryModal({
                               {formatDate(session.date)}
                             </span>
                             {relativeTime && (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-zinc-100 text-zinc-600">
+                              <span className="px-2 py-0.5 rounded-pill text-[10px] font-bold bg-zinc-100 text-zinc-600">
                                 {relativeTime}
                               </span>
                             )}
                           </div>
 
                           {weightOverload ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-pill text-[10px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200">
                               <Flame size={11} className="text-amber-500" />
                               +{weightOverload} kg PR Overload
                             </span>

@@ -27,10 +27,10 @@ export function EditorialHeadline({
   ...props
 }) {
   const sizes = {
-    xl: 'text-[clamp(2.75rem,7vw,7rem)] leading-[0.92] tracking-[-0.04em]',
-    lg: 'text-[clamp(2.25rem,4.5vw,4.5rem)] leading-[0.96] tracking-[-0.035em]',
-    md: 'text-[clamp(1.5rem,2.5vw,2.5rem)] leading-[1.0] tracking-[-0.03em]',
-    sm: 'text-xl sm:text-2xl leading-[1.1] tracking-[-0.02em]',
+    xl: 'text-[clamp(2.75rem,7vw,7rem)] leading-[0.92] tracking-tighter',
+    lg: 'text-[clamp(2.25rem,4.5vw,4.5rem)] leading-[0.96] tracking-tighter',
+    md: 'text-[clamp(1.5rem,2.5vw,2.5rem)] leading-[1.0] tracking-tighter',
+    sm: 'text-xl sm:text-2xl leading-[1.1] tracking-tighter',
     'display-xl': 'text-display-xl',
     'display-l': 'text-display-l',
     'display-m': 'text-display-m',
@@ -41,7 +41,7 @@ export function EditorialHeadline({
   return (
     <Component
       className={`
-        font-black font-sans text-[#3A3B3D] uppercase select-none
+        font-black font-sans text-headline uppercase select-none
         ${sizes[size] || sizes.xl}
         ${aligns[align] || ''}
         ${behindSubject ? 'relative z-10' : 'relative z-20'}
@@ -66,10 +66,10 @@ export function LabelBox({ children, text, className = '', ...props }) {
   return (
     <span
       className={`
-        inline-block bg-[#FFFFFF] text-[#0B0B0C]
-        rounded-[3px] px-3 py-1 my-0.5
+        inline-block bg-white text-ink-950
+        rounded-label px-3 py-1 my-0.5
         font-sans text-[12px] font-bold uppercase tracking-[0.14em]
-        shadow-[0_2px_8px_rgba(11,11,12,0.06)] select-none
+        shadow-subtle select-none
         ${className}
       `}
       style={{ boxDecorationBreak: 'clone', WebkitBoxDecorationBreak: 'clone' }}
@@ -109,7 +109,7 @@ export function PlusChip({ className = '' }) {
       aria-hidden="true"
       className={`
         inline-flex items-center justify-center w-3.5 h-3.5 rounded-full
-        bg-[#0B0B0C] text-white text-[10px] font-black leading-none
+        bg-ink-950 text-white text-[10px] font-black leading-none
         shrink-0 select-none
         ${className}
       `}
@@ -130,7 +130,7 @@ export function CombinedTags({ tags = [], className = '' }) {
     <div className={`flex flex-wrap items-center gap-2 text-xs font-sans ${className}`}>
       {tags.map((tag, i) => (
         <React.Fragment key={i}>
-          <span className="font-bold uppercase tracking-[0.12em] text-[#2A2D31]">
+          <span className="font-bold uppercase tracking-[0.12em] text-ink-700">
             {tag}
           </span>
           {i < tags.length - 1 && <PlusChip />}
@@ -173,7 +173,7 @@ export function MetaCorner({
   }
 
   return (
-    <div className={`flex items-center justify-between gap-4 w-full font-sans text-[12px] font-semibold tracking-[0.18em] uppercase text-[#3F4247] ${className}`}>
+    <div className={`flex items-center justify-between gap-4 w-full font-sans text-[12px] font-semibold tracking-[0.18em] uppercase text-ink-600 ${className}`}>
       <span>{left}</span>
       {right != null && right !== '' ? <span className="text-right">{right}</span> : null}
     </div>
@@ -188,7 +188,7 @@ export function MetaCorner({
  */
 export function Caption({ children, className = '' }) {
   return (
-    <p className={`font-sans text-[12px] font-medium tracking-[0.12em] uppercase text-[#55595F] ${className}`}>
+    <p className={`font-sans text-[12px] font-medium tracking-[0.12em] uppercase text-ink-500 ${className}`}>
       {children}
     </p>
   )
@@ -223,25 +223,25 @@ export function PageHeader({
     <div className={`flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 pt-2 ${className}`}>
       <div className="space-y-2 min-w-0">
         {meta && (
-          <div className="text-[12px] font-bold uppercase tracking-[0.18em] text-[#55595F] font-sans">
+          <div className="text-[12px] font-bold uppercase tracking-[0.18em] text-ink-500 font-sans">
             {meta}
           </div>
         )}
         {eyebrow && (
-          <div className="text-[12px] font-bold uppercase tracking-[0.18em] text-[#2A2D31] font-sans">
+          <div className="text-[12px] font-bold uppercase tracking-[0.18em] text-ink-700 font-sans">
             {eyebrow}
           </div>
         )}
-        <h1 className="text-3xl md:text-5xl font-black font-sans text-[#0B0B0C] tracking-tight">
+        <h1 className="text-3xl md:text-5xl font-black font-sans text-ink-950 tracking-tight">
           {title}
         </h1>
         {lead && (
-          <p className="text-sm md:text-base text-[#55595F] font-sans font-medium leading-relaxed max-w-2xl">
+          <p className="text-sm md:text-base text-ink-500 font-sans font-medium leading-relaxed max-w-2xl">
             {lead}
           </p>
         )}
         {callout && (
-          <p className="text-sm md:text-base text-[#55595F] font-sans font-medium leading-relaxed max-w-2xl">
+          <p className="text-sm md:text-base text-ink-500 font-sans font-medium leading-relaxed max-w-2xl">
             {callout}
           </p>
         )}
@@ -286,31 +286,31 @@ export function StatTile({
   else if (Icon) iconNode = <Icon size={16} aria-hidden="true" />
 
   return (
-    <div className={`glass-l2 p-6 rounded-[24px] border border-white/70 shadow-xs flex flex-col justify-between ${className}`}>
+    <div className={`glass-l2 p-6 rounded-3xl border border-glass-border shadow-xs flex flex-col justify-between ${className}`}>
       <div className="flex items-center justify-between gap-2 mb-3">
-        <span className="text-[12px] font-bold uppercase tracking-[0.16em] text-[#55595F] font-sans">
+        <span className="text-[12px] font-bold uppercase tracking-[0.16em] text-ink-500 font-sans">
           {label}
         </span>
         {iconNode && (
-          <div className="w-8 h-8 rounded-full bg-black/5 flex items-center justify-center text-[#0B0B0C]">
+          <div className="w-8 h-8 rounded-full bg-black/5 flex items-center justify-center text-ink-950">
             {iconNode}
           </div>
         )}
       </div>
 
       <div className="flex items-baseline gap-1 my-1">
-        <span className="font-syne font-black text-3xl sm:text-4xl text-[#0B0B0C] tracking-tight tabular-nums">
+        <span className="font-syne font-black text-3xl sm:text-4xl text-ink-950 tracking-tight tabular-nums">
           {value}
         </span>
         {unit && (
-          <span className="font-sans text-xs font-bold uppercase tracking-wider text-[#55595F]">
+          <span className="font-sans text-xs font-bold uppercase tracking-wider text-ink-500">
             {unit}
           </span>
         )}
       </div>
 
       {secondary != null && secondary !== '' && (
-        <span className="text-xs font-medium text-[#55595F] mt-2 font-sans">
+        <span className="text-xs font-medium text-ink-500 mt-2 font-sans">
           {secondary}
         </span>
       )}
@@ -337,17 +337,17 @@ export function MacroTile({
   const percent = target > 0 ? Math.min(Math.round((current / target) * 100), 100) : 0
 
   return (
-    <div className={`glass-l2 p-4 rounded-[20px] border border-white/70 flex flex-col justify-between ${className}`}>
-      <div className="flex justify-between items-center text-[12px] font-bold uppercase tracking-[0.14em] text-[#55595F] font-sans">
+    <div className={`glass-l2 p-4 rounded-tile border border-glass-border flex flex-col justify-between ${className}`}>
+      <div className="flex justify-between items-center text-[12px] font-bold uppercase tracking-[0.14em] text-ink-500 font-sans">
         <span>{name}</span>
         <span>{percent}%</span>
       </div>
 
       <div className="my-2">
-        <span className="font-syne font-extrabold text-xl text-[#0B0B0C] tabular-nums">
+        <span className="font-syne font-extrabold text-xl text-ink-950 tabular-nums">
           {current}
         </span>
-        <span className="text-xs text-[#55595F] ml-1">/ {target}{unit}</span>
+        <span className="text-xs text-ink-500 ml-1">/ {target}{unit}</span>
       </div>
 
       <div
@@ -359,7 +359,7 @@ export function MacroTile({
         aria-valuenow={percent}
       >
         <div
-          className="h-full bg-[#0B0B0C] rounded-full transition-all duration-700 ease-out"
+          className="h-full bg-ink-950 rounded-full transition-all duration-700 ease-out"
           style={{ width: `${percent}%` }}
         />
       </div>
@@ -406,7 +406,7 @@ export function Ring({
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="#0B0B0C"
+          stroke="var(--ink-950)"
           strokeWidth={strokeWidth}
           strokeLinecap="round"
           strokeDasharray={circumference}
@@ -417,10 +417,10 @@ export function Ring({
       {(value !== undefined || label) && (
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
           {value !== undefined && (
-            <span className="font-syne font-black text-sm text-[#0B0B0C]">{value}</span>
+            <span className="font-syne font-black text-sm text-ink-950">{value}</span>
           )}
           {label && (
-            <span className="text-[12px] leading-none font-bold text-[#55595F] uppercase tracking-wider">{label}</span>
+            <span className="text-[12px] leading-none font-bold text-ink-500 uppercase tracking-wider">{label}</span>
           )}
         </div>
       )}
@@ -444,12 +444,12 @@ export function ProgressBar({ percent = 0, label, ariaLabel, showValue = true, c
       {(label || showValue) && (
         <div className="flex items-center justify-between text-xs font-sans">
           {label && (
-            <span className="font-bold uppercase tracking-[0.14em] text-[#55595F] text-[12px]">
+            <span className="font-bold uppercase tracking-[0.14em] text-ink-500 text-[12px]">
               {label}
             </span>
           )}
           {showValue && (
-            <span className="font-black text-[#0B0B0C] text-[12px] tabular-nums">
+            <span className="font-black text-ink-950 text-[12px] tabular-nums">
               {clamped}%
             </span>
           )}
@@ -464,7 +464,7 @@ export function ProgressBar({ percent = 0, label, ariaLabel, showValue = true, c
         aria-valuenow={clamped}
       >
         <div
-          className="h-full rounded-full bg-[#0B0B0C] transition-all duration-700 ease-out"
+          className="h-full rounded-full bg-ink-950 transition-all duration-700 ease-out"
           style={{ width: `${clamped}%` }}
         />
       </div>
@@ -492,7 +492,7 @@ export function SegmentedControl({
     <div
       role="group"
       aria-label={ariaLabel}
-      className={`inline-flex p-1 rounded-full bg-black/[0.06] border border-black/[0.06] ${className}`}
+      className={`inline-flex p-1 rounded-pill bg-black/[0.06] border border-black/[0.06] ${className}`}
     >
       {options.map((opt) => {
         const optVal = opt.value ?? opt
@@ -506,10 +506,10 @@ export function SegmentedControl({
             aria-pressed={isActive}
             onClick={() => onChange?.(optVal)}
             className={`
-              px-4 py-2 rounded-full text-xs font-bold uppercase tracking-[0.12em]
+              px-4 py-2 rounded-pill text-xs font-bold uppercase tracking-[0.12em]
               font-sans transition-all duration-200 cursor-pointer
-              focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B0B0C] focus-visible:ring-offset-2
-              ${isActive ? 'bg-[#0B0B0C] text-white shadow-xs' : 'text-[#55595F] hover:text-[#0B0B0C]'}
+              focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-950 focus-visible:ring-offset-2
+              ${isActive ? 'bg-ink-950 text-white shadow-xs' : 'text-ink-500 hover:text-ink-950'}
             `}
           >
             {optLabel}
@@ -535,12 +535,12 @@ function AccordionRow({ title, content, isOpen, onToggle }) {
           aria-expanded={isOpen}
           aria-controls={panelId}
           onClick={onToggle}
-          className="w-full py-5 px-6 flex items-center justify-between text-left font-sans cursor-pointer hover:bg-white/40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0B0B0C]"
+          className="w-full py-5 px-6 flex items-center justify-between text-left font-sans cursor-pointer hover:bg-white/40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink-950"
         >
-          <span className="font-bold text-base text-[#0B0B0C]">
+          <span className="font-bold text-base text-ink-950">
             {title}
           </span>
-          <span aria-hidden="true" className="w-7 h-7 rounded-full bg-black/5 flex items-center justify-center shrink-0 ml-4 text-[#0B0B0C]">
+          <span aria-hidden="true" className="w-7 h-7 rounded-full bg-black/5 flex items-center justify-center shrink-0 ml-4 text-ink-950">
             {isOpen ? <Minus size={14} /> : <Plus size={14} />}
           </span>
         </button>
@@ -550,7 +550,7 @@ function AccordionRow({ title, content, isOpen, onToggle }) {
         role="region"
         aria-labelledby={buttonId}
         hidden={!isOpen}
-        className="px-6 pb-6 text-sm text-[#55595F] font-sans leading-relaxed animate-in fade-in"
+        className="px-6 pb-6 text-sm text-ink-500 font-sans leading-relaxed animate-in fade-in"
       >
         {isOpen ? content : null}
       </div>
@@ -586,7 +586,7 @@ export function Accordion({ items, title, children, content, defaultOpen, classN
   if (list.length === 0) return null
 
   return (
-    <div className={`divide-y divide-black/10 glass-l2 rounded-[24px] border border-white/60 overflow-hidden ${className}`}>
+    <div className={`divide-y divide-black/10 glass-l2 rounded-3xl border border-glass-border overflow-hidden ${className}`}>
       {list.map((item, i) => (
         <AccordionRow
           key={i}
@@ -605,7 +605,7 @@ const STATUS_TONE_STYLES = {
   success: 'bg-status-success/10 text-status-success border-status-success/30',
   warning: 'bg-status-warning/10 text-status-warning border-status-warning/30',
   danger: 'bg-status-danger/10 text-status-danger border-status-danger/30',
-  neutral: 'bg-black/5 text-[#55595F] border-black/10',
+  neutral: 'bg-black/5 text-ink-500 border-black/10',
 }
 
 const STATUS_TONE_ALIASES = {
@@ -643,7 +643,7 @@ export function StatusPill({ status, variant, text, label, children, className =
   return (
     <span
       className={`
-        inline-flex items-center px-3 py-1 rounded-full text-[12px] leading-tight font-bold uppercase tracking-[0.12em]
+        inline-flex items-center px-3 py-1 rounded-pill text-[12px] leading-tight font-bold uppercase tracking-[0.12em]
         border font-sans select-none whitespace-nowrap
         ${STATUS_TONE_STYLES[tone]} ${className}
       `}
@@ -666,23 +666,23 @@ export function ChatBubble({ isUser, text, time, senderName, className = '' }) {
   return (
     <div className={`flex flex-col ${isUser ? 'items-end' : 'items-start'} mb-3 ${className}`}>
       {senderName && (
-        <span className="text-[12px] font-bold uppercase tracking-wider text-[#55595F] mb-1 px-1">
+        <span className="text-[12px] font-bold uppercase tracking-wider text-ink-500 mb-1 px-1">
           {senderName}
         </span>
       )}
       <div
         className={`
-          max-w-[85%] sm:max-w-md px-4 py-3 rounded-[20px] text-sm font-sans leading-relaxed
+          max-w-[85%] sm:max-w-md px-4 py-3 rounded-tile text-sm font-sans leading-relaxed
           ${isUser
-            ? 'bg-[#0B0B0C] text-white rounded-br-[4px] shadow-xs'
-            : 'glass-l2 text-[#0B0B0C] border border-white/70 rounded-bl-[4px] shadow-xs'
+            ? 'bg-ink-950 text-white rounded-br shadow-xs'
+            : 'glass-l2 text-ink-950 border border-glass-border rounded-bl shadow-xs'
           }
         `}
       >
         {text}
       </div>
       {time && (
-        <span className="text-[12px] text-[#55595F] mt-1 px-1">
+        <span className="text-[12px] text-ink-500 mt-1 px-1">
           {time}
         </span>
       )}
@@ -755,7 +755,7 @@ export function HeroComposition({
         )}
 
         {caption && (
-          <p className="mt-4 max-w-md text-sm sm:text-base font-medium leading-relaxed text-[#55595F] font-sans">
+          <p className="mt-4 max-w-md text-sm sm:text-base font-medium leading-relaxed text-ink-500 font-sans">
             {caption}
           </p>
         )}

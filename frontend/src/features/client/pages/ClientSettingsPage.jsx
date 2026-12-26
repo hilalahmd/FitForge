@@ -9,7 +9,7 @@ import { PageHeader } from '../../../shared/components/EditorialPrimitives'
 import Button from '../../../shared/components/Button'
 import { PasswordInput } from '../../../shared/components/Input'
 
-const CARD = 'bg-white/75 backdrop-blur-md border border-white/60 shadow-sm rounded-[24px] p-6 md:p-8 space-y-6'
+const CARD = 'bg-white/75 backdrop-blur-md border border-glass-border shadow-sm rounded-3xl p-6 md:p-8 space-y-6'
 
 const PREF_ITEMS = [
   { key: 'email', title: 'Email', desc: 'Account and coaching updates by email.' },
@@ -46,8 +46,8 @@ function Switch({ id, checked, onChange, disabled, labelledBy, describedBy }) {
       aria-describedby={describedBy}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`relative w-11 h-6 rounded-full shrink-0 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B0B0C] focus-visible:ring-offset-2 ${
-        checked ? 'bg-[#0B0B0C]' : 'bg-black/15'
+      className={`relative w-11 h-6 rounded-full shrink-0 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-950 focus-visible:ring-offset-2 ${
+        checked ? 'bg-ink-950' : 'bg-black/15'
       }`}
     >
       <span
@@ -207,7 +207,7 @@ export default function ClientSettingsPage() {
                   <p id={`pref-${item.key}-label`} className="font-bold text-sm text-ink-950">{item.title}</p>
                   <p id={`pref-${item.key}-desc`} className="text-xs text-ink-500 mt-0.5">{item.desc}</p>
                   {item.key === 'push' && pushNote && (
-                    <p className="text-xs font-semibold text-[#B42318] mt-1" role="alert">{pushNote}</p>
+                    <p className="text-xs font-semibold text-status-danger mt-1" role="alert">{pushNote}</p>
                   )}
                 </div>
                 <Switch
@@ -262,7 +262,7 @@ export default function ClientSettingsPage() {
                 autoComplete="new-password"
                 error={pwErrors.confirm}
               />
-              {pwErrors.form && <p className="text-sm font-semibold text-[#B42318]" role="alert">{pwErrors.form}</p>}
+              {pwErrors.form && <p className="text-sm font-semibold text-status-danger" role="alert">{pwErrors.form}</p>}
               <Button type="submit" loading={pwLoading}>Change password</Button>
             </div>
           </form>
@@ -307,7 +307,7 @@ export default function ClientSettingsPage() {
 
           <Link
             to="/plans"
-            className="inline-flex items-center justify-center h-11 px-6 rounded-full bg-[#0B0B0C] text-white text-xs font-bold uppercase tracking-[0.12em] hover:bg-[#2A2D31] transition-colors"
+            className="inline-flex items-center justify-center h-11 px-6 rounded-pill bg-ink-950 text-white text-xs font-bold uppercase tracking-[0.12em] hover:bg-ink-700 transition-colors"
           >
             {tier === 'free' ? 'See plans' : 'Change or extend plan'}
           </Link>

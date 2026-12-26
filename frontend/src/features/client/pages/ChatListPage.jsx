@@ -110,7 +110,7 @@ export default function ChatListPage() {
 
   return (
     <div className="w-full h-[calc(100dvh-5.5rem)] max-w-7xl mx-auto p-3 sm:p-5 lg:p-6 flex flex-col font-sans">
-      <div className="relative w-full h-full bg-white/95 backdrop-blur-2xl rounded-3xl border border-black/10 shadow-[0_20px_50px_rgba(0,0,0,0.06)] overflow-hidden flex flex-col md:flex-row">
+      <div className="relative w-full h-full bg-white/95 backdrop-blur-2xl rounded-3xl border border-black/10 shadow-hero overflow-hidden flex flex-col md:flex-row">
 
         {/* ── Left Panel: Chat List ── */}
         <div className="w-full md:w-[340px] border-r border-black/[0.08] flex flex-col bg-neutral-50/70 shrink-0">
@@ -255,7 +255,7 @@ export default function ChatListPage() {
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
               <Avatar src={selected.avatar} name={selected.name} size="xl" className="mb-4" />
               <h2 className="text-neutral-950 font-black text-xl mb-1 font-syne">{selected.name}</h2>
-              <span className="inline-flex items-center px-3 py-0.5 bg-black/5 border border-black/10 text-neutral-700 text-xs font-semibold rounded-full uppercase tracking-wider mb-6">
+              <span className="inline-flex items-center px-3 py-0.5 bg-black/5 border border-black/10 text-neutral-700 text-xs font-semibold rounded-pill uppercase tracking-wider mb-6">
                 {roleLabel(selected.role)}
               </span>
               <button
@@ -285,7 +285,7 @@ function ChatRowContent({ c }) {
         <p className={`text-xs truncate ${c.unread > 0 ? 'text-neutral-900 font-semibold' : 'text-neutral-500'}`}>{c.msg}</p>
       </div>
       {c.unread > 0 && (
-        <span className="shrink-0 self-center min-w-5 h-5 px-1.5 flex items-center justify-center text-xs font-bold rounded-full bg-black text-white shadow-xs">
+        <span className="shrink-0 self-center min-w-5 h-5 px-1.5 flex items-center justify-center text-xs font-bold rounded-pill bg-black text-white shadow-xs">
           <span className="sr-only">Unread messages: </span>{c.unread}
         </span>
       )}

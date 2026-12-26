@@ -99,8 +99,8 @@ export default function Modal({
           relative w-full ${sizes[size] || sizes.md}
           bg-[rgba(255,255,255,0.92)] backdrop-blur-[32px]
           border border-[rgba(255,255,255,0.7)]
-          shadow-[0_24px_64px_rgba(11,11,12,0.18)]
-          rounded-t-[28px] md:rounded-[28px]
+          shadow-hero
+          rounded-t-panel md:rounded-panel
           max-h-[90dvh] flex flex-col
           overflow-hidden z-10
           animate-in slide-in-from-bottom-8 md:slide-in-from-bottom-4 duration-300
@@ -118,18 +118,18 @@ export default function Modal({
             <div>
               <h3
                 id={titleId}
-                className="text-lg md:text-xl font-bold font-sans text-[#0B0B0C] tracking-tight"
+                className="text-lg md:text-xl font-bold font-sans text-ink-950 tracking-tight"
               >
                 {title}
               </h3>
               {subtitle && (
-                <p className="text-xs text-[#55595F] mt-0.5">{subtitle}</p>
+                <p className="text-xs text-ink-500 mt-0.5">{subtitle}</p>
               )}
             </div>
             <button
               onClick={onClose}
               aria-label="Close dialog"
-              className="flex items-center justify-center w-8 h-8 rounded-full bg-black/5 hover:bg-black/10 text-[#2A2D31] transition-colors cursor-pointer"
+              className="flex items-center justify-center w-8 h-8 rounded-full bg-black/5 hover:bg-black/10 text-ink-700 transition-colors cursor-pointer"
             >
               <X size={16} />
             </button>
@@ -137,7 +137,7 @@ export default function Modal({
         )}
 
         {/* Scrollable Body */}
-        <div className="p-6 overflow-y-auto overscroll-contain flex-1 text-[#0B0B0C]">
+        <div className="p-6 overflow-y-auto overscroll-contain flex-1 text-ink-950">
           {children}
         </div>
       </div>

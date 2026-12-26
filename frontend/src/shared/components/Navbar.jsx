@@ -140,7 +140,7 @@ export default function Navbar() {
         hidden ? '-translate-y-full' : 'translate-y-0'
       } ${
         scrolled || isDashboard
-          ? 'bg-white/85 backdrop-blur-xl border-b border-black/10 shadow-[0_4px_20px_rgba(11,11,12,0.04)]'
+          ? 'bg-white/85 backdrop-blur-xl border-b border-black/10 shadow-card'
           : 'bg-transparent border-transparent'
       }`}
     >
@@ -150,7 +150,7 @@ export default function Navbar() {
           <div className="relative">
             <Link
               to="/"
-              className="text-2xl font-black tracking-[-0.04em] font-syne text-[#0B0B0C] select-none hover:opacity-85 transition-opacity"
+              className="text-2xl font-black tracking-tighter font-syne text-ink-950 select-none hover:opacity-85 transition-opacity"
             >
               FITFORGE
             </Link>
@@ -160,10 +160,10 @@ export default function Navbar() {
           <div className={`hidden ${wide === 'xl' ? 'xl:flex' : 'lg:flex'} items-center justify-center absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2`}>
             <nav
               aria-label="Main navigation"
-              className={`flex items-center justify-center gap-4 px-6 py-2 rounded-full transition-all duration-200 ${
+              className={`flex items-center justify-center gap-4 px-6 py-2 rounded-pill transition-all duration-200 ${
                 scrolled
-                  ? 'bg-black/5 text-[#0B0B0C]'
-                  : 'bg-white/85 backdrop-blur-md border border-white/70 shadow-[0_2px_12px_rgba(11,11,12,0.06)] text-[#0B0B0C]'
+                  ? 'bg-black/5 text-ink-950'
+                  : 'bg-white/85 backdrop-blur-md border border-glass-border shadow-subtle text-ink-950'
               }`}
             >
               {navLinks.map(({ label, to }, index, arr) => (
@@ -173,7 +173,7 @@ export default function Navbar() {
                     end={to === '/dashboard' || to === '/'}
                     className={({ isActive }) =>
                       `text-[12px] tracking-[0.12em] font-sans uppercase whitespace-nowrap transition-colors font-bold ${
-                        isActive ? 'text-[#111111]' : 'text-[#111111]/70 hover:text-[#111111]'
+                        isActive ? 'text-ink-950' : 'text-ink-950/70 hover:text-ink-700'
                       }`
                     }
                   >
@@ -196,7 +196,7 @@ export default function Navbar() {
                 <>
                   <Link
                     to={dashboardPath}
-                    className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[12px] font-bold uppercase tracking-[0.15em] font-sans text-[#111111] hover:opacity-75 transition-opacity cursor-pointer"
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[12px] font-bold uppercase tracking-[0.15em] font-sans text-ink-950 hover:opacity-75 transition-opacity cursor-pointer"
                   >
                     Dashboard
                   </Link>
@@ -208,18 +208,18 @@ export default function Navbar() {
                       aria-label="Account menu"
                       aria-haspopup="menu"
                       aria-expanded={profileOpen}
-                      className="flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-full transition-colors cursor-pointer bg-black/5 hover:bg-black/10 border border-black/10 text-[#111111]"
+                      className="flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-full transition-colors cursor-pointer bg-black/5 hover:bg-black/10 border border-black/10 text-ink-950"
                     >
                       <User size={18} aria-hidden="true" />
                     </button>
 
                     {profileOpen && (
-                      <div className="absolute top-[125%] right-0 w-64 rounded-[20px] glass-l3 border border-white/80 shadow-[0_16px_40px_rgba(11,11,12,0.12)] p-2 z-dropdown animate-in fade-in duration-200 [mix-blend-mode:normal] text-[#0B0B0C]">
+                      <div className="absolute top-[125%] right-0 w-64 rounded-tile glass-l3 border border-glass-border shadow-elevated p-2 z-dropdown animate-in fade-in duration-200 [mix-blend-mode:normal] text-ink-950">
                         <div className="px-4 py-3 border-b border-black/10 mb-1">
-                          <p className="font-bold text-sm text-[#0B0B0C] font-sans truncate">
+                          <p className="font-bold text-sm text-ink-950 font-sans truncate">
                             {user?.name || 'User'}
                           </p>
-                          <p className="text-xs text-[#55595F] font-sans truncate">
+                          <p className="text-xs text-ink-500 font-sans truncate">
                             {user?.email}
                           </p>
                         </div>
@@ -229,7 +229,7 @@ export default function Navbar() {
                             key={to}
                             to={to}
                             onClick={() => setProfileOpen(false)}
-                            className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-[#2A2D31] hover:bg-black/5 hover:text-[#0B0B0C] transition-colors"
+                            className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-ink-700 hover:bg-black/5 hover:text-ink-950 transition-colors"
                           >
                             <Icon size={15} aria-hidden="true" /> {label}
                           </Link>
@@ -239,7 +239,7 @@ export default function Navbar() {
 
                         <button
                           onClick={handleLogout}
-                          className="w-full flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-[#B42318] hover:bg-red-500/10 transition-colors cursor-pointer"
+                          className="w-full flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-status-danger hover:bg-red-500/10 transition-colors cursor-pointer"
                         >
                           <LogOut size={15} aria-hidden="true" /> Sign Out
                         </button>
@@ -251,7 +251,7 @@ export default function Navbar() {
                 <>
                   <Link
                     to="/auth/login"
-                    className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[12px] font-bold uppercase tracking-[0.15em] font-sans text-[#111111] hover:opacity-75 transition-colors"
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[12px] font-bold uppercase tracking-[0.15em] font-sans text-ink-950 hover:opacity-75 transition-colors"
                   >
                     Log In
                   </Link>
@@ -270,7 +270,7 @@ export default function Navbar() {
             {/* Mobile / tablet menu button (shown whenever the centre links are hidden) */}
             <button
               onClick={() => setMenuOpen(!menuOpen)}
-              className={`${wide === 'xl' ? 'xl:hidden' : 'lg:hidden'} p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-black/5 hover:bg-black/10 text-[#0B0B0C] transition-colors cursor-pointer`}
+              className={`${wide === 'xl' ? 'xl:hidden' : 'lg:hidden'} p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-black/5 hover:bg-black/10 text-ink-950 transition-colors cursor-pointer`}
               aria-label={menuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={menuOpen}
             >
@@ -299,7 +299,7 @@ export default function Navbar() {
                 onClick={() => setMenuOpen(false)}
                 className={({ isActive }) =>
                   `text-sm font-bold uppercase tracking-widest py-2.5 min-h-[44px] flex items-center font-sans transition-colors ${
-                    isActive ? 'text-[#0B0B0C] font-black' : 'text-[#55595F] hover:text-[#0B0B0C]'
+                    isActive ? 'text-ink-950 font-black' : 'text-ink-500 hover:text-ink-950'
                   }`
                 }
               >
@@ -317,7 +317,7 @@ export default function Navbar() {
                     onClick={() => setMenuOpen(false)}
                     className={({ isActive }) =>
                       `text-xs font-bold uppercase tracking-widest py-2 min-h-[44px] flex items-center gap-2.5 font-sans transition-colors ${
-                        isActive ? 'text-[#0B0B0C]' : 'text-[#55595F] hover:text-[#0B0B0C]'
+                        isActive ? 'text-ink-950' : 'text-ink-500 hover:text-ink-950'
                       }`
                     }
                   >

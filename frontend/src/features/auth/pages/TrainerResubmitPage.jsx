@@ -34,7 +34,7 @@ function ChipGroup({ legend, options, selected, onToggle, error }) {
               type="button"
               aria-pressed={active}
               onClick={() => onToggle(o)}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer border ${
+              className={`px-3 py-1.5 rounded-pill text-xs font-semibold transition-all cursor-pointer border ${
                 active ? 'bg-ink-950 text-white border-ink-950' : 'bg-white/60 hover:bg-white text-ink-700 border-line'
               }`}
             >
@@ -43,7 +43,7 @@ function ChipGroup({ legend, options, selected, onToggle, error }) {
           )
         })}
       </div>
-      {error && <p className="text-xs font-medium text-[#B42318] mt-1.5" role="alert">{error}</p>}
+      {error && <p className="text-xs font-medium text-status-danger mt-1.5" role="alert">{error}</p>}
     </fieldset>
   )
 }
@@ -252,7 +252,7 @@ export default function TrainerResubmitPage() {
               )}
 
               {errorMsg && (
-                <div role="alert" className="bg-[#B42318]/10 border border-[#B42318]/25 text-[#B42318] p-4 rounded-xl flex items-center gap-3 shadow-sm text-xs font-semibold">
+                <div role="alert" className="bg-status-danger/10 border border-status-danger/25 text-status-danger p-4 rounded-xl flex items-center gap-3 shadow-sm text-xs font-semibold">
                   <AlertCircle size={18} className="shrink-0" />
                   <span>{errorMsg}</span>
                 </div>

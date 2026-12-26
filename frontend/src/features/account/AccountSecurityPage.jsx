@@ -80,7 +80,7 @@ export default function AccountSecurityPage() {
           <h2 className="text-lg font-bold tracking-tight">Change password</h2>
         </div>
         {isGoogleOnly && (
-          <p className="text-sm text-[#55595F] mb-4">
+          <p className="text-sm text-ink-500 mb-4">
             You signed up with Google, so there is no password yet. Use "Forgot password" on the sign-in page to set one.
           </p>
         )}
@@ -99,8 +99,8 @@ export default function AccountSecurityPage() {
             {next && <PasswordStrengthBar password={next} />}
           </div>
           <PasswordInput label="Repeat new password" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} error={errors.repeat} required />
-          {errors.form && <p role="alert" className="text-sm font-medium text-[#B42318]">{errors.form}</p>}
-          <p className="text-xs text-[#55595F]">Changing your password signs you out on your other devices.</p>
+          {errors.form && <p role="alert" className="text-sm font-medium text-status-danger">{errors.form}</p>}
+          <p className="text-xs text-ink-500">Changing your password signs you out on your other devices.</p>
           <div className="flex justify-end">
             <Button type="submit" loading={busy}>Update password</Button>
           </div>
@@ -112,7 +112,7 @@ export default function AccountSecurityPage() {
           <LogOut size={20} aria-hidden="true" />
           <h2 className="text-lg font-bold tracking-tight">Sessions</h2>
         </div>
-        <p className="text-sm text-[#55595F] mb-5">
+        <p className="text-sm text-ink-500 mb-5">
           Lost a device or signed in somewhere you don't trust? End every session at once.
         </p>
         <Button variant="danger" onClick={signOutEverywhere}>Sign out on all devices</Button>

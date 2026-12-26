@@ -259,7 +259,7 @@ export default function FoodAIPage() {
       />
 
       {error && (
-        <div className="flex items-start gap-3 p-4 rounded-2xl bg-red-50 border border-[#B42318]/20 text-[#B42318] text-sm font-semibold" role="alert">
+        <div className="flex items-start gap-3 p-4 rounded-2xl bg-red-50 border border-status-danger/20 text-status-danger text-sm font-semibold" role="alert">
           <AlertCircle size={18} className="shrink-0 mt-0.5" aria-hidden="true" />
           <p className="leading-snug">{error}</p>
         </div>
@@ -276,9 +276,9 @@ export default function FoodAIPage() {
 
       {/* ── Not food ── */}
       {notFood && !busy && (
-        <div className="glass-l1 rounded-[24px] p-8 text-center flex flex-col items-center gap-3" role="status">
+        <div className="glass-l1 rounded-3xl p-8 text-center flex flex-col items-center gap-3" role="status">
           {imagePreview && (
-            <img src={imagePreview} alt="The photo you uploaded" className="w-28 h-28 rounded-2xl object-cover border border-white/60" />
+            <img src={imagePreview} alt="The photo you uploaded" className="w-28 h-28 rounded-2xl object-cover border border-glass-border" />
           )}
           <h2 className="text-base font-bold text-ink-950">That photo doesn't look like food</h2>
           <p className="text-sm text-ink-500 max-w-sm">Try a clear, well-lit photo of the plate taken from above.</p>
@@ -299,7 +299,7 @@ export default function FoodAIPage() {
           role="button"
           tabIndex={outOfScans ? -1 : 0}
           aria-disabled={outOfScans || undefined}
-          className={`glass-l1 rounded-[24px] p-8 md:p-14 text-center transition-all border-2 border-dashed ${
+          className={`glass-l1 rounded-3xl p-8 md:p-14 text-center transition-all border-2 border-dashed ${
             outOfScans
               ? 'border-black/10 opacity-60 cursor-not-allowed'
               : dragOver
@@ -320,7 +320,7 @@ export default function FoodAIPage() {
             {outOfScans ? (
               <Link to="/dashboard/nutrition" className="text-sm font-bold text-ink-950 underline underline-offset-4">Open nutrition tracker</Link>
             ) : (
-              <span className="inline-flex items-center h-11 px-6 rounded-full bg-[#0B0B0C] text-white text-xs font-bold uppercase tracking-[0.12em]" aria-hidden="true">
+              <span className="inline-flex items-center h-11 px-6 rounded-pill bg-ink-950 text-white text-xs font-bold uppercase tracking-[0.12em]" aria-hidden="true">
                 <Upload size={14} className="mr-2" /> Select photo
               </span>
             )}
@@ -330,9 +330,9 @@ export default function FoodAIPage() {
 
       {/* ── Analyzing ── */}
       {busy && (
-        <div className="glass-l1 rounded-[24px] p-12 text-center flex flex-col items-center" role="status" aria-live="polite">
+        <div className="glass-l1 rounded-3xl p-12 text-center flex flex-col items-center" role="status" aria-live="polite">
           {imagePreview && (
-            <div className="w-32 h-32 rounded-2xl overflow-hidden mb-6 border border-white/60 shadow-sm">
+            <div className="w-32 h-32 rounded-2xl overflow-hidden mb-6 border border-glass-border shadow-sm">
               <img src={imagePreview} alt="Meal being analysed" className="w-full h-full object-cover" />
             </div>
           )}
@@ -344,7 +344,7 @@ export default function FoodAIPage() {
 
       {/* ── Result (editable before logging) ── */}
       {draft && !busy && (
-        <div className="glass-l2 rounded-[24px] p-6 md:p-8 space-y-6">
+        <div className="glass-l2 rounded-3xl p-6 md:p-8 space-y-6">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-black/10">
             <div>
               <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-ink-500">AI estimate</p>
@@ -357,7 +357,7 @@ export default function FoodAIPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
             {imagePreview && (
-              <div className="md:col-span-5 h-56 rounded-2xl overflow-hidden border border-white/60 shadow-sm">
+              <div className="md:col-span-5 h-56 rounded-2xl overflow-hidden border border-glass-border shadow-sm">
                 <img src={imagePreview} alt={draft.name || 'Your meal'} className="w-full h-full object-cover" />
               </div>
             )}
@@ -399,7 +399,7 @@ export default function FoodAIPage() {
       )}
 
       {/* ── Today's scans ── */}
-      <section className="glass-l1 rounded-[24px] p-6 space-y-4" aria-labelledby="food-ai-history-title">
+      <section className="glass-l1 rounded-3xl p-6 space-y-4" aria-labelledby="food-ai-history-title">
         <div className="flex items-center justify-between border-b border-black/10 pb-3">
           <h2 id="food-ai-history-title" className="text-sm font-bold text-ink-950 uppercase tracking-wider">
             Logged today
@@ -429,7 +429,7 @@ export default function FoodAIPage() {
             {history.map((item, i) => (
               <li
                 key={item._id || `meal-${i}`}
-                className="bg-white/60 border border-white/70 p-3.5 rounded-2xl flex items-center gap-4"
+                className="bg-white/60 border border-glass-border p-3.5 rounded-2xl flex items-center gap-4"
               >
                 <div className="w-12 h-12 rounded-xl overflow-hidden bg-black/5 shrink-0 border border-black/10">
                   {item.imageUrl ? (

@@ -181,7 +181,7 @@ export default function ChatWindowPage() {
 
   return (
     <div className="w-full h-[calc(100dvh-5.5rem)] max-w-7xl mx-auto p-3 sm:p-5 lg:p-6 flex flex-col font-sans">
-      <div className="relative w-full h-full bg-white/95 backdrop-blur-2xl rounded-3xl border border-black/10 shadow-[0_20px_50px_rgba(0,0,0,0.06)] overflow-hidden flex flex-col">
+      <div className="relative w-full h-full bg-white/95 backdrop-blur-2xl rounded-3xl border border-black/10 shadow-hero overflow-hidden flex flex-col">
 
         {/* ── Header ── */}
         <div className="px-5 sm:px-6 py-4 border-b border-black/[0.08] flex justify-between items-center bg-white/90 backdrop-blur-md shrink-0">
@@ -249,7 +249,7 @@ export default function ChatWindowPage() {
                     type="button"
                     onClick={loadOlder}
                     disabled={loadingOlder}
-                    className="text-xs font-semibold text-neutral-600 hover:text-neutral-950 bg-white border border-black/10 px-4 py-1.5 rounded-full shadow-xs flex items-center gap-2 cursor-pointer"
+                    className="text-xs font-semibold text-neutral-600 hover:text-neutral-950 bg-white border border-black/10 px-4 py-1.5 rounded-pill shadow-xs flex items-center gap-2 cursor-pointer"
                   >
                     {loadingOlder && <Loader2 size={12} className="animate-spin" aria-hidden="true" />}
                     Load earlier messages
@@ -272,7 +272,7 @@ export default function ChatWindowPage() {
                     {showDay && (
                       <div className="flex items-center gap-3 my-5">
                         <div className="flex-1 h-px bg-black/[0.06]" />
-                        <span className="text-xs font-bold text-neutral-500 bg-white border border-black/10 px-3 py-1 rounded-full uppercase tracking-wider shadow-xs">
+                        <span className="text-xs font-bold text-neutral-500 bg-white border border-black/10 px-3 py-1 rounded-pill uppercase tracking-wider shadow-xs">
                           {dayLabel(m.createdAt)}
                         </span>
                         <div className="flex-1 h-px bg-black/[0.06]" />
@@ -282,7 +282,7 @@ export default function ChatWindowPage() {
                     {m.type === 'call_declined' || m.type === 'call_missed' ? (
                       // Older call notices (calling no longer exists); shown as a plain note.
                       <div className="flex justify-center mb-4">
-                        <span className="inline-flex items-center gap-2 text-xs text-neutral-500 bg-white border border-black/10 rounded-full px-3 py-1">
+                        <span className="inline-flex items-center gap-2 text-xs text-neutral-500 bg-white border border-black/10 rounded-pill px-3 py-1">
                           <PhoneOff size={12} aria-hidden="true" /> {m.text} · {time}
                         </span>
                       </div>
@@ -350,7 +350,7 @@ export default function ChatWindowPage() {
               <button
                 type="button"
                 onClick={() => navigate('/plans')}
-                className="px-6 py-2.5 bg-black hover:bg-neutral-800 text-white rounded-full text-xs font-bold shadow-sm cursor-pointer shrink-0"
+                className="px-6 py-2.5 bg-black hover:bg-neutral-800 text-white rounded-pill text-xs font-bold shadow-sm cursor-pointer shrink-0"
               >
                 See plans
               </button>

@@ -128,3 +128,33 @@ Strictly two font voices across the product:
 - Never show sample numbers, statuses or badges as if they were real.
 - When data is missing, show an empty state that says what to do next.
 - When a value is an estimate, label it as one. For example, the dashboard names the source of the calorie target.
+
+---
+
+## 7. Skins (added 2026-12-26)
+
+The app has two skins. A skin only re-values the tokens in `frontend/src/styles/tokens.css`; components do not change.
+
+| Skin | Where | Look |
+|---|---|---|
+| `atelier` | Public site, sign-in pages, the client app | Warm paper canvas `#F2F0EC`, near-black ink `#1C1C1A`, hairline borders, near-square corners (2–4 px), light type with open tracking, almost no shadow |
+| `editorial` (default tokens) | Coach and staff workspace (`/trainer/*`, `/admin/*`, `/manager/*`) | The studio-grey system described in sections 1–5 |
+
+How it works:
+- `frontend/src/shared/utils/skin.js` picks the skin from the route and sets `data-skin` on `<html>`. It runs before the first render and again on every navigation.
+- `frontend/src/styles/skin-atelier.css` holds the atelier token values and a few rules that tokens cannot express (page titles, display type, flat surfaces).
+- `tailwind.config.js` reads these scales from tokens, so the standard utilities follow the skin:
+  - radii: `rounded`, `rounded-md` to `rounded-3xl`, and `rounded-pill`;
+  - shadows: `shadow-sm` to `shadow-2xl`;
+  - font weights: `font-medium` to `font-black`;
+  - fonts: `font-syne`, `font-display` and `font-mono`;
+  - neutrals: the `gray`, `zinc` and `neutral` palettes.
+
+Rules for new client-facing code:
+- **Colour:** use token utilities (`text-ink-950`, `bg-ink-950`, `text-ink-500`, `border-glass-border`, `border-line`, `text-status-danger`). Do not write hex values in class names.
+- **Shape:** pill-shaped controls (buttons, chips, tabs, segmented controls) use `rounded-pill`. Only true circles (avatars, dots, round icon buttons) use `rounded-full`.
+- **Radius and shadow:** use the named scale (`rounded-tile`, `rounded-panel`, `shadow-card`), not arbitrary values such as `rounded-[24px]`.
+- **Page titles:** every page has one `<h1>`. In the atelier skin it is set light, uppercase and tracked by the skin itself.
+- **Text on the canvas:** `text-on-canvas` for display type set straight on the canvas; `text-ink-600` or darker for small text.
+
+To move the coach and staff workspace to the atelier skin later, change `skinForPath` in `skin.js`, then replace the hardcoded colours in those pages with token utilities as was done for the client pages.

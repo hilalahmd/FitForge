@@ -48,7 +48,7 @@ function AnimatedRing({ percent, size = 56, strokeWidth = 4 }) {
         <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="rgba(11,11,12,0.10)" strokeWidth={strokeWidth} />
         <circle
           cx={size / 2} cy={size / 2} r={radius}
-          fill="none" stroke="#0B0B0C" strokeWidth={strokeWidth} strokeLinecap="round"
+          fill="none" stroke="var(--ink-950)" strokeWidth={strokeWidth} strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={offset}
           style={{ transition: 'stroke-dashoffset 1.2s cubic-bezier(0.22, 1, 0.36, 1)' }}
@@ -61,14 +61,14 @@ function AnimatedRing({ percent, size = 56, strokeWidth = 4 }) {
 function MacroRow({ label, color, value, target }) {
   const pct = target > 0 ? Math.min(100, Math.round((value / target) * 100)) : 0
   return (
-    <div className="p-2.5 rounded-xl bg-white/70 border border-white/80 space-y-1">
+    <div className="p-2.5 rounded-xl bg-white/70 border border-glass-border space-y-1">
       <div className="flex items-center justify-between text-xs">
-        <span className="font-bold uppercase tracking-wider text-[#0B0B0C] flex items-center gap-1.5">
+        <span className="font-bold uppercase tracking-wider text-ink-950 flex items-center gap-1.5">
           <span className={`w-2 h-2 rounded-full ${color}`} aria-hidden="true" />
           {label}
         </span>
-        <span className="font-mono text-[11px] font-bold text-[#0B0B0C]">
-          {value}g {target > 0 && <span className="text-[#55595F] font-normal">/ {target}g</span>}
+        <span className="font-mono text-[11px] font-bold text-ink-950">
+          {value}g {target > 0 && <span className="text-ink-500 font-normal">/ {target}g</span>}
         </span>
       </div>
       <div className="w-full h-1.5 rounded-full bg-black/10 overflow-hidden" aria-hidden="true">
@@ -229,29 +229,29 @@ export default function ClientDashboardPage() {
 
             <div className="relative z-panels space-y-3">
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/75 border border-white/90 shadow-xs backdrop-blur-md">
-                  <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#0B0B0C]">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-pill bg-white/75 border border-glass-border shadow-xs backdrop-blur-md">
+                  <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-950">
                     DASHBOARD
                   </span>
                 </div>
                 <span className="text-black/25" aria-hidden="true">·</span>
-                <span className="text-[11px] font-bold font-mono tracking-widest uppercase text-[#55595F]">
+                <span className="text-[11px] font-bold font-mono tracking-widest uppercase text-ink-500">
                   {todayFormatted}
                 </span>
               </div>
 
               <div>
-                <h1 className="text-3xl sm:text-5xl lg:text-[3.25rem] font-black font-syne leading-none text-[#0B0B0C] tracking-tight uppercase">
-                  {getGreeting()}, <span className="text-[#0B0B0C]">{firstName}!</span>
+                <h1 className="text-3xl sm:text-5xl lg:text-[3.25rem] font-black font-syne leading-none text-ink-950 tracking-tight uppercase">
+                  {getGreeting()}, <span className="text-ink-950">{firstName}!</span>
                 </h1>
-                <p className="mt-2 text-xs sm:text-sm font-medium text-[#55595F] flex flex-wrap items-center gap-2">
+                <p className="mt-2 text-xs sm:text-sm font-medium text-ink-500 flex flex-wrap items-center gap-2">
                   {workoutDates && (
                     <>
                       <span>{streakDays > 0 ? `${streakDays}-day workout streak` : 'No workout logged today or yesterday'}</span>
                       <span className="text-black/20" aria-hidden="true">|</span>
                     </>
                   )}
-                  <span className="font-semibold text-[#0B0B0C]">
+                  <span className="font-semibold text-ink-950">
                     {plan ? `Plan: ${plan.title}` : 'No workout plan yet'}
                   </span>
                 </p>
@@ -260,26 +260,26 @@ export default function ClientDashboardPage() {
 
             {/* Today's Workout Card */}
             <div className="relative">
-              <div className="absolute -inset-0.5 bg-gradient-to-r from-white/30 via-white/80 to-white/30 rounded-[30px] blur-xs opacity-70 pointer-events-none" aria-hidden="true" />
+              <div className="absolute -inset-0.5 bg-gradient-to-r from-white/30 via-white/80 to-white/30 rounded-panel blur-xs opacity-70 pointer-events-none" aria-hidden="true" />
 
-              <div className="relative glass-l3 p-6 sm:p-7 rounded-[28px] border border-white/90 shadow-[0_16px_40px_rgba(0,0,0,0.06)] bg-white/55 backdrop-blur-xl">
+              <div className="relative glass-l3 p-6 sm:p-7 rounded-panel border border-glass-border shadow-elevated bg-white/55 backdrop-blur-xl">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-black/5">
                   <div className="flex items-center gap-3">
-                    <div className="w-11 h-11 rounded-2xl bg-[#0B0B0C] text-white flex items-center justify-center shadow-sm shrink-0" aria-hidden="true">
+                    <div className="w-11 h-11 rounded-2xl bg-ink-950 text-white flex items-center justify-center shadow-sm shrink-0" aria-hidden="true">
                       <Dumbbell size={20} />
                     </div>
                     <div>
-                      <span className="text-[10px] font-bold font-mono uppercase tracking-widest text-[#55595F] block">
+                      <span className="text-[10px] font-bold font-mono uppercase tracking-widest text-ink-500 block">
                         TODAY'S WORKOUT
                       </span>
-                      <h2 className="text-lg sm:text-xl font-bold font-syne text-[#0B0B0C] uppercase tracking-tight">
+                      <h2 className="text-lg sm:text-xl font-bold font-syne text-ink-950 uppercase tracking-tight">
                         {workout ? workout.title : plan ? 'Plan complete' : 'No plan yet'}
                       </h2>
                     </div>
                   </div>
 
                   {workout && totalCount > 0 && (
-                    <span className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#0B0B0C] text-white">
+                    <span className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1 rounded-pill text-[10px] font-bold uppercase tracking-wider bg-ink-950 text-white">
                       {progressPercent}% Completed
                     </span>
                   )}
@@ -288,27 +288,27 @@ export default function ClientDashboardPage() {
                 <div className="pt-5">
                   {todayError ? (
                     <div className="space-y-3" role="alert">
-                      <p className="text-sm text-[#B42318] font-semibold flex items-center gap-2">
+                      <p className="text-sm text-status-danger font-semibold flex items-center gap-2">
                         <AlertCircle size={16} aria-hidden="true" /> {todayError}
                       </p>
                       <Button variant="secondary" size="sm" onClick={retry}>Retry</Button>
                     </div>
                   ) : !plan ? (
                     <div className="space-y-4">
-                      <p className="text-xs sm:text-sm text-[#55595F] leading-relaxed font-medium">
+                      <p className="text-xs sm:text-sm text-ink-500 leading-relaxed font-medium">
                         {user?.assignedTrainer
                           ? 'Your coach has not assigned a plan yet. You can still log any workout yourself.'
                           : 'You do not have a training plan. Log your own workouts, build a plan day by day, or find a coach.'}
                       </p>
                       <div className="flex flex-wrap items-center gap-3 pt-1">
-                        <Link to="/dashboard/progress" className="px-4 py-2 rounded-xl text-[11px] font-bold uppercase tracking-wider bg-[#0B0B0C] text-white hover:bg-black/80 transition-colors shadow-xs">
+                        <Link to="/dashboard/progress" className="px-4 py-2 rounded-xl text-[11px] font-bold uppercase tracking-wider bg-ink-950 text-white hover:bg-black/80 transition-colors shadow-xs">
                           Open workout log
                         </Link>
-                        <Link to="/dashboard/plans" className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#0B0B0C] hover:opacity-75">
+                        <Link to="/dashboard/plans" className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-ink-950 hover:opacity-75">
                           Build a plan <ArrowRight size={13} aria-hidden="true" />
                         </Link>
                         {!user?.assignedTrainer && (
-                          <Link to="/trainers" className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#0B0B0C] hover:opacity-75">
+                          <Link to="/trainers" className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-ink-950 hover:opacity-75">
                             Find a coach <ArrowRight size={13} aria-hidden="true" />
                           </Link>
                         )}
@@ -316,30 +316,30 @@ export default function ClientDashboardPage() {
                     </div>
                   ) : !workout ? (
                     <div className="space-y-4">
-                      <p className="text-xs sm:text-sm text-[#55595F] leading-relaxed font-medium flex items-center gap-2">
+                      <p className="text-xs sm:text-sm text-ink-500 leading-relaxed font-medium flex items-center gap-2">
                         <PartyPopper size={16} className="shrink-0" aria-hidden="true" />
                         Every workout day in "{plan.title}" is marked done.
                       </p>
                       <div className="flex flex-wrap items-center gap-3">
-                        <Link to="/dashboard/plans" className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#0B0B0C] hover:opacity-75">
+                        <Link to="/dashboard/plans" className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-ink-950 hover:opacity-75">
                           Review your plan <ArrowRight size={13} aria-hidden="true" />
                         </Link>
-                        <Link to="/dashboard/progress" className="px-4 py-2 rounded-xl text-[11px] font-bold uppercase tracking-wider bg-[#0B0B0C] text-white hover:bg-black/80 transition-colors shadow-xs">
+                        <Link to="/dashboard/progress" className="px-4 py-2 rounded-xl text-[11px] font-bold uppercase tracking-wider bg-ink-950 text-white hover:bg-black/80 transition-colors shadow-xs">
                           Open workout log
                         </Link>
                       </div>
                     </div>
                   ) : totalCount === 0 ? (
-                    <p className="text-xs sm:text-sm text-[#55595F] font-medium">This day has no exercises listed.</p>
+                    <p className="text-xs sm:text-sm text-ink-500 font-medium">This day has no exercises listed.</p>
                   ) : (
                     <div className="space-y-4">
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between text-xs font-bold">
-                          <span className="uppercase tracking-wider text-[#55595F]">Exercise Completion</span>
-                          <span className="font-mono text-[#0B0B0C]">{completedCount} / {totalCount} Done</span>
+                          <span className="uppercase tracking-wider text-ink-500">Exercise Completion</span>
+                          <span className="font-mono text-ink-950">{completedCount} / {totalCount} Done</span>
                         </div>
                         <div className="w-full h-2 rounded-full bg-black/10 overflow-hidden" aria-hidden="true">
-                          <div className="h-full bg-[#0B0B0C] rounded-full transition-all duration-500 ease-out" style={{ width: `${progressPercent}%` }} />
+                          <div className="h-full bg-ink-950 rounded-full transition-all duration-500 ease-out" style={{ width: `${progressPercent}%` }} />
                         </div>
                       </div>
 
@@ -352,19 +352,19 @@ export default function ClientDashboardPage() {
                               aria-checked={Boolean(ex.isCompleted)}
                               disabled={togglingId === ex._id}
                               onClick={() => toggleExercise(ex._id)}
-                              className="w-full text-left flex items-center justify-between p-3.5 rounded-2xl transition-all duration-200 cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] bg-white/70 hover:bg-white border border-white/80 shadow-xs disabled:opacity-60"
+                              className="w-full text-left flex items-center justify-between p-3.5 rounded-2xl transition-all duration-200 cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] bg-white/70 hover:bg-white border border-glass-border shadow-xs disabled:opacity-60"
                             >
                               <span className="flex items-center gap-3">
                                 <span className={`w-6 h-6 rounded-lg flex items-center justify-center transition-all duration-200 shrink-0 ${
-                                  ex.isCompleted ? 'bg-[#0B0B0C] text-white shadow-xs' : 'bg-white border border-black/15'
+                                  ex.isCompleted ? 'bg-ink-950 text-white shadow-xs' : 'bg-white border border-black/15'
                                 }`} aria-hidden="true">
                                   {ex.isCompleted && <Check size={13} strokeWidth={3} />}
                                 </span>
-                                <span className={`text-sm font-bold transition-all duration-200 ${ex.isCompleted ? 'line-through text-black/35' : 'text-[#0B0B0C]'}`}>
+                                <span className={`text-sm font-bold transition-all duration-200 ${ex.isCompleted ? 'line-through text-ink-500' : 'text-ink-950'}`}>
                                   {ex.name}
                                 </span>
                               </span>
-                              <span className="text-xs font-bold text-[#55595F] font-mono shrink-0">
+                              <span className="text-xs font-bold text-ink-500 font-mono shrink-0">
                                 {ex.sets}{ex.weight ? ` · ${ex.weight}` : ''}
                               </span>
                             </button>
@@ -375,7 +375,7 @@ export default function ClientDashboardPage() {
                       <div className="pt-2 flex justify-end">
                         <Link
                           to="/dashboard/progress"
-                          className="px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider bg-[#0B0B0C] text-white hover:bg-black/80 transition-colors shadow-sm inline-flex items-center gap-2"
+                          className="px-5 py-2.5 rounded-pill text-xs font-bold uppercase tracking-wider bg-ink-950 text-white hover:bg-black/80 transition-colors shadow-sm inline-flex items-center gap-2"
                         >
                           Open workout log <ArrowRight size={14} aria-hidden="true" />
                         </Link>
@@ -408,7 +408,7 @@ export default function ClientDashboardPage() {
 
                 <Link
                   to={`/dashboard/video/${nextSession.slotId._id}`}
-                  className="w-full md:w-auto px-6 py-2.5 rounded-full font-bold text-xs uppercase tracking-wider text-center bg-ink-950 text-white hover:bg-ink-700 shadow-md transition-all active:scale-95"
+                  className="w-full md:w-auto px-6 py-2.5 rounded-pill font-bold text-xs uppercase tracking-wider text-center bg-ink-950 text-white hover:bg-ink-700 shadow-md transition-all active:scale-95"
                 >
                   Open session
                 </Link>
@@ -420,8 +420,8 @@ export default function ClientDashboardPage() {
           <div className="w-full lg:col-span-5 space-y-4 relative z-panels">
 
             {/* Shortcuts */}
-            <nav aria-label="Shortcuts" className="glass-l2 p-5 rounded-[26px] border border-white/80 shadow-[0_12px_32px_rgba(0,0,0,0.05)] bg-white/55 backdrop-blur-xl">
-              <span className="block mb-3.5 text-[10px] font-bold font-mono uppercase tracking-widest text-[#55595F]">
+            <nav aria-label="Shortcuts" className="glass-l2 p-5 rounded-3xl border border-glass-border shadow-elevated bg-white/55 backdrop-blur-xl">
+              <span className="block mb-3.5 text-[10px] font-bold font-mono uppercase tracking-widest text-ink-500">
                 SHORTCUTS
               </span>
 
@@ -435,14 +435,14 @@ export default function ClientDashboardPage() {
                   <Link
                     key={title}
                     to={to}
-                    className="group p-3.5 rounded-2xl bg-white/70 hover:bg-white border border-white/90 shadow-xs hover:shadow-card transition-all duration-200 flex flex-col justify-between"
+                    className="group p-3.5 rounded-2xl bg-white/70 hover:bg-white border border-glass-border shadow-xs hover:shadow-card transition-all duration-200 flex flex-col justify-between"
                   >
-                    <div className="w-9 h-9 rounded-xl bg-[#0B0B0C] text-white flex items-center justify-center transition-transform group-hover:scale-105 mb-2.5 shadow-xs" aria-hidden="true">
+                    <div className="w-9 h-9 rounded-xl bg-ink-950 text-white flex items-center justify-center transition-transform group-hover:scale-105 mb-2.5 shadow-xs" aria-hidden="true">
                       <Icon size={16} />
                     </div>
                     <div>
-                      <span className="font-bold text-xs uppercase tracking-wider text-[#0B0B0C] block">{title}</span>
-                      <span className="text-[10px] text-[#55595F] font-medium">{sub}</span>
+                      <span className="font-bold text-xs uppercase tracking-wider text-ink-950 block">{title}</span>
+                      <span className="text-[10px] text-ink-500 font-medium">{sub}</span>
                     </div>
                   </Link>
                 ))}
@@ -450,42 +450,42 @@ export default function ClientDashboardPage() {
             </nav>
 
             {/* Today's nutrition */}
-            <div className="glass-l2 p-5 rounded-[26px] border border-white/80 shadow-[0_12px_32px_rgba(0,0,0,0.05)] bg-white/55 backdrop-blur-xl space-y-4">
+            <div className="glass-l2 p-5 rounded-3xl border border-glass-border shadow-elevated bg-white/55 backdrop-blur-xl space-y-4">
               {nutritionError ? (
                 <div className="space-y-3" role="alert">
-                  <span className="text-[10px] font-bold font-mono uppercase tracking-widest text-[#55595F] block">TODAY'S NUTRITION</span>
-                  <p className="text-xs text-[#B42318] font-semibold">{nutritionError}</p>
+                  <span className="text-[10px] font-bold font-mono uppercase tracking-widest text-ink-500 block">TODAY'S NUTRITION</span>
+                  <p className="text-xs text-status-danger font-semibold">{nutritionError}</p>
                   <Button variant="secondary" size="sm" onClick={retry}>Retry</Button>
                 </div>
               ) : (
                 <>
                   <div className="flex items-center justify-between">
                     <div>
-                      <span className="text-[10px] font-bold font-mono uppercase tracking-widest text-[#55595F] block">
+                      <span className="text-[10px] font-bold font-mono uppercase tracking-widest text-ink-500 block">
                         TODAY'S NUTRITION
                       </span>
                       <div className="flex items-baseline gap-1.5 mt-0.5">
-                        <span className="text-2xl sm:text-3xl font-black font-syne text-[#0B0B0C] leading-none">
+                        <span className="text-2xl sm:text-3xl font-black font-syne text-ink-950 leading-none">
                           <AnimatedStat target={totals.calories} duration={1200} />
                         </span>
-                        <span className="text-xs font-semibold text-[#55595F] font-mono">
+                        <span className="text-xs font-semibold text-ink-500 font-mono">
                           {targets.calories > 0 ? `/ ${targets.calories} kcal` : 'kcal'}
                         </span>
                       </div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#55595F] bg-black/5 px-2 py-0.5 rounded-full inline-block mt-1">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-ink-500 bg-black/5 px-2 py-0.5 rounded-pill inline-block mt-1">
                         {targets.calories > 0
                           ? (caloriesRemaining > 0 ? `${caloriesRemaining} kcal remaining` : 'Target reached')
                           : TARGET_SOURCE_LABEL.none}
                       </span>
                       {targets.calories > 0 && (
-                        <span className="block text-[11px] text-[#55595F] mt-1">{TARGET_SOURCE_LABEL[targets.source]}</span>
+                        <span className="block text-[11px] text-ink-500 mt-1">{TARGET_SOURCE_LABEL[targets.source]}</span>
                       )}
                     </div>
 
                     {targets.calories > 0 && (
                       <div className="relative flex items-center justify-center shrink-0">
                         <AnimatedRing percent={caloriePercent} size={56} strokeWidth={4.5} />
-                        <div className="absolute text-[10px] font-black font-mono text-[#0B0B0C]">
+                        <div className="absolute text-[10px] font-black font-mono text-ink-950">
                           {caloriePercent}%
                         </div>
                       </div>
@@ -499,10 +499,10 @@ export default function ClientDashboardPage() {
                   </div>
 
                   <div className="pt-1 flex items-center justify-between text-[11px]">
-                    <Link to="/dashboard/food-ai" className="font-bold text-[#0B0B0C] hover:underline flex items-center gap-1">
+                    <Link to="/dashboard/food-ai" className="font-bold text-ink-950 hover:underline flex items-center gap-1">
                       + Scan a meal <ArrowRight size={11} aria-hidden="true" />
                     </Link>
-                    <Link to="/dashboard/nutrition" className="text-[#55595F] hover:text-[#0B0B0C] font-medium">
+                    <Link to="/dashboard/nutrition" className="text-ink-500 hover:text-ink-950 font-medium">
                       Full log →
                     </Link>
                   </div>
@@ -512,7 +512,7 @@ export default function ClientDashboardPage() {
 
             {/* Workout consistency (from the workout log) */}
             {workoutDates && (
-              <div className="bg-[#0B0B0C] text-white rounded-[26px] p-5 shadow-[0_16px_40px_rgba(0,0,0,0.25)] border border-white/10 relative overflow-hidden">
+              <div className="bg-ink-950 text-white rounded-3xl p-5 shadow-elevated border border-white/10 relative overflow-hidden">
                 <div className="absolute -top-12 -right-12 w-32 h-32 bg-amber-500/15 rounded-full blur-2xl pointer-events-none" aria-hidden="true" />
 
                 <div className="flex items-center justify-between mb-4 relative z-10">

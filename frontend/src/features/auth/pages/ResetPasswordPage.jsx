@@ -80,7 +80,7 @@ export default function ResetPasswordPage() {
         </div>
         <Link
           to="/auth/forgot-password"
-          className="inline-flex items-center justify-center w-full h-12 rounded-full bg-[#0B0B0C] text-white text-xs font-bold uppercase tracking-[0.14em]"
+          className="inline-flex items-center justify-center w-full h-12 rounded-pill bg-ink-950 text-white text-xs font-bold uppercase tracking-[0.14em]"
         >
           Request a new link
         </Link>

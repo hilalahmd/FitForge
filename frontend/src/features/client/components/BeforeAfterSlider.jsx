@@ -39,7 +39,7 @@ export default function BeforeAfterSlider({
       aria-valuemax={100}
       aria-valuenow={Math.round(position)}
       aria-valuetext={`${Math.round(position)}% ${beforeLabel.toLowerCase()} image shown`}
-      className="relative w-full h-[390px] sm:h-[440px] md:h-[480px] bg-black rounded-[22px] sm:rounded-[24px] overflow-hidden group shadow-elevated select-none cursor-ew-resize border border-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black focus-visible:ring-offset-2 touch-pan-y"
+      className="relative w-full h-[390px] sm:h-[440px] md:h-[480px] bg-black rounded-tile sm:rounded-3xl overflow-hidden group shadow-elevated select-none cursor-ew-resize border border-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black focus-visible:ring-offset-2 touch-pan-y"
       onKeyDown={onKeyDown}
       onPointerDown={(e) => { dragging.current = true; handleMove(e.clientX) }}
       onPointerMove={(e) => { if (dragging.current || e.pointerType === 'mouse') handleMove(e.clientX) }}
@@ -54,7 +54,7 @@ export default function BeforeAfterSlider({
           draggable={false}
           className="w-full h-full object-cover object-top filter grayscale contrast-115"
         />
-        <div className="absolute top-4 right-4 glass-l3 px-3.5 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-[0.16em] text-[#0B0B0C] border border-white/80 shadow-subtle">
+        <div className="absolute top-4 right-4 glass-l3 px-3.5 py-1.5 rounded-pill text-[10px] font-bold uppercase tracking-[0.16em] text-ink-950 border border-glass-border shadow-subtle">
           {afterLabel}
         </div>
       </div>
@@ -70,7 +70,7 @@ export default function BeforeAfterSlider({
           draggable={false}
           className="w-full h-full object-cover object-top filter grayscale contrast-105"
         />
-        <div className="absolute top-4 left-4 glass-l3 px-3.5 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-[0.16em] text-[#0B0B0C] border border-white/80 shadow-subtle">
+        <div className="absolute top-4 left-4 glass-l3 px-3.5 py-1.5 rounded-pill text-[10px] font-bold uppercase tracking-[0.16em] text-ink-950 border border-glass-border shadow-subtle">
           {beforeLabel}
         </div>
       </div>
@@ -81,7 +81,7 @@ export default function BeforeAfterSlider({
         style={{ left: `${position}%` }}
         aria-hidden="true"
       >
-        <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-9 h-9 rounded-full bg-[#0B0B0C] border-2 border-white flex items-center justify-center shadow-[0_0_24px_rgba(255,255,255,0.9)] text-white text-xs font-bold transition-transform group-hover:scale-110">
+        <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-9 h-9 rounded-full bg-ink-950 border-2 border-white flex items-center justify-center shadow-[0_0_24px_rgba(255,255,255,0.9)] text-white text-xs font-bold transition-transform group-hover:scale-110">
           ⇄
         </div>
       </div>

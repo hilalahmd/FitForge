@@ -143,10 +143,10 @@ export default function DashboardLayout() {
       : 'TRAINER STUDIO'
 
   return (
-    <div className="flex h-[100dvh] min-h-[100dvh] overflow-hidden bg-dense text-[#0B0B0C] font-sans selection:bg-[#0B0B0C] selection:text-white">
+    <div className="flex h-[100dvh] min-h-[100dvh] overflow-hidden bg-dense text-ink-950 font-sans selection:bg-ink-950 selection:text-white">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 z-[999] px-4 py-2 bg-[#0B0B0C] text-white rounded-full text-xs font-bold uppercase tracking-wider shadow-lg"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 z-[999] px-4 py-2 bg-ink-950 text-white rounded-pill text-xs font-bold uppercase tracking-wider shadow-lg"
       >
         Skip to content
       </a>
@@ -160,17 +160,17 @@ export default function DashboardLayout() {
         <div className="h-20 flex items-center justify-between px-5 border-b border-black/10 shrink-0">
           {!collapsed ? (
             <Link to="/" className="flex flex-col">
-              <span className="text-xl font-black tracking-[-0.05em] font-syne text-[#0B0B0C]">
+              <span className="text-xl font-black tracking-tighter font-syne text-ink-950">
                 FITFORGE
               </span>
-              <span className="text-[9px] font-bold tracking-[0.2em] uppercase text-[#55595F] font-sans">
+              <span className="text-[9px] font-bold tracking-[0.2em] uppercase text-ink-500 font-sans">
                 {roleLabel}
               </span>
             </Link>
           ) : (
             <Link
               to="/"
-              className="w-10 h-10 rounded-xl bg-[#0B0B0C] text-white flex items-center justify-center font-black font-syne text-base mx-auto"
+              className="w-10 h-10 rounded-xl bg-ink-950 text-white flex items-center justify-center font-black font-syne text-base mx-auto"
             >
               F
             </Link>
@@ -181,7 +181,7 @@ export default function DashboardLayout() {
             <button
               onClick={() => setCollapsed(true)}
               aria-label="Collapse sidebar"
-              className="w-7 h-7 rounded-full bg-black/5 hover:bg-black/10 flex items-center justify-center text-[#55595F] transition-colors cursor-pointer"
+              className="w-7 h-7 rounded-full bg-black/5 hover:bg-black/10 flex items-center justify-center text-ink-500 transition-colors cursor-pointer"
             >
               <ChevronLeft size={16} />
             </button>
@@ -193,7 +193,7 @@ export default function DashboardLayout() {
             <button
               onClick={() => setCollapsed(false)}
               aria-label="Expand sidebar"
-              className="w-7 h-7 rounded-full bg-black/5 hover:bg-black/10 flex items-center justify-center text-[#55595F] transition-colors cursor-pointer"
+              className="w-7 h-7 rounded-full bg-black/5 hover:bg-black/10 flex items-center justify-center text-ink-500 transition-colors cursor-pointer"
             >
               <ChevronRight size={16} />
             </button>
@@ -208,10 +208,10 @@ export default function DashboardLayout() {
               to={to}
               end={to.endsWith('/dashboard') || to === '/admin'}
               className={({ isActive }) =>
-                `flex items-center gap-3.5 px-3.5 py-3 rounded-[16px] text-xs font-bold uppercase tracking-[0.12em] transition-all duration-200 select-none ${
+                `flex items-center gap-3.5 px-3.5 py-3 rounded-2xl text-xs font-bold uppercase tracking-[0.12em] transition-all duration-200 select-none ${
                   isActive
-                    ? 'bg-[#0B0B0C] text-white shadow-xs'
-                    : 'text-[#55595F] hover:bg-white/60 hover:text-[#0B0B0C]'
+                    ? 'bg-ink-950 text-white shadow-xs'
+                    : 'text-ink-500 hover:bg-white/60 hover:text-ink-950'
                 } ${collapsed ? 'justify-center px-0' : ''}`
               }
               title={collapsed ? label : undefined}
@@ -226,14 +226,14 @@ export default function DashboardLayout() {
         {/* Rail Footer User Profile Bar */}
         <div className="p-3 border-t border-black/10 shrink-0">
           {!collapsed ? (
-            <div className="flex items-center justify-between p-2 rounded-[16px] bg-white/50 border border-white/60">
+            <div className="flex items-center justify-between p-2 rounded-2xl bg-white/50 border border-glass-border">
               <div className="flex items-center gap-2.5 truncate">
                 <Avatar src={user?.avatar} name={user?.name || 'User'} size="sm" />
                 <div className="truncate">
-                  <p className="text-xs font-bold text-[#0B0B0C] truncate leading-tight">
+                  <p className="text-xs font-bold text-ink-950 truncate leading-tight">
                     {user?.name || 'User'}
                   </p>
-                  <p className="text-[10px] text-[#55595F] uppercase tracking-wider">
+                  <p className="text-[10px] text-ink-500 uppercase tracking-wider">
                     {role === 'wellness_coach' ? 'wellness coach' : role}
                   </p>
                 </div>
@@ -241,7 +241,7 @@ export default function DashboardLayout() {
               <button
                 onClick={handleLogout}
                 aria-label="Sign out"
-                className="text-[#55595F] hover:text-[#B42318] p-1.5 transition-colors cursor-pointer"
+                className="text-ink-500 hover:text-status-danger p-1.5 transition-colors cursor-pointer"
                 title="Sign out"
               >
                 <LogOut size={16} />
@@ -251,7 +251,7 @@ export default function DashboardLayout() {
             <button
               onClick={handleLogout}
               aria-label="Sign out"
-              className="w-10 h-10 mx-auto rounded-full bg-black/5 hover:bg-red-500/10 text-[#55595F] hover:text-[#B42318] flex items-center justify-center transition-colors cursor-pointer"
+              className="w-10 h-10 mx-auto rounded-full bg-black/5 hover:bg-red-500/10 text-ink-500 hover:text-status-danger flex items-center justify-center transition-colors cursor-pointer"
               title="Sign out"
             >
               <LogOut size={16} />
@@ -268,13 +268,13 @@ export default function DashboardLayout() {
           <div className="flex items-center gap-3 flex-1 max-w-md">
             <Link
               to="/"
-              className="md:hidden text-lg font-black tracking-tight font-syne text-[#0B0B0C]"
+              className="md:hidden text-lg font-black tracking-tight font-syne text-ink-950"
             >
               FITFORGE
             </Link>
 
-            <div className="hidden sm:flex items-center gap-2 w-full max-w-xs h-10 px-3 rounded-full bg-white/60 border border-black/10 focus-within:border-black/30 focus-within:ring-2 focus-within:ring-black/5 transition-all">
-              <Search size={15} className="text-[#55595F] shrink-0" />
+            <div className="hidden sm:flex items-center gap-2 w-full max-w-xs h-10 px-3 rounded-pill bg-white/60 border border-black/10 focus-within:border-black/30 focus-within:ring-2 focus-within:ring-black/5 transition-all">
+              <Search size={15} className="text-ink-500 shrink-0" />
               <input
                 type="text"
                 value={searchQuery}
@@ -282,14 +282,14 @@ export default function DashboardLayout() {
                 onKeyDown={handleSearchKeyDown}
                 placeholder="Search tools & views..."
                 aria-label="Jump to a page (type a name and press Enter)"
-                className="w-full bg-transparent text-xs text-[#0B0B0C] placeholder-[#9EA3A9] focus:outline-none font-sans"
+                className="w-full bg-transparent text-xs text-ink-950 placeholder-ink-300 focus:outline-none font-sans"
               />
             </div>
           </div>
 
           {/* Right: Role Eyebrow, Notifications & Profile */}
           <div className="flex items-center gap-3 sm:gap-4">
-            <span className="hidden sm:inline-block text-[11px] font-bold uppercase tracking-[0.16em] text-[#55595F] font-sans">
+            <span className="hidden sm:inline-block text-[11px] font-bold uppercase tracking-[0.16em] text-ink-500 font-sans">
               {roleLabel}
             </span>
 
@@ -308,10 +308,10 @@ export default function DashboardLayout() {
               </button>
 
               {profileOpen && (
-                <div className="absolute top-[125%] right-0 w-56 rounded-[20px] glass-l3 border border-white/80 shadow-[0_16px_40px_rgba(11,11,12,0.12)] p-2 z-dropdown animate-in fade-in duration-200">
+                <div className="absolute top-[125%] right-0 w-56 rounded-tile glass-l3 border border-glass-border shadow-elevated p-2 z-dropdown animate-in fade-in duration-200">
                   <div className="px-4 py-3 border-b border-black/10 mb-1">
-                    <p className="font-bold text-sm text-[#0B0B0C] truncate">{user?.name || 'User'}</p>
-                    <p className="text-xs text-[#55595F] truncate">{user?.email}</p>
+                    <p className="font-bold text-sm text-ink-950 truncate">{user?.name || 'User'}</p>
+                    <p className="text-xs text-ink-500 truncate">{user?.email}</p>
                   </div>
 
                   {profilePath && (
@@ -319,7 +319,7 @@ export default function DashboardLayout() {
                       <Link
                         to={profilePath}
                         onClick={() => setProfileOpen(false)}
-                        className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-[#2A2D31] hover:bg-black/5 transition-colors"
+                        className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-ink-700 hover:bg-black/5 transition-colors"
                       >
                         <User size={15} /> My Profile
                       </Link>
@@ -329,7 +329,7 @@ export default function DashboardLayout() {
 
                   <button
                     onClick={handleLogout}
-                    className="w-full flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-[#B42318] hover:bg-red-500/10 transition-colors cursor-pointer"
+                    className="w-full flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-status-danger hover:bg-red-500/10 transition-colors cursor-pointer"
                   >
                     <LogOut size={15} /> Sign Out
                   </button>
@@ -357,7 +357,7 @@ export default function DashboardLayout() {
       {/* ── Mobile Floating Glass Bottom Tab Bar (max 5 items) ── */}
       <nav
         aria-label="Dashboard mobile navigation"
-        className="md:hidden fixed bottom-3 inset-x-3 z-nav flex items-center justify-around py-2 px-2 rounded-full glass-l3 border border-white/80 shadow-[0_12px_32px_rgba(11,11,12,0.12)] backdrop-blur-2xl"
+        className="md:hidden fixed bottom-3 inset-x-3 z-nav flex items-center justify-around py-2 px-2 rounded-pill glass-l3 border border-glass-border shadow-elevated backdrop-blur-2xl"
       >
         {mobileTabItems.map(({ to, icon: Icon, label }) => (
           <NavLink
@@ -366,10 +366,10 @@ export default function DashboardLayout() {
             end={to.endsWith('/dashboard') || to === '/admin'}
             onClick={() => setMobileMoreOpen(false)}
             className={({ isActive }) =>
-              `flex flex-col items-center justify-center py-1 px-3 rounded-full transition-all duration-200 min-w-[50px] ${
+              `flex flex-col items-center justify-center py-1 px-3 rounded-pill transition-all duration-200 min-w-[50px] ${
                 isActive
-                  ? 'text-white bg-[#0B0B0C] shadow-xs'
-                  : 'text-[#55595F] hover:text-[#0B0B0C]'
+                  ? 'text-white bg-ink-950 shadow-xs'
+                  : 'text-ink-500 hover:text-ink-950'
               }`
             }
           >
@@ -387,8 +387,8 @@ export default function DashboardLayout() {
           onClick={() => setMobileMoreOpen(!mobileMoreOpen)}
           aria-label="More navigation links"
           aria-expanded={mobileMoreOpen}
-          className={`flex flex-col items-center justify-center py-1 px-3 rounded-full transition-all duration-200 min-w-[50px] cursor-pointer ${
-            mobileMoreOpen ? 'text-white bg-[#0B0B0C]' : 'text-[#55595F] hover:text-[#0B0B0C]'
+          className={`flex flex-col items-center justify-center py-1 px-3 rounded-pill transition-all duration-200 min-w-[50px] cursor-pointer ${
+            mobileMoreOpen ? 'text-white bg-ink-950' : 'text-ink-500 hover:text-ink-950'
           }`}
         >
           <MoreHorizontal size={18} />
@@ -406,17 +406,17 @@ export default function DashboardLayout() {
             role="dialog"
             aria-modal="true"
             aria-label={`${roleLabel} menu`}
-            className="glass-l3 w-full max-w-lg mx-auto rounded-t-[28px] border-t border-white/80 p-6 pb-20 shadow-2xl animate-in slide-in-from-bottom-full duration-300"
+            className="glass-l3 w-full max-w-lg mx-auto rounded-t-panel border-t border-glass-border p-6 pb-20 shadow-2xl animate-in slide-in-from-bottom-full duration-300"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-5">
-              <h3 className="text-base font-bold font-sans text-[#0B0B0C] uppercase tracking-wider">
+              <h3 className="text-base font-bold font-sans text-ink-950 uppercase tracking-wider">
                 {roleLabel} Options
               </h3>
               <button
                 onClick={() => setMobileMoreOpen(false)}
                 aria-label="Close menu"
-                className="text-[#55595F] hover:text-[#0B0B0C] p-2 rounded-full bg-black/5"
+                className="text-ink-500 hover:text-ink-950 p-2 rounded-full bg-black/5"
               >
                 <X size={18} />
               </button>
@@ -428,7 +428,7 @@ export default function DashboardLayout() {
                   key={to}
                   to={to}
                   onClick={() => setMobileMoreOpen(false)}
-                  className="flex items-center gap-3 p-3.5 rounded-[16px] bg-white/70 border border-white/80 text-xs font-bold uppercase tracking-wider text-[#0B0B0C] hover:bg-white transition-colors"
+                  className="flex items-center gap-3 p-3.5 rounded-2xl bg-white/70 border border-glass-border text-xs font-bold uppercase tracking-wider text-ink-950 hover:bg-white transition-colors"
                 >
                   <Icon size={16} /> {label}
                 </Link>
@@ -437,7 +437,7 @@ export default function DashboardLayout() {
 
             <button
               onClick={handleLogout}
-              className="w-full flex items-center justify-center gap-2 py-3 rounded-full bg-red-500/10 border border-red-500/30 text-[#B42318] text-xs font-bold uppercase tracking-wider hover:bg-red-500/15 transition-colors cursor-pointer"
+              className="w-full flex items-center justify-center gap-2 py-3 rounded-full bg-red-500/10 border border-red-500/30 text-status-danger text-xs font-bold uppercase tracking-wider hover:bg-red-500/15 transition-colors cursor-pointer"
             >
               <LogOut size={16} /> Sign Out
             </button>

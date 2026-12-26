@@ -30,12 +30,12 @@ export default function Card({
   }
 
   const variants = {
-    l1: 'glass-l1 rounded-[24px]',
-    l2: 'glass-l2 rounded-[24px]',
-    l3: 'glass-l3 rounded-[28px]',
-    dark: 'glass-dark rounded-[24px]',
-    dense: 'bg-white/85 border border-black/10 rounded-[20px]',
-    flat: 'bg-white/50 border border-white/60 rounded-[20px]'
+    l1: 'glass-l1 rounded-3xl',
+    l2: 'glass-l2 rounded-3xl',
+    l3: 'glass-l3 rounded-panel',
+    dark: 'glass-dark rounded-3xl',
+    dense: 'bg-white/85 border border-black/10 rounded-tile',
+    flat: 'bg-white/50 border border-glass-border rounded-tile'
   }
   const defaultShadows = { l2: 'shadow-card', dense: 'shadow-sm' }
 

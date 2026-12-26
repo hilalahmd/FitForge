@@ -9,7 +9,7 @@ import Button from '../../../shared/components/Button'
 import { Input, Select, Textarea } from '../../../shared/components/Input'
 import { SkeletonCard } from '../../../shared/components/Skeleton'
 
-const CARD = 'bg-white/75 backdrop-blur-md border border-white/60 shadow-sm rounded-[24px] p-6 md:p-8 space-y-6'
+const CARD = 'bg-white/75 backdrop-blur-md border border-glass-border shadow-sm rounded-3xl p-6 md:p-8 space-y-6'
 const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 const AVATAR_MAX_BYTES = 5 * 1024 * 1024
 
@@ -270,7 +270,7 @@ export default function ClientProfilePage() {
         </div>
       ) : loadError ? (
         <div className={`${CARD} text-center`} role="alert">
-          <AlertCircle size={28} className="mx-auto text-[#B42318]" aria-hidden="true" />
+          <AlertCircle size={28} className="mx-auto text-status-danger" aria-hidden="true" />
           <p className="text-sm font-semibold text-ink-950">{loadError}</p>
           <Button onClick={retryLoad}>Retry</Button>
         </div>
@@ -296,7 +296,7 @@ export default function ClientProfilePage() {
                   <Upload size={13} className="mr-1.5" aria-hidden="true" /> Change photo
                 </Button>
                 <p className="text-xs text-ink-500">JPG, PNG or WebP, up to 5 MB.</p>
-                {avatarError && <p className="text-xs font-semibold text-[#B42318]" role="alert">{avatarError}</p>}
+                {avatarError && <p className="text-xs font-semibold text-status-danger" role="alert">{avatarError}</p>}
               </div>
             </div>
 

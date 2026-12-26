@@ -15,9 +15,9 @@ const formatWhen = (iso) => {
 
 const getIcon = (type) => {
   switch (type) {
-    case 'payment': return <CreditCard size={16} className="text-[#067647]" aria-hidden="true" />
-    case 'booking': return <Calendar size={16} className="text-[#0B0B0C]" aria-hidden="true" />
-    default: return <Info size={16} className="text-[#55595F]" aria-hidden="true" />
+    case 'payment': return <CreditCard size={16} className="text-status-success" aria-hidden="true" />
+    case 'booking': return <Calendar size={16} className="text-ink-950" aria-hidden="true" />
+    default: return <Info size={16} className="text-ink-500" aria-hidden="true" />
   }
 }
 
@@ -142,14 +142,14 @@ export default function NotificationDropdown() {
       <button
         ref={buttonRef}
         onClick={toggleOpen}
-        className="relative flex items-center justify-center w-10 h-10 rounded-full text-[#2A2D31] hover:text-[#0B0B0C] hover:bg-black/5 transition-colors cursor-pointer"
+        className="relative flex items-center justify-center w-10 h-10 rounded-full text-ink-700 hover:text-ink-950 hover:bg-black/5 transition-colors cursor-pointer"
         aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
         aria-haspopup="true"
         aria-expanded={isOpen}
       >
         <Bell size={18} aria-hidden="true" />
         {unreadCount > 0 && (
-          <span aria-hidden="true" className="absolute top-1 right-1 flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[12px] leading-none font-black text-white bg-[#0B0B0C] rounded-full">
+          <span aria-hidden="true" className="absolute top-1 right-1 flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[12px] leading-none font-black text-white bg-ink-950 rounded-pill">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
@@ -159,16 +159,16 @@ export default function NotificationDropdown() {
         <div
           role="region"
           aria-label="Notifications"
-          className="fixed sm:absolute top-16 sm:top-[120%] right-4 sm:right-0 w-[calc(100vw-2rem)] sm:w-96 rounded-[24px] glass-l3 border border-white/80 shadow-[0_20px_48px_rgba(11,11,12,0.15)] z-dropdown overflow-hidden origin-top-right animate-in fade-in duration-200"
+          className="fixed sm:absolute top-16 sm:top-[120%] right-4 sm:right-0 w-[calc(100vw-2rem)] sm:w-96 rounded-3xl glass-l3 border border-glass-border shadow-hero z-dropdown overflow-hidden origin-top-right animate-in fade-in duration-200"
         >
           <div className="p-4 border-b border-black/10 flex justify-between items-center bg-white/40">
-            <h3 className="font-bold text-sm text-[#0B0B0C] font-sans uppercase tracking-wider">
+            <h3 className="font-bold text-sm text-ink-950 font-sans uppercase tracking-wider">
               Notifications
             </h3>
             {unreadCount > 0 && (
               <button
                 onClick={markAllAsRead}
-                className="text-[12px] text-[#0B0B0C] font-bold uppercase tracking-wider hover:underline flex items-center gap-1 cursor-pointer"
+                className="text-[12px] text-ink-950 font-bold uppercase tracking-wider hover:underline flex items-center gap-1 cursor-pointer"
               >
                 <Check size={13} aria-hidden="true" /> Mark all read
               </button>
@@ -189,17 +189,17 @@ export default function NotificationDropdown() {
                 ))}
               </div>
             ) : error && notifications.length === 0 ? (
-              <div className="p-6 text-center text-xs text-[#55595F] font-sans space-y-3" role="alert">
+              <div className="p-6 text-center text-xs text-ink-500 font-sans space-y-3" role="alert">
                 <p>{error}</p>
                 <button
                   onClick={retry}
-                  className="inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wider text-[#0B0B0C] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wider text-ink-950 hover:underline cursor-pointer"
                 >
                   <RefreshCw size={12} aria-hidden="true" /> Retry
                 </button>
               </div>
             ) : notifications.length === 0 ? (
-              <div className="p-8 text-center text-xs text-[#55595F] font-sans">
+              <div className="p-8 text-center text-xs text-ink-500 font-sans">
                 No notifications yet.
               </div>
             ) : (
@@ -210,7 +210,7 @@ export default function NotificationDropdown() {
                       type="button"
                       onClick={() => openNotification(n)}
                       className={`w-full text-left p-4 transition-colors flex items-start gap-3 text-xs font-sans hover:bg-black/[0.04] cursor-pointer ${
-                        n.isRead ? 'bg-transparent text-[#55595F]' : 'bg-black/[0.03] text-[#0B0B0C]'
+                        n.isRead ? 'bg-transparent text-ink-500' : 'bg-black/[0.03] text-ink-950'
                       }`}
                     >
                       <span className="w-8 h-8 rounded-full bg-black/5 flex items-center justify-center shrink-0 mt-0.5">
@@ -224,13 +224,13 @@ export default function NotificationDropdown() {
                           </span>
                         )}
                         {n.createdAt && (
-                          <span className="text-[12px] text-[#55595F] block mt-1 font-normal">
+                          <span className="text-[12px] text-ink-500 block mt-1 font-normal">
                             {formatWhen(n.createdAt)}
                           </span>
                         )}
                       </span>
                       {!n.isRead && <span className="sr-only">(unread)</span>}
-                      {!n.isRead && <span aria-hidden="true" className="w-2 h-2 rounded-full bg-[#0B0B0C] mt-2 shrink-0" />}
+                      {!n.isRead && <span aria-hidden="true" className="w-2 h-2 rounded-full bg-ink-950 mt-2 shrink-0" />}
                     </button>
                   </li>
                 ))}

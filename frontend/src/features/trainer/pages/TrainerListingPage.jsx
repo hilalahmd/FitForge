@@ -144,7 +144,7 @@ export default function TrainerListingPage() {
           </div>
 
           {/* Coach type toggle */}
-          <div className="p-1 bg-white/60 backdrop-blur-md rounded-full border border-line flex items-center shadow-sm" role="group" aria-label="Coach type">
+          <div className="p-1 bg-white/60 rounded-pill border border-line flex items-center shadow-sm" role="group" aria-label="Coach type">
             {[
               { value: 'trainer', label: 'Personal Trainers', icon: Users },
               { value: 'wellness', label: 'Wellness Coaches', icon: Activity }
@@ -154,7 +154,7 @@ export default function TrainerListingPage() {
                 type="button"
                 aria-pressed={coachType === value}
                 onClick={() => chooseType(value)}
-                className={`flex items-center justify-center gap-2 px-6 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer ${
+                className={`flex items-center justify-center gap-2 px-6 py-2.5 rounded-pill text-xs font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer ${
                   coachType === value ? 'bg-ink-950 text-white shadow-md' : 'text-ink-700 hover:text-ink-950 hover:bg-white/40'
                 }`}
               >
@@ -217,7 +217,7 @@ export default function TrainerListingPage() {
                 type="button"
                 aria-pressed={activeTag === tag}
                 onClick={() => changeFilter(setActiveTag)(tag)}
-                className={`px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider whitespace-nowrap transition-all duration-200 cursor-pointer ${
+                className={`px-4 py-2 rounded-pill text-xs font-bold uppercase tracking-wider whitespace-nowrap transition-all duration-200 cursor-pointer ${
                   activeTag === tag ? 'bg-ink-950 text-white shadow-sm' : 'bg-white/60 hover:bg-white text-ink-700 border border-line'
                 }`}
               >
@@ -271,7 +271,7 @@ export default function TrainerListingPage() {
                           )}
                           <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
 
-                          <div className="absolute top-4 right-4 bg-white/90 backdrop-blur-md px-3 py-1 rounded-full flex items-center gap-1.5 shadow-sm">
+                          <div className="absolute top-4 right-4 bg-white/90 backdrop-blur-md px-3 py-1 rounded-pill flex items-center gap-1.5 shadow-sm">
                             {t.rating != null ? (
                               <>
                                 <Star size={13} className="fill-ink-950 text-ink-950" aria-hidden="true" />
@@ -301,7 +301,7 @@ export default function TrainerListingPage() {
                           {t.specialties?.length > 0 && (
                             <div className="flex flex-wrap items-center gap-2 mb-6">
                               {t.specialties.slice(0, 3).map(tag => (
-                                <span key={tag} className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white/80 border border-line rounded-full text-xs font-semibold text-ink-700">
+                                <span key={tag} className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white/80 border border-line rounded-pill text-xs font-semibold text-ink-700">
                                   <PlusChip />
                                   {tag}
                                 </span>

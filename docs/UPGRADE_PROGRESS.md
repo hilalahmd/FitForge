@@ -148,9 +148,10 @@ Legend: fixed (test) · fixed, frontend in Phase 2 · not reproducible (reason) 
 - Known leftover: axe flags the footer's giant decorative "FITFORGE" word for contrast. It is `aria-hidden` decoration and is kept as a design choice.
 
 ## After the upgrade: atelier theme (branch `feature/atelier-theme`, 2026-12-26)
-- Client-facing pages (public, sign-in, client app) take a new skin: warm paper canvas, light type, hairline borders, square corners. The coach and staff workspace is unchanged. See `DESIGN_SYSTEM.md` section 7.
-- Hardcoded colours, radii and shadows in the client-facing files were moved to token utilities (about 60 files); the landing hero was recomposed.
-- Checked: frontend lint 0 errors, build passes; every client-facing page at 390, 768 and 1440 px with no overflow or failed calls; axe-core finds only the decorative footer word; visitor and client journeys pass.
+- Every page takes a new skin: warm paper canvas, light type, hairline borders, square corners. It was applied to the client-facing pages first, then to the coach, admin and manager workspace. See `DESIGN_SYSTEM.md` section 7.
+- Hardcoded colours, radii and shadows were moved to token utilities (about 80 files); the landing hero was recomposed.
+- Checked: frontend lint 0 errors, build passes; every page for every role at 390, 768 and 1440 px with no overflow or failed calls; axe-core finds only the decorative footer word; all 24 journey steps pass.
+- Two accessibility fixes found on the way: wide tables are keyboard-scrollable (`Table.jsx`), and the coach dashboard's unread-messages tile takes its name from its text.
 - **Bug fixed (backend):** browsers could not open the realtime connection. Express and Socket.IO both answered `/socket.io` long-polling requests and Express's 404 won, so live chat updates, live notifications and video signalling never connected from a browser (the tests used the WebSocket transport, which was not affected). `backend/httpServer.js` now registers Express before Socket.IO attaches; `socket.test.js` has a long-polling test. Backend tests: 98 passing.
 
 ## Owner actions (need you, outside the repo)

@@ -421,14 +421,14 @@ export default function TrainerPlanBuilderPage() {
       </div>
 
       {formError && (
-        <div role="alert" className="p-4 rounded-tile flex items-center gap-3 text-sm font-semibold bg-red-50 text-[#B42318] border border-red-200">
+        <div role="alert" className="p-4 rounded-tile flex items-center gap-3 text-sm font-semibold bg-red-50 text-status-danger border border-red-200">
           <AlertCircle size={16} aria-hidden="true" />
           <span>{formError}</span>
         </div>
       )}
 
       {isNew && currentActivePlan && (
-        <div className="p-4 rounded-tile text-sm bg-amber-50 text-[#93370D] border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="p-4 rounded-tile text-sm bg-amber-50 text-status-warning border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <span>
             {client?.name} already has an active plan, “{currentActivePlan.title}”. Saving this new plan makes it inactive.
           </span>
@@ -595,11 +595,11 @@ export default function TrainerPlanBuilderPage() {
                         onChange={(e) => changeExercise(activeWorkoutDay, ex.key, 'weight', e.target.value)}
                       />
                       <div className="sm:col-span-1 flex items-center justify-end gap-1 pb-1">
-                        {ex.isCompleted && <CheckCircle2 size={15} className="text-[#067647]" aria-label="Completed by the client" />}
+                        {ex.isCompleted && <CheckCircle2 size={15} className="text-status-success" aria-label="Completed by the client" />}
                         <button
                           type="button"
                           onClick={() => removeExercise(activeWorkoutDay, ex.key)}
-                          className="text-ink-500 hover:text-[#B42318] p-2"
+                          className="text-ink-500 hover:text-status-danger p-2"
                           aria-label={`Remove exercise ${ex.name || i + 1}`}
                         >
                           <Trash2 size={15} aria-hidden="true" />
@@ -658,11 +658,11 @@ export default function TrainerPlanBuilderPage() {
                           value={meal.name}
                           onChange={(e) => changeMeal(activeDietDay, meal.key, 'name', e.target.value)}
                         />
-                        {meal.isCompleted && <CheckCircle2 size={15} className="text-[#067647] mb-3 shrink-0" aria-label="Completed by the client" />}
+                        {meal.isCompleted && <CheckCircle2 size={15} className="text-status-success mb-3 shrink-0" aria-label="Completed by the client" />}
                         <button
                           type="button"
                           onClick={() => removeMeal(activeDietDay, meal.key)}
-                          className="text-ink-500 hover:text-[#B42318] p-2 mb-1 shrink-0"
+                          className="text-ink-500 hover:text-status-danger p-2 mb-1 shrink-0"
                           aria-label={`Remove meal ${meal.name || i + 1}`}
                         >
                           <Trash2 size={15} aria-hidden="true" />
@@ -747,7 +747,7 @@ function DayPills({ days, activeKey, onSelect, onAdd }) {
           type="button"
           aria-pressed={activeKey === d.key}
           onClick={() => onSelect(d.key)}
-          className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1 ${activeKey === d.key ? 'bg-ink-950 text-white' : 'bg-black/5 text-ink-700 hover:bg-black/10'}`}
+          className={`px-3 py-1.5 rounded-pill text-xs font-bold transition-all flex items-center gap-1 ${activeKey === d.key ? 'bg-ink-950 text-white' : 'bg-black/5 text-ink-700 hover:bg-black/10'}`}
         >
           Day {d.dayNumber}
           {d.isCompleted && <CheckCircle2 size={12} aria-label="completed" />}

@@ -71,14 +71,14 @@ export default function ManagerManagementPage() {
         <div className="flex items-center gap-3">
           <Avatar name={m.name} />
           <div className="min-w-0">
-            <p className="font-bold text-sm text-[#0B0B0C]">{m.name}</p>
-            <p className="text-xs text-[#55595F] break-all">{m.email}</p>
+            <p className="font-bold text-sm text-ink-950">{m.name}</p>
+            <p className="text-xs text-ink-500 break-all">{m.email}</p>
           </div>
         </div>
       )
     },
     { header: 'Status', render: (m) => <StatusPill status={m.status || 'active'} /> },
-    { header: 'Created', render: (m) => <span className="text-xs text-[#55595F]">{formatDate(m.createdAt)}</span> },
+    { header: 'Created', render: (m) => <span className="text-xs text-ink-500">{formatDate(m.createdAt)}</span> },
     {
       header: 'Actions',
       render: (m) => (
@@ -95,7 +95,7 @@ export default function ManagerManagementPage() {
   ]
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8 font-sans text-[#0B0B0C] pb-12">
+    <div className="max-w-7xl mx-auto space-y-8 font-sans text-ink-950 pb-12">
       <PageHeader
         eyebrow="OPERATIONAL STAFF"
         title="Manager Roster"
@@ -264,7 +264,7 @@ function ManagerForm({ manager, onCancel, onSaved, toast, confirm }) {
             />
             {password && <PasswordStrengthBar password={password} />}
           </div>
-          <p className="text-xs text-[#55595F]">
+          <p className="text-xs text-ink-500">
             Share the password privately. Managers cannot use the forgot-password flow.
           </p>
         </>
@@ -300,7 +300,7 @@ function ManagerForm({ manager, onCancel, onSaved, toast, confirm }) {
         </>
       )}
 
-      {submitError && <p role="alert" className="text-sm font-medium text-[#B42318]">{submitError}</p>}
+      {submitError && <p role="alert" className="text-sm font-medium text-status-danger">{submitError}</p>}
 
       <div className="flex justify-end gap-3 pt-3">
         <Button type="button" variant="secondary" onClick={onCancel} disabled={busy}>Cancel</Button>

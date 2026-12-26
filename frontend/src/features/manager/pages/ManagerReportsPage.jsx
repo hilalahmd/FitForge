@@ -87,8 +87,8 @@ export default function ManagerReportsPage() {
         <div className="flex items-center gap-3">
           <Avatar src={coachOf(r).avatar} name={coachOf(r).name || 'Coach'} />
           <div className="min-w-0">
-            <p className="font-bold text-sm text-[#0B0B0C]">{coachOf(r).name || 'Deleted coach'}</p>
-            <p className="text-xs text-[#55595F]">
+            <p className="font-bold text-sm text-ink-950">{coachOf(r).name || 'Deleted coach'}</p>
+            <p className="text-xs text-ink-500">
               {roleLabel(r.reportedTrainer?.role)}{r.reportedTrainer?.status && r.reportedTrainer.status !== 'approved' ? ` · ${r.reportedTrainer.status}` : ''}
             </p>
           </div>
@@ -99,13 +99,13 @@ export default function ManagerReportsPage() {
       header: 'Reported by',
       render: (r) => (
         <div className="min-w-0">
-          <p className="font-bold text-sm text-[#0B0B0C]">{r.reporter?.name || 'Deleted client'}</p>
-          <p className="text-xs text-[#55595F] break-all">{r.reporter?.email || ''}</p>
+          <p className="font-bold text-sm text-ink-950">{r.reporter?.name || 'Deleted client'}</p>
+          <p className="text-xs text-ink-500 break-all">{r.reporter?.email || ''}</p>
         </div>
       )
     },
-    { header: 'Reason', render: (r) => <span className="text-xs font-bold text-[#0B0B0C]">{r.reason}</span> },
-    { header: 'Filed', render: (r) => <span className="text-xs text-[#55595F] whitespace-nowrap">{formatDate(r.createdAt)}</span> },
+    { header: 'Reason', render: (r) => <span className="text-xs font-bold text-ink-950">{r.reason}</span> },
+    { header: 'Filed', render: (r) => <span className="text-xs text-ink-500 whitespace-nowrap">{formatDate(r.createdAt)}</span> },
     { header: 'Status', render: (r) => <StatusPill status={r.status} text={r.status === 'pending' ? 'Open' : r.status} /> },
     {
       header: 'Actions',
@@ -118,7 +118,7 @@ export default function ManagerReportsPage() {
   ]
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8 font-sans text-[#0B0B0C] pb-12">
+    <div className="max-w-7xl mx-auto space-y-8 font-sans text-ink-950 pb-12">
       <PageHeader
         eyebrow="CLIENT ADVOCACY"
         title="Coach Reports"
@@ -134,7 +134,7 @@ export default function ManagerReportsPage() {
             aria-selected={tab === t.key}
             onClick={() => setTab(t.key)}
             className={`px-5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
-              tab === t.key ? 'bg-[#0B0B0C] text-white shadow-sm' : 'text-[#55595F] hover:text-[#0B0B0C] hover:bg-black/5'
+              tab === t.key ? 'bg-ink-950 text-white shadow-sm' : 'text-ink-500 hover:text-ink-950 hover:bg-black/5'
             }`}
           >
             {t.label}
@@ -159,45 +159,45 @@ export default function ManagerReportsPage() {
           <div className="space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="p-4 rounded-2xl glass-l1 border border-black/10 space-y-1">
-                <span className="text-[12px] font-bold uppercase tracking-widest text-[#55595F]">Coach</span>
+                <span className="text-[12px] font-bold uppercase tracking-widest text-ink-500">Coach</span>
                 <p className="font-bold text-base">{coachOf(selected).name || 'Deleted coach'}</p>
-                <p className="text-xs text-[#55595F] break-all">{coachOf(selected).email}</p>
+                <p className="text-xs text-ink-500 break-all">{coachOf(selected).email}</p>
                 <div className="flex items-center gap-2 pt-1">
-                  <span className="text-xs text-[#55595F]">{roleLabel(selected.reportedTrainer?.role)}</span>
+                  <span className="text-xs text-ink-500">{roleLabel(selected.reportedTrainer?.role)}</span>
                   {selected.reportedTrainer?.status && <StatusPill status={selected.reportedTrainer.status} />}
                 </div>
               </div>
               <div className="p-4 rounded-2xl glass-l1 border border-black/10 space-y-1">
-                <span className="text-[12px] font-bold uppercase tracking-widest text-[#55595F]">Reported by</span>
+                <span className="text-[12px] font-bold uppercase tracking-widest text-ink-500">Reported by</span>
                 <p className="font-bold text-base">{selected.reporter?.name || 'Deleted client'}</p>
-                <p className="text-xs text-[#55595F] break-all">{selected.reporter?.email}</p>
-                <p className="text-xs text-[#55595F] pt-1">Filed {formatDateTime(selected.createdAt)}</p>
+                <p className="text-xs text-ink-500 break-all">{selected.reporter?.email}</p>
+                <p className="text-xs text-ink-500 pt-1">Filed {formatDateTime(selected.createdAt)}</p>
               </div>
             </div>
 
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <span className="text-[12px] font-bold uppercase tracking-widest text-[#55595F]">Reason</span>
+                  <span className="text-[12px] font-bold uppercase tracking-widest text-ink-500">Reason</span>
                   <p className="font-bold text-sm mt-0.5">{selected.reason}</p>
                 </div>
                 <StatusPill status={selected.status} text={selected.status === 'pending' ? 'Open' : selected.status} />
               </div>
               {selected.details && (
                 <div>
-                  <span className="text-[12px] font-bold uppercase tracking-widest text-[#55595F]">What happened</span>
-                  <p className="text-sm text-[#2A2D31] leading-relaxed mt-1 p-3.5 rounded-xl bg-black/5 whitespace-pre-line break-words">
+                  <span className="text-[12px] font-bold uppercase tracking-widest text-ink-500">What happened</span>
+                  <p className="text-sm text-ink-700 leading-relaxed mt-1 p-3.5 rounded-xl bg-black/5 whitespace-pre-line break-words">
                     {selected.details}
                   </p>
                 </div>
               )}
               {selected.status !== 'pending' && (
                 <div>
-                  <span className="text-[12px] font-bold uppercase tracking-widest text-[#55595F]">Closing note</span>
-                  <p className="text-sm text-[#2A2D31] leading-relaxed mt-1 p-3.5 rounded-xl bg-black/5 whitespace-pre-line break-words">
+                  <span className="text-[12px] font-bold uppercase tracking-widest text-ink-500">Closing note</span>
+                  <p className="text-sm text-ink-700 leading-relaxed mt-1 p-3.5 rounded-xl bg-black/5 whitespace-pre-line break-words">
                     {selected.resolutionNote || '—'}
                   </p>
-                  <p className="text-xs text-[#55595F] mt-1">
+                  <p className="text-xs text-ink-500 mt-1">
                     {selected.resolvedByName ? `By ${selected.resolvedByName} · ` : ''}{formatDateTime(selected.resolvedAt)}
                   </p>
                 </div>

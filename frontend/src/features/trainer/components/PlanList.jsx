@@ -121,7 +121,7 @@ export default function PlanList({ kind, endpoint, icon: Icon, copy }) {
                   </div>
                   <div className="flex items-center gap-2">
                     <StatusPill variant={plan.isActive ? 'success' : 'neutral'} text={plan.isActive ? 'Active' : 'Inactive'} />
-                    <span className="text-xs uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-black/5 text-ink-700">
+                    <span className="text-xs uppercase font-bold tracking-wider px-2 py-0.5 rounded-pill bg-black/5 text-ink-700">
                       {TYPE_LABELS[plan.type] || plan.type}
                     </span>
                   </div>
@@ -150,7 +150,7 @@ export default function PlanList({ kind, endpoint, icon: Icon, copy }) {
       <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={copy.newLabel}>
         {clientsError ? (
           <div className="space-y-3 text-center py-4">
-            <p className="text-sm text-[#B42318]">{errorMessage(clientsError)}</p>
+            <p className="text-sm text-status-danger">{errorMessage(clientsError)}</p>
             <Button size="sm" variant="secondary" onClick={() => { setClients(null); openModal() }}>Retry</Button>
           </div>
         ) : clients === null ? (

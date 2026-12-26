@@ -133,12 +133,12 @@ Strictly two font voices across the product:
 
 ## 7. Skins (added 2026-12-26)
 
-The app has two skins. A skin only re-values the tokens in `frontend/src/styles/tokens.css`; components do not change.
+The whole app uses the `atelier` skin. A skin only re-values the tokens in `frontend/src/styles/tokens.css`; components do not change.
 
 | Skin | Where | Look |
 |---|---|---|
-| `atelier` | Public site, sign-in pages, the client app | Warm paper canvas `#F2F0EC`, near-black ink `#1C1C1A`, hairline borders, near-square corners (2–4 px), light type with open tracking, almost no shadow |
-| `editorial` (default tokens) | Coach and staff workspace (`/trainer/*`, `/admin/*`, `/manager/*`) | The studio-grey system described in sections 1–5 |
+| `atelier` | Every route: public site, sign-in pages, client app, coach and staff workspace | Warm paper canvas `#F2F0EC`, near-black ink `#1C1C1A`, hairline borders, near-square corners (2–4 px), light type with open tracking, almost no shadow |
+| `editorial` (default tokens) | Not used by any route | The studio-grey system described in sections 1–5. Kept as the token defaults. |
 
 How it works:
 - `frontend/src/shared/utils/skin.js` picks the skin from the route and sets `data-skin` on `<html>`. It runs before the first render and again on every navigation.
@@ -150,11 +150,11 @@ How it works:
   - fonts: `font-syne`, `font-display` and `font-mono`;
   - neutrals: the `gray`, `zinc` and `neutral` palettes.
 
-Rules for new client-facing code:
+Rules for new code:
 - **Colour:** use token utilities (`text-ink-950`, `bg-ink-950`, `text-ink-500`, `border-glass-border`, `border-line`, `text-status-danger`). Do not write hex values in class names.
 - **Shape:** pill-shaped controls (buttons, chips, tabs, segmented controls) use `rounded-pill`. Only true circles (avatars, dots, round icon buttons) use `rounded-full`.
 - **Radius and shadow:** use the named scale (`rounded-tile`, `rounded-panel`, `shadow-card`), not arbitrary values such as `rounded-[24px]`.
 - **Page titles:** every page has one `<h1>`. In the atelier skin it is set light, uppercase and tracked by the skin itself.
 - **Text on the canvas:** `text-on-canvas` for display type set straight on the canvas; `text-ink-600` or darker for small text.
 
-To move the coach and staff workspace to the atelier skin later, change `skinForPath` in `skin.js`, then replace the hardcoded colours in those pages with token utilities as was done for the client pages.
+To give one area a different look, return another skin name from `skinForPath` in `skin.js` and add its token values in a new skin file.

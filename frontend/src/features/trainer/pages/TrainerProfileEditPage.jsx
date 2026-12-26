@@ -181,7 +181,7 @@ export default function TrainerProfileEditPage() {
 
       <form onSubmit={saveProfile} className="glass-l2 rounded-panel p-6 sm:p-8 space-y-6" noValidate>
         {formError && (
-          <div role="alert" className="p-3 bg-red-50 text-[#B42318] border border-red-200 rounded-tile text-sm font-semibold">{formError}</div>
+          <div role="alert" className="p-3 bg-red-50 text-status-danger border border-red-200 rounded-tile text-sm font-semibold">{formError}</div>
         )}
 
         {/* Photo */}
@@ -267,13 +267,13 @@ export default function TrainerProfileEditPage() {
         )}
 
         <fieldset>
-          <legend className="text-[12px] font-bold uppercase tracking-[0.16em] text-[#55595F] mb-2">
+          <legend className="text-[12px] font-bold uppercase tracking-[0.16em] text-ink-500 mb-2">
             Specialties ({tags.length}/{MAX_SPECIALTIES})
           </legend>
           {tags.length > 0 && (
             <ul className="flex flex-wrap gap-2 mb-3">
               {tags.map(t => (
-                <li key={t} className="inline-flex items-center gap-1.5 px-3 py-1 bg-black/5 text-ink-950 rounded-full text-xs font-semibold">
+                <li key={t} className="inline-flex items-center gap-1.5 px-3 py-1 bg-black/5 text-ink-950 rounded-pill text-xs font-semibold">
                   {t}
                   <button type="button" onClick={() => setTags(prev => prev.filter(x => x !== t))} className="text-ink-500 hover:text-ink-950" aria-label={`Remove specialty ${t}`}>
                     <X size={12} aria-hidden="true" />
@@ -299,13 +299,13 @@ export default function TrainerProfileEditPage() {
         </fieldset>
 
         <fieldset>
-          <legend className="text-[12px] font-bold uppercase tracking-[0.16em] text-[#55595F] mb-2">
+          <legend className="text-[12px] font-bold uppercase tracking-[0.16em] text-ink-500 mb-2">
             Languages ({languages.length}/{MAX_LANGUAGES})
           </legend>
           {languages.length > 0 && (
             <ul className="flex flex-wrap gap-2 mb-3">
               {languages.map(l => (
-                <li key={l} className="inline-flex items-center gap-1.5 px-3 py-1 bg-black/5 text-ink-950 rounded-full text-xs font-semibold">
+                <li key={l} className="inline-flex items-center gap-1.5 px-3 py-1 bg-black/5 text-ink-950 rounded-pill text-xs font-semibold">
                   {l}
                   <button type="button" onClick={() => setLanguages(prev => prev.filter(x => x !== l))} className="text-ink-500 hover:text-ink-950" aria-label={`Remove language ${l}`}>
                     <X size={12} aria-hidden="true" />

@@ -78,7 +78,7 @@ function ReasonForm({ onClose, description, label, placeholder, minLength, maxLe
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-      {description && <p className="text-sm text-[#55595F]">{description}</p>}
+      {description && <p className="text-sm text-ink-500">{description}</p>}
       {children}
       <Textarea
         rows={4}
@@ -96,7 +96,7 @@ function ReasonForm({ onClose, description, label, placeholder, minLength, maxLe
         autoFocus
       />
       {submitError && (
-        <p role="alert" className="text-sm font-medium text-[#B42318]">{submitError}</p>
+        <p role="alert" className="text-sm font-medium text-status-danger">{submitError}</p>
       )}
       <div className="flex justify-end gap-3 pt-1">
         <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>

@@ -26,28 +26,28 @@ export default function SubscriptionManagementPage() {
       header: 'Paid by',
       render: (s) => (
         <div className="min-w-0">
-          <p className="font-bold text-sm text-[#0B0B0C]">{s.client}</p>
-          {s.email && <p className="text-xs text-[#55595F] break-all">{s.email}</p>}
+          <p className="font-bold text-sm text-ink-950">{s.client}</p>
+          {s.email && <p className="text-xs text-ink-500 break-all">{s.email}</p>}
         </div>
       )
     },
-    { header: 'Coach', render: (s) => <span className="text-xs text-[#55595F]">{s.plan === 'platform_subscription' ? '—' : s.trainer}</span> },
+    { header: 'Coach', render: (s) => <span className="text-xs text-ink-500">{s.plan === 'platform_subscription' ? '—' : s.trainer}</span> },
     {
       header: 'Plan',
       render: (s) => (
-        <span className="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-black/5 text-[#0B0B0C] border border-black/10 whitespace-nowrap">
+        <span className="px-2.5 py-1 rounded-pill text-[11px] font-bold uppercase tracking-wider bg-black/5 text-ink-950 border border-black/10 whitespace-nowrap">
           {tierLabel(s.plan)}
         </span>
       )
     },
-    { header: 'Start', render: (s) => <span className="text-xs text-[#55595F] whitespace-nowrap">{formatDate(s.start)}</span> },
-    { header: 'End', render: (s) => <span className="text-xs text-[#55595F] whitespace-nowrap">{formatDate(s.end)}</span> },
+    { header: 'Start', render: (s) => <span className="text-xs text-ink-500 whitespace-nowrap">{formatDate(s.start)}</span> },
+    { header: 'End', render: (s) => <span className="text-xs text-ink-500 whitespace-nowrap">{formatDate(s.end)}</span> },
     {
       header: 'Amount',
       render: (s) => (
         <div className="text-right sm:text-left">
-          <p className="font-black text-sm text-[#0B0B0C] font-syne">{formatINR(s.amount)}</p>
-          {s.plan !== 'platform_subscription' && <p className="text-[11px] text-[#55595F]">Fee {formatINR(s.platformFee)}</p>}
+          <p className="font-black text-sm text-ink-950 font-syne">{formatINR(s.amount)}</p>
+          {s.plan !== 'platform_subscription' && <p className="text-[11px] text-ink-500">Fee {formatINR(s.platformFee)}</p>}
         </div>
       )
     },
@@ -55,7 +55,7 @@ export default function SubscriptionManagementPage() {
   ]
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8 font-sans text-[#0B0B0C] pb-12">
+    <div className="max-w-7xl mx-auto space-y-8 font-sans text-ink-950 pb-12">
       <PageHeader
         eyebrow="RECURRING ENROLLMENTS"
         title="Subscription Directory"
@@ -102,7 +102,7 @@ export default function SubscriptionManagementPage() {
 
       {!error && !loading && total > 0 && (
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-2 pt-2">
-          <p className="text-xs font-bold uppercase tracking-wider text-[#55595F]">Page {page} of {pages} · {total} payments</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-ink-500">Page {page} of {pages} · {total} payments</p>
           {pages > 1 && (
             <div className="flex gap-2">
               <Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => setPage((p) => Math.max(p - 1, 1))} className="px-3">

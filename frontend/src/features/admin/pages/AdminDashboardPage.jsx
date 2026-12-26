@@ -68,7 +68,7 @@ export default function AdminDashboardPage() {
   const commissionShare = monthly > 0 ? Math.round(((stats?.commissionRevenue || 0) / monthly) * 100) : 0
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8 font-sans text-[#0B0B0C] pb-12">
+    <div className="max-w-7xl mx-auto space-y-8 font-sans text-ink-950 pb-12">
       <PageHeader
         eyebrow="SYSTEM OVERVIEW"
         title="Admin Console"
@@ -102,12 +102,12 @@ export default function AdminDashboardPage() {
           <Card className="p-6 sm:p-8 space-y-6">
             <div className="flex flex-wrap items-end justify-between gap-2">
               <div>
-                <span className="text-[12px] font-bold uppercase tracking-[0.16em] text-[#55595F]">THIS MONTH (UTC)</span>
-                <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#0B0B0C] mt-0.5">Platform revenue</h2>
+                <span className="text-[12px] font-bold uppercase tracking-[0.16em] text-ink-500">THIS MONTH (UTC)</span>
+                <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-ink-950 mt-0.5">Platform revenue</h2>
               </div>
               {!dashboard.loading && stats && (
-                <p className="text-sm text-[#55595F]">
-                  <span className="font-black text-[#0B0B0C] text-lg">{formatINR(monthly)}</span> kept from {formatINR(stats.grossVolume)} paid in total
+                <p className="text-sm text-ink-500">
+                  <span className="font-black text-ink-950 text-lg">{formatINR(monthly)}</span> kept from {formatINR(stats.grossVolume)} paid in total
                 </p>
               )}
             </div>
@@ -128,22 +128,22 @@ export default function AdminDashboardPage() {
                     role="img"
                     aria-label={`Client plan fees ${commissionShare}%, coach subscriptions ${100 - commissionShare}% of this month's revenue`}
                   >
-                    <div className="bg-[#0B0B0C] h-full" style={{ width: `${commissionShare}%` }} />
-                    <div className="bg-[#9EA3A9] h-full" style={{ width: `${100 - commissionShare}%` }} />
+                    <div className="bg-ink-950 h-full" style={{ width: `${commissionShare}%` }} />
+                    <div className="bg-ink-300 h-full" style={{ width: `${100 - commissionShare}%` }} />
                   </div>
                 ) : (
-                  <p className="text-sm text-[#55595F]">No payments yet this month.</p>
+                  <p className="text-sm text-ink-500">No payments yet this month.</p>
                 )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                   <StreamTile
-                    swatch="bg-[#0B0B0C]"
+                    swatch="bg-ink-950"
                     label="Client plan fees"
                     value={formatINR(stats.commissionRevenue)}
                     onClick={() => openTxModal('commission')}
                   />
                   <StreamTile
-                    swatch="bg-[#9EA3A9]"
+                    swatch="bg-ink-300"
                     label="Coach subscriptions"
                     value={formatINR(stats.subscriptionRevenue)}
                     onClick={() => openTxModal('subscription')}
@@ -155,11 +155,11 @@ export default function AdminDashboardPage() {
 
           <Card className="p-6 sm:p-8 space-y-4">
             <div className="flex items-center justify-between border-b border-black/10 pb-4">
-              <h3 className="text-lg font-bold text-[#0B0B0C]">Recent sign-ups</h3>
+              <h3 className="text-lg font-bold text-ink-950">Recent sign-ups</h3>
               <button
                 type="button"
                 onClick={() => navigate('/admin/users')}
-                className="text-xs font-bold uppercase tracking-wider text-[#0B0B0C] hover:underline flex items-center gap-1 cursor-pointer"
+                className="text-xs font-bold uppercase tracking-wider text-ink-950 hover:underline flex items-center gap-1 cursor-pointer"
               >
                 All users <ChevronRight size={14} aria-hidden="true" />
               </button>
@@ -172,9 +172,9 @@ export default function AdminDashboardPage() {
                 <Skeleton className="h-10" />
               </div>
             ) : dashboard.error ? (
-              <p className="text-sm text-[#55595F] py-6 text-center">Not available right now.</p>
+              <p className="text-sm text-ink-500 py-6 text-center">Not available right now.</p>
             ) : !stats?.recentRegistrations?.length ? (
-              <p className="text-sm text-[#55595F] py-6 text-center">No sign-ups yet.</p>
+              <p className="text-sm text-ink-500 py-6 text-center">No sign-ups yet.</p>
             ) : (
               <ul className="divide-y divide-black/5">
                 {stats.recentRegistrations.map((u) => (
@@ -182,12 +182,12 @@ export default function AdminDashboardPage() {
                     <div className="flex items-center gap-3 min-w-0">
                       <Avatar name={u.name} size="sm" />
                       <div className="min-w-0">
-                        <p className="font-bold text-sm text-[#0B0B0C] truncate">{u.name}</p>
-                        <p className="text-xs text-[#55595F]">Joined {formatDate(u.createdAt)}</p>
+                        <p className="font-bold text-sm text-ink-950 truncate">{u.name}</p>
+                        <p className="text-xs text-ink-500">Joined {formatDate(u.createdAt)}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-black/5 border border-black/10">
+                      <span className="px-2.5 py-1 rounded-pill text-[11px] font-bold uppercase tracking-wider bg-black/5 border border-black/10">
                         {roleLabel(u.role)}
                       </span>
                       {u.status === 'suspended' && <StatusPill status="suspended" />}
@@ -203,11 +203,11 @@ export default function AdminDashboardPage() {
           <Card className="p-6 sm:p-8 space-y-6">
             <div className="flex items-center justify-between border-b border-black/10 pb-4">
               <div>
-                <span className="text-[12px] font-bold uppercase tracking-widest text-[#55595F]">REVIEW QUEUE</span>
-                <h3 className="text-lg font-bold text-[#0B0B0C]">Pending coaches</h3>
+                <span className="text-[12px] font-bold uppercase tracking-widest text-ink-500">REVIEW QUEUE</span>
+                <h3 className="text-lg font-bold text-ink-950">Pending coaches</h3>
               </div>
               {!pending.loading && !pending.error && (
-                <span className="min-w-6 h-6 px-2 rounded-full bg-[#0B0B0C] text-white text-xs font-bold flex items-center justify-center">
+                <span className="min-w-6 h-6 px-2 rounded-pill bg-ink-950 text-white text-xs font-bold flex items-center justify-center">
                   {pendingTrainers.length}
                 </span>
               )}
@@ -222,8 +222,8 @@ export default function AdminDashboardPage() {
               <ErrorPanel error={pending.error} title="Could not load applications" onRetry={pending.reload} />
             ) : pendingTrainers.length === 0 ? (
               <div className="text-center py-12 space-y-2">
-                <p className="text-sm font-bold text-[#0B0B0C]">Queue is clear</p>
-                <p className="text-xs text-[#55595F]">Every coach application has been reviewed.</p>
+                <p className="text-sm font-bold text-ink-950">Queue is clear</p>
+                <p className="text-xs text-ink-500">Every coach application has been reviewed.</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -232,8 +232,8 @@ export default function AdminDashboardPage() {
                     <div className="flex items-center gap-3 min-w-0">
                       <Avatar src={trainer.profilePhoto || trainer.userId?.avatar} name={trainer.userId?.name || trainer.name} size="sm" />
                       <div className="min-w-0">
-                        <p className="font-bold text-sm text-[#0B0B0C] truncate">{trainer.userId?.name || trainer.name || 'Unnamed coach'}</p>
-                        <p className="text-xs text-[#55595F] truncate">{roleLabel(trainer.role)} · applied {formatDate(trainer.createdAt)}</p>
+                        <p className="font-bold text-sm text-ink-950 truncate">{trainer.userId?.name || trainer.name || 'Unnamed coach'}</p>
+                        <p className="text-xs text-ink-500 truncate">{roleLabel(trainer.role)} · applied {formatDate(trainer.createdAt)}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -273,7 +273,7 @@ export default function AdminDashboardPage() {
       >
         {txStream && (
           <div className="space-y-4">
-            <p className="text-xs text-[#55595F]">{STREAMS[txStream].help}</p>
+            <p className="text-xs text-ink-500">{STREAMS[txStream].help}</p>
             {tx.loading ? (
               <div className="space-y-2">
                 <Skeleton className="h-12" />
@@ -283,23 +283,23 @@ export default function AdminDashboardPage() {
             ) : tx.error ? (
               <ErrorPanel error={tx.error} title="Could not load payments" onRetry={() => openTxModal(txStream)} />
             ) : tx.items.length === 0 ? (
-              <p className="text-center py-8 text-sm text-[#55595F]">No payments in this stream yet.</p>
+              <p className="text-center py-8 text-sm text-ink-500">No payments in this stream yet.</p>
             ) : (
               <ul className="max-h-96 overflow-y-auto divide-y divide-black/5">
                 {tx.items.map((t) => (
                   <li key={t._id} className="py-3 flex items-center justify-between gap-3 text-xs">
                     <div className="min-w-0">
-                      <p className="font-bold text-sm text-[#0B0B0C] truncate">{t.user?.name || 'Deleted account'}</p>
-                      <p className="text-[#55595F] truncate">
+                      <p className="font-bold text-sm text-ink-950 truncate">{t.user?.name || 'Deleted account'}</p>
+                      <p className="text-ink-500 truncate">
                         {tierLabel(t.planTier)}
                         {t.trainer?.userId?.name && t.planTier !== 'platform_subscription' ? ` · coach ${t.trainer.userId.name}` : ''}
                         {' · '}{formatDate(t.createdAt)}
                       </p>
                     </div>
                     <div className="text-right shrink-0">
-                      <p className="font-bold text-sm text-[#0B0B0C]">{formatINR(t.amount)}</p>
+                      <p className="font-bold text-sm text-ink-950">{formatINR(t.amount)}</p>
                       {t.planTier !== 'platform_subscription' && (
-                        <p className="text-[#55595F]">Fee {formatINR(t.platformFee)}</p>
+                        <p className="text-ink-500">Fee {formatINR(t.platformFee)}</p>
                       )}
                     </div>
                   </li>
@@ -323,12 +323,12 @@ function StreamTile({ swatch, label, value, onClick }) {
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-2">
           <div className={`w-2.5 h-2.5 rounded-full ${swatch}`} aria-hidden="true" />
-          <span className="text-xs font-bold text-[#55595F] uppercase tracking-wider">{label}</span>
+          <span className="text-xs font-bold text-ink-500 uppercase tracking-wider">{label}</span>
         </div>
-        <ArrowUpRight size={16} className="text-[#55595F] group-hover:text-[#0B0B0C]" aria-hidden="true" />
+        <ArrowUpRight size={16} className="text-ink-500 group-hover:text-ink-950" aria-hidden="true" />
       </div>
-      <p className="text-2xl sm:text-3xl font-black font-syne text-[#0B0B0C]">{value}</p>
-      <span className="text-xs text-[#55595F]">View payments</span>
+      <p className="text-2xl sm:text-3xl font-black font-syne text-ink-950">{value}</p>
+      <span className="text-xs text-ink-500">View payments</span>
     </button>
   )
 }

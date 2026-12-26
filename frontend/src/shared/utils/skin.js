@@ -1,15 +1,16 @@
 /**
  * Skins re-value the design tokens (see src/styles/skin-atelier.css).
- *  - 'atelier': client-facing pages (public site, sign-in, client app).
- *  - 'editorial': the default tokens, kept for the coach and staff workspace.
- * The skin is chosen from the route, so it is right before the first paint and
- * portals (dialogs, toasts) get it too, because it sits on <html>.
+ *  - 'atelier': the look of the whole app (public site, sign-in, client app,
+ *    coach and staff workspace).
+ *  - 'editorial': the default token values in tokens.css. No route uses it now;
+ *    return it from skinForPath to give an area the older studio-grey look.
+ * The skin sits on <html>, so it is right before the first paint and portals
+ * (dialogs, toasts) get it too.
  */
-const WORKSPACE = /^\/(trainer|admin|manager)(\/|$)/
 const THEME_COLOR = { atelier: '#F2F0EC', editorial: '#BDBEC1' }
 
-export const skinForPath = (pathname = '/') =>
-  WORKSPACE.test(pathname) && pathname !== '/manager/login' ? 'editorial' : 'atelier'
+// eslint-disable-next-line no-unused-vars -- the route is the hook for per-area skins
+export const skinForPath = (pathname = '/') => 'atelier'
 
 export const applySkin = (pathname) => {
   const skin = skinForPath(pathname)

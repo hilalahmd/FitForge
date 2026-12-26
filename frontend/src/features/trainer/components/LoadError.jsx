@@ -15,7 +15,7 @@ export default function LoadError({ error, onRetry, title = 'Could not load this
 
   return (
     <div role="alert" className={`glass-l2 rounded-panel p-8 text-center space-y-4 ${className}`}>
-      <div className="w-12 h-12 rounded-full bg-black/5 mx-auto flex items-center justify-center text-[#B42318]">
+      <div className="w-12 h-12 rounded-full bg-black/5 mx-auto flex items-center justify-center text-status-danger">
         <AlertCircle size={22} aria-hidden="true" />
       </div>
       <div>

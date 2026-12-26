@@ -274,7 +274,7 @@ function ScheduleManager({ defaultTimeZone }) {
 
       {/* Pending requests across all slots */}
       {!loadingSlots && (requestsError ? (
-        <p className="text-sm text-[#B42318]">{errorMessage(requestsError)}</p>
+        <p className="text-sm text-status-danger">{errorMessage(requestsError)}</p>
       ) : requests.length > 0 && (
         <section className="glass-l2 rounded-panel p-5 space-y-3" aria-labelledby="pending-heading">
           <h2 id="pending-heading" className="text-sm font-bold text-ink-950 uppercase tracking-wider flex items-center gap-2">
@@ -350,13 +350,13 @@ function ScheduleManager({ defaultTimeZone }) {
                       className="btn-secondary text-xs py-1.5 px-3 flex items-center gap-1"
                     >
                       <span>Bookings</span>
-                      {slot.pendingCount > 0 && <span className="w-2 h-2 rounded-full bg-[#B42318] inline-block" aria-label="has pending requests" />}
+                      {slot.pendingCount > 0 && <span className="w-2 h-2 rounded-full bg-status-danger inline-block" aria-label="has pending requests" />}
                       {isExpanded ? <ChevronUp size={13} aria-hidden="true" /> : <ChevronDown size={13} aria-hidden="true" />}
                     </button>
                     <button
                       type="button"
                       onClick={() => { setCancelling(slot); setCancelReason('') }}
-                      className="text-ink-500 hover:text-[#B42318] p-2"
+                      className="text-ink-500 hover:text-status-danger p-2"
                       aria-label={`Cancel the ${slotTime(slot.startTime, slot.timezone)} slot on ${slotDay(slot)}`}
                     >
                       <Trash2 size={15} aria-hidden="true" />
@@ -369,7 +369,7 @@ function ScheduleManager({ defaultTimeZone }) {
                     <span className="eyebrow text-ink-500">Bookings for this slot</span>
                     {bookingsError[slot._id] ? (
                       <div className="flex items-center gap-3">
-                        <p className="text-sm text-[#B42318]">{errorMessage(bookingsError[slot._id])}</p>
+                        <p className="text-sm text-status-danger">{errorMessage(bookingsError[slot._id])}</p>
                         <Button size="xs" variant="secondary" onClick={() => retryBookings(slot._id)}>Retry</Button>
                       </div>
                     ) : !slotBookings ? (
@@ -396,7 +396,7 @@ function ScheduleManager({ defaultTimeZone }) {
             Creates one-hour slots in {defaultTimeZone}. Hours that have already passed are skipped, and hours you already opened are kept as they are.
           </p>
           {formError && (
-            <div role="alert" className="p-3 bg-red-50 text-[#B42318] border border-red-200 rounded-tile text-xs font-semibold">{formError}</div>
+            <div role="alert" className="p-3 bg-red-50 text-status-danger border border-red-200 rounded-tile text-xs font-semibold">{formError}</div>
           )}
           <div className="grid grid-cols-2 gap-3">
             <Input

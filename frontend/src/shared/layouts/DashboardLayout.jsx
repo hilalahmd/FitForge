@@ -437,7 +437,7 @@ export default function DashboardLayout() {
 
             <button
               onClick={handleLogout}
-              className="w-full flex items-center justify-center gap-2 py-3 rounded-full bg-red-500/10 border border-red-500/30 text-status-danger text-xs font-bold uppercase tracking-wider hover:bg-red-500/15 transition-colors cursor-pointer"
+              className="w-full flex items-center justify-center gap-2 py-3 rounded-pill bg-red-500/10 border border-red-500/30 text-status-danger text-xs font-bold uppercase tracking-wider hover:bg-red-500/15 transition-colors cursor-pointer"
             >
               <LogOut size={16} /> Sign Out
             </button>

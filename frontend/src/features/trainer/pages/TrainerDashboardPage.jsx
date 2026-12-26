@@ -155,8 +155,7 @@ export default function TrainerDashboardPage() {
               key={s.label}
               type="button"
               onClick={s.onClick}
-              aria-label={`${s.label}: ${s.value}. Show unread messages`}
-              className="text-left rounded-[24px] hover:scale-[1.01] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black"
+              className="text-left rounded-3xl hover:scale-[1.01] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black"
             >
               <StatTile label={s.label} value={s.value} subtext={s.subtext} />
             </button>
@@ -220,7 +219,7 @@ export default function TrainerDashboardPage() {
               )}
 
               {!loading && (requestsError ? (
-                <p className="text-xs text-[#B42318]">{errorMessage(requestsError)}</p>
+                <p className="text-xs text-status-danger">{errorMessage(requestsError)}</p>
               ) : pendingRequests.length > 0 && (
                 <div className="pt-3 border-t border-line space-y-2">
                   <div className="flex items-center justify-between">
@@ -300,7 +299,7 @@ export default function TrainerDashboardPage() {
             </>
           ) : unreadError ? (
             <div className="py-6 text-center space-y-3">
-              <p className="text-sm text-[#B42318]">{errorMessage(unreadError)}</p>
+              <p className="text-sm text-status-danger">{errorMessage(unreadError)}</p>
               <Button size="sm" variant="secondary" onClick={loadUnread}>Retry</Button>
             </div>
           ) : unreadList.length === 0 ? (

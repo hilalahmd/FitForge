@@ -64,7 +64,13 @@ export default function Table({
   return (
     <div className={`w-full rounded-3xl glass-l2 border border-glass-border overflow-hidden shadow-sm ${className}`}>
       {/* ── Desktop / Tablet Table View (>= 768px) ── */}
-      <div className="hidden md:block overflow-x-auto">
+      {/* Focusable so keyboard users can scroll a wide table sideways */}
+      <div
+        className={`hidden md:block overflow-x-auto ${focusRing}`}
+        tabIndex={0}
+        role="region"
+        aria-label={ariaLabel ? `${ariaLabel}, scrollable` : 'Scrollable table'}
+      >
         <table className="w-full text-left border-collapse" aria-label={ariaLabel}>
           <thead>
             <tr className="border-b border-black/10 bg-black/[0.02]">

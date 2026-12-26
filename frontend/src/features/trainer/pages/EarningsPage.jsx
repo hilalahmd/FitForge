@@ -113,7 +113,7 @@ export default function EarningsPage() {
         description: 'Coach platform subscription (30 days)',
         order_id: order.orderId,
         prefill: { name: user?.name || '', email: user?.email || '' },
-        theme: { color: '#0B0B0C' },
+        theme: { color: 'var(--ink-950)' },
         modal: { ondismiss: () => setPaying(false) },
         handler: async (response) => {
           try {
@@ -349,7 +349,7 @@ export default function EarningsPage() {
           </div>
 
           {withdrawError && (
-            <div role="alert" className="p-3 bg-red-50 text-[#B42318] border border-red-200 rounded-tile text-xs font-semibold">{withdrawError}</div>
+            <div role="alert" className="p-3 bg-red-50 text-status-danger border border-red-200 rounded-tile text-xs font-semibold">{withdrawError}</div>
           )}
 
           <Input

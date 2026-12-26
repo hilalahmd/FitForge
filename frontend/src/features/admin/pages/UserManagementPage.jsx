@@ -19,16 +19,16 @@ const PAGE_SIZE = 20
 
 /** Plan text for a client row: effective tier plus expiry. */
 function PlanCell({ u }) {
-  if (u.role !== 'user') return <span className="text-xs text-[#55595F]">—</span>
+  if (u.role !== 'user') return <span className="text-xs text-ink-500">—</span>
   const paidRaw = u.subscriptionTier && u.subscriptionTier !== 'free'
   const expired = paidRaw && u.activeTier === 'free'
   return (
     <div className="text-xs">
-      <p className="font-bold text-[#0B0B0C]">{tierLabel(u.activeTier || 'free')}</p>
+      <p className="font-bold text-ink-950">{tierLabel(u.activeTier || 'free')}</p>
       {expired ? (
-        <p className="text-[#55595F]">{tierLabel(u.subscriptionTier)} expired {formatDate(u.subscriptionExpiresAt)}</p>
+        <p className="text-ink-500">{tierLabel(u.subscriptionTier)} expired {formatDate(u.subscriptionExpiresAt)}</p>
       ) : paidRaw ? (
-        <p className="text-[#55595F]">{u.subscriptionExpiresAt ? `Until ${formatDate(u.subscriptionExpiresAt)}` : 'No expiry date'}</p>
+        <p className="text-ink-500">{u.subscriptionExpiresAt ? `Until ${formatDate(u.subscriptionExpiresAt)}` : 'No expiry date'}</p>
       ) : null}
     </div>
   )
@@ -144,8 +144,8 @@ export default function UserManagementPage() {
         <div className="flex items-center gap-3">
           <Avatar src={u.avatar} name={u.name || u.email} />
           <div className="min-w-0">
-            <p className="font-bold text-sm text-[#0B0B0C]">{u.name || 'No name'}{isSelf(u) ? ' (you)' : ''}</p>
-            <p className="text-xs text-[#55595F] break-all">{u.email}</p>
+            <p className="font-bold text-sm text-ink-950">{u.name || 'No name'}{isSelf(u) ? ' (you)' : ''}</p>
+            <p className="text-xs text-ink-500 break-all">{u.email}</p>
           </div>
         </div>
       )
@@ -153,7 +153,7 @@ export default function UserManagementPage() {
     {
       header: 'Role',
       render: (u) => (
-        <span className="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-black/5 text-[#0B0B0C] border border-black/10 whitespace-nowrap">
+        <span className="px-2.5 py-1 rounded-pill text-[11px] font-bold uppercase tracking-wider bg-black/5 text-ink-950 border border-black/10 whitespace-nowrap">
           {roleLabel(u.role)}
         </span>
       )
@@ -164,12 +164,12 @@ export default function UserManagementPage() {
       render: (u) => (
         <div className="flex flex-col items-start gap-1">
           <StatusPill status={u.status || 'active'} />
-          {u.isVerified === false && <span className="text-[11px] text-[#55595F]">Email not verified</span>}
+          {u.isVerified === false && <span className="text-[11px] text-ink-500">Email not verified</span>}
         </div>
       )
     },
-    { header: 'Joined', render: (u) => <span className="text-xs text-[#55595F]">{formatDate(u.createdAt)}</span> },
-    { header: 'Last active', render: (u) => <span className="text-xs text-[#55595F]">{timeAgo(u.lastActive)}</span> },
+    { header: 'Joined', render: (u) => <span className="text-xs text-ink-500">{formatDate(u.createdAt)}</span> },
+    { header: 'Last active', render: (u) => <span className="text-xs text-ink-500">{timeAgo(u.lastActive)}</span> },
     {
       header: 'Actions',
       render: (u) => (
@@ -184,7 +184,7 @@ export default function UserManagementPage() {
   ]
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8 font-sans text-[#0B0B0C] pb-12">
+    <div className="max-w-7xl mx-auto space-y-8 font-sans text-ink-950 pb-12">
       <PageHeader
         eyebrow="MEMBERSHIP DIRECTORY"
         title="User Management"
@@ -235,7 +235,7 @@ export default function UserManagementPage() {
 
       {!error && !loading && pagination.totalRecords > 0 && (
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-2 pt-2">
-          <p className="text-xs font-bold uppercase tracking-wider text-[#55595F]">
+          <p className="text-xs font-bold uppercase tracking-wider text-ink-500">
             Page {pagination.currentPage} of {Math.max(pagination.totalPages, 1)} · {pagination.totalRecords} accounts
           </p>
           {pagination.totalPages > 1 && (
@@ -257,10 +257,10 @@ export default function UserManagementPage() {
             <div className="flex items-center gap-4 border-b border-black/10 pb-5">
               <Avatar src={selectedUser.avatar} name={selectedUser.name || selectedUser.email} size="lg" />
               <div className="min-w-0">
-                <h3 className="text-xl font-bold text-[#0B0B0C]">{selectedUser.name || 'No name'}</h3>
-                <p className="text-sm text-[#55595F] break-all">{selectedUser.email}</p>
+                <h3 className="text-xl font-bold text-ink-950">{selectedUser.name || 'No name'}</h3>
+                <p className="text-sm text-ink-500 break-all">{selectedUser.email}</p>
                 <div className="flex flex-wrap items-center gap-2 mt-1.5">
-                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-black/5 border border-black/10">
+                  <span className="px-2 py-0.5 rounded-pill text-[11px] font-bold uppercase tracking-wider bg-black/5 border border-black/10">
                     {roleLabel(selectedUser.role)}
                   </span>
                   <StatusPill status={selectedUser.status || 'active'} />
@@ -276,7 +276,7 @@ export default function UserManagementPage() {
               <Fact label="Joined">{formatDate(selectedUser.createdAt)}</Fact>
               <Fact label="Last active">{timeAgo(selectedUser.lastActive)}</Fact>
             </div>
-            <p className="text-xs text-[#55595F]">Account ID <span className="font-mono break-all">{selectedUser._id}</span></p>
+            <p className="text-xs text-ink-500">Account ID <span className="font-mono break-all">{selectedUser._id}</span></p>
 
             <div className="flex flex-wrap justify-end gap-3 pt-2 border-t border-black/10">
               {canNotify(selectedUser) && (
@@ -319,8 +319,8 @@ export default function UserManagementPage() {
 function Fact({ label, children }) {
   return (
     <div className="p-3.5 rounded-xl glass-l1 border border-black/5">
-      <span className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#55595F] block mb-1">{label}</span>
-      <div className="font-medium text-[#0B0B0C]">{children}</div>
+      <span className="text-[12px] font-bold uppercase tracking-[0.12em] text-ink-500 block mb-1">{label}</span>
+      <div className="font-medium text-ink-950">{children}</div>
     </div>
   )
 }

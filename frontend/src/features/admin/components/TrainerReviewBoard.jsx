@@ -160,8 +160,8 @@ export default function TrainerReviewBoard({ eyebrow, title, subtitle }) {
         <div className="flex items-center gap-3">
           <Avatar src={t.profilePhoto || t.userId?.avatar} name={coachName(t)} />
           <div className="min-w-0">
-            <p className="font-bold text-sm text-[#0B0B0C]">{coachName(t)}</p>
-            <p className="text-xs text-[#55595F] break-all">{coachEmail(t) || '—'}</p>
+            <p className="font-bold text-sm text-ink-950">{coachName(t)}</p>
+            <p className="text-xs text-ink-500 break-all">{coachEmail(t) || '—'}</p>
           </div>
         </div>
       )
@@ -174,16 +174,16 @@ export default function TrainerReviewBoard({ eyebrow, title, subtitle }) {
       header: 'Specialties',
       render: (t) => (
         (t.specialties || []).length === 0 ? (
-          <span className="text-xs text-[#55595F]">—</span>
+          <span className="text-xs text-ink-500">—</span>
         ) : (
           <div className="flex flex-wrap gap-1.5 max-w-xs">
             {t.specialties.slice(0, 3).map((s) => (
-              <span key={s} className="px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-black/5 text-[#0B0B0C] border border-black/10">
+              <span key={s} className="px-2 py-0.5 rounded-pill text-[11px] font-bold uppercase tracking-wider bg-black/5 text-ink-950 border border-black/10">
                 {s}
               </span>
             ))}
             {t.specialties.length > 3 && (
-              <span className="text-[11px] text-[#55595F] self-center">+{t.specialties.length - 3}</span>
+              <span className="text-[11px] text-ink-500 self-center">+{t.specialties.length - 3}</span>
             )}
           </div>
         )
@@ -200,7 +200,7 @@ export default function TrainerReviewBoard({ eyebrow, title, subtitle }) {
     {
       header: activeTab === 'pending' ? 'Applied' : 'Updated',
       render: (t) => (
-        <span className="text-xs text-[#55595F]">
+        <span className="text-xs text-ink-500">
           {formatDate(activeTab === 'pending' ? t.createdAt : (t.reviewedAt || t.suspendedAt || t.approvedAt || t.updatedAt))}
         </span>
       )
@@ -225,7 +225,7 @@ export default function TrainerReviewBoard({ eyebrow, title, subtitle }) {
   const certs = (details?.certifications || []).map(safeUrl).filter(Boolean)
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8 font-sans text-[#0B0B0C] pb-12">
+    <div className="max-w-7xl mx-auto space-y-8 font-sans text-ink-950 pb-12">
       <PageHeader eyebrow={eyebrow} title={title} subtitle={subtitle} />
 
       <div className="space-y-4">
@@ -238,7 +238,7 @@ export default function TrainerReviewBoard({ eyebrow, title, subtitle }) {
               aria-selected={activeTab === tab}
               onClick={() => { setActiveTab(tab); setSpecialtyFilter('') }}
               className={`px-5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
-                activeTab === tab ? 'bg-[#0B0B0C] text-white shadow-sm' : 'text-[#55595F] hover:text-[#0B0B0C] hover:bg-black/5'
+                activeTab === tab ? 'bg-ink-950 text-white shadow-sm' : 'text-ink-500 hover:text-ink-950 hover:bg-black/5'
               }`}
             >
               {tab}
@@ -285,10 +285,10 @@ export default function TrainerReviewBoard({ eyebrow, title, subtitle }) {
               <Avatar src={details.profilePhoto || details.userId?.avatar} name={coachName(details)} size="lg" />
               <div className="min-w-0">
                 <h3 className="text-xl font-bold">{coachName(details)}</h3>
-                <p className="text-sm text-[#55595F] break-all">{coachEmail(details)}</p>
+                <p className="text-sm text-ink-500 break-all">{coachEmail(details)}</p>
                 <div className="flex flex-wrap items-center gap-2 mt-1.5">
                   <StatusPill status={details.status} />
-                  <span className="text-xs font-bold uppercase tracking-wider text-[#55595F]">{roleLabel(details.role)}</span>
+                  <span className="text-xs font-bold uppercase tracking-wider text-ink-500">{roleLabel(details.role)}</span>
                   {details.userId?.status === 'suspended' && <StatusPill status="suspended" text="Account suspended" />}
                 </div>
               </div>
@@ -316,10 +316,10 @@ export default function TrainerReviewBoard({ eyebrow, title, subtitle }) {
 
             {(details.specialties || []).length > 0 && (
               <div>
-                <span className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#55595F] block mb-2">Specialties</span>
+                <span className="text-[12px] font-bold uppercase tracking-[0.14em] text-ink-500 block mb-2">Specialties</span>
                 <div className="flex flex-wrap gap-1.5">
                   {details.specialties.map((s) => (
-                    <span key={s} className="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-black/5 border border-black/10">{s}</span>
+                    <span key={s} className="px-2.5 py-1 rounded-pill text-[11px] font-bold uppercase tracking-wider bg-black/5 border border-black/10">{s}</span>
                   ))}
                 </div>
               </div>
@@ -328,9 +328,9 @@ export default function TrainerReviewBoard({ eyebrow, title, subtitle }) {
             {details.bio && <InfoBlock label="Bio">{details.bio}</InfoBlock>}
 
             <div>
-              <span className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#55595F] block mb-2">Certificates</span>
+              <span className="text-[12px] font-bold uppercase tracking-[0.14em] text-ink-500 block mb-2">Certificates</span>
               {certs.length === 0 ? (
-                <p className="text-sm text-[#55595F]">No certificate files on this application.</p>
+                <p className="text-sm text-ink-500">No certificate files on this application.</p>
               ) : (
                 <ul className="space-y-2">
                   {certs.map((url, idx) => (
@@ -387,8 +387,8 @@ export default function TrainerReviewBoard({ eyebrow, title, subtitle }) {
 function Fact({ label, children }) {
   return (
     <div className="p-3.5 rounded-xl glass-l1 border border-black/5">
-      <span className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#55595F] block mb-1">{label}</span>
-      <span className="font-medium text-[#0B0B0C] break-words">{children}</span>
+      <span className="text-[12px] font-bold uppercase tracking-[0.12em] text-ink-500 block mb-1">{label}</span>
+      <span className="font-medium text-ink-950 break-words">{children}</span>
     </div>
   )
 }
@@ -396,8 +396,8 @@ function Fact({ label, children }) {
 function InfoBlock({ label, children }) {
   return (
     <div>
-      <span className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#55595F] block mb-1.5">{label}</span>
-      <p className="text-sm text-[#2A2D31] leading-relaxed whitespace-pre-line p-3.5 rounded-xl bg-black/5">{children}</p>
+      <span className="text-[12px] font-bold uppercase tracking-[0.14em] text-ink-500 block mb-1.5">{label}</span>
+      <p className="text-sm text-ink-700 leading-relaxed whitespace-pre-line p-3.5 rounded-xl bg-black/5">{children}</p>
     </div>
   )
 }

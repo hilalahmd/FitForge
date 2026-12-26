@@ -35,34 +35,34 @@ export default function RevenueReportsPage() {
   }
 
   const monthColumns = [
-    { header: 'Month (UTC)', render: (r) => <span className="font-bold text-[#0B0B0C] whitespace-nowrap">{r.month}</span> },
-    { header: 'Coach subscriptions', render: (r) => <span className="text-[#55595F]">{r.sub}</span> },
+    { header: 'Month (UTC)', render: (r) => <span className="font-bold text-ink-950 whitespace-nowrap">{r.month}</span> },
+    { header: 'Coach subscriptions', render: (r) => <span className="text-ink-500">{r.sub}</span> },
     { header: 'Wellness gross', render: (r) => <span>{formatINR(r.wRev)}</span> },
     { header: 'PT gross', render: (r) => <span>{formatINR(r.ptRev)}</span> },
-    { header: 'Total gross', render: (r) => <span className="font-bold text-[#0B0B0C]">{formatINR(r.total)}</span> },
-    { header: 'Platform revenue', render: (r) => <span className="font-black text-[#0B0B0C] font-syne">{formatINR(r.comm)}</span> }
+    { header: 'Total gross', render: (r) => <span className="font-bold text-ink-950">{formatINR(r.total)}</span> },
+    { header: 'Platform revenue', render: (r) => <span className="font-black text-ink-950 font-syne">{formatINR(r.comm)}</span> }
   ]
 
   const txColumns = [
     {
       header: 'Paid by',
-      render: (t) => <span className="font-bold text-sm text-[#0B0B0C]">{t.user?.name || 'Deleted account'}</span>
+      render: (t) => <span className="font-bold text-sm text-ink-950">{t.user?.name || 'Deleted account'}</span>
     },
     { header: 'Plan', render: (t) => <span className="text-xs">{tierLabel(t.planTier)}</span> },
     {
       header: 'Coach',
-      render: (t) => <span className="text-xs text-[#55595F]">{t.planTier === 'platform_subscription' ? '—' : (t.trainer?.userId?.name || '—')}</span>
+      render: (t) => <span className="text-xs text-ink-500">{t.planTier === 'platform_subscription' ? '—' : (t.trainer?.userId?.name || '—')}</span>
     },
     { header: 'Amount', render: (t) => <span className="font-bold">{formatINR(t.amount)}</span> },
     {
       header: 'Platform revenue',
       render: (t) => <span>{formatINR(t.planTier === 'platform_subscription' ? t.amount : t.platformFee)}</span>
     },
-    { header: 'Date', render: (t) => <span className="text-xs text-[#55595F] whitespace-nowrap">{formatDate(t.createdAt)}</span> }
+    { header: 'Date', render: (t) => <span className="text-xs text-ink-500 whitespace-nowrap">{formatDate(t.createdAt)}</span> }
   ]
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8 font-sans text-[#0B0B0C] pb-12">
+    <div className="max-w-7xl mx-auto space-y-8 font-sans text-ink-950 pb-12">
       <PageHeader
         eyebrow="FINANCIAL STATEMENT"
         title="Revenue & Growth"
@@ -109,7 +109,7 @@ export default function RevenueReportsPage() {
               emptyMessage="Monthly totals appear after the first successful payment."
             />
             {!loading && reports.length > 0 && (
-              <p className="text-xs text-[#55595F]">Last {reports.length} months with payments, newest first.</p>
+              <p className="text-xs text-ink-500">Last {reports.length} months with payments, newest first.</p>
             )}
           </section>
 

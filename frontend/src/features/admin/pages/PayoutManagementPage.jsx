@@ -98,8 +98,8 @@ export default function PayoutManagementPage() {
         <div className="flex items-center gap-3">
           <Avatar src={p.trainer?.userId?.avatar} name={coachName(p)} />
           <div className="min-w-0">
-            <p className="font-bold text-sm text-[#0B0B0C]">{coachName(p)}</p>
-            <p className="text-xs text-[#55595F] break-all">
+            <p className="font-bold text-sm text-ink-950">{coachName(p)}</p>
+            <p className="text-xs text-ink-500 break-all">
               {p.trainer?.userId?.email || '—'}{p.trainer?.role ? ` · ${roleLabel(p.trainer.role)}` : ''}
             </p>
           </div>
@@ -108,7 +108,7 @@ export default function PayoutManagementPage() {
     },
     {
       header: 'Amount',
-      render: (p) => <span className="font-black text-sm text-[#0B0B0C] font-syne whitespace-nowrap">{formatINR(p.amount)}</span>
+      render: (p) => <span className="font-black text-sm text-ink-950 font-syne whitespace-nowrap">{formatINR(p.amount)}</span>
     },
     {
       header: 'Bank account',
@@ -117,17 +117,17 @@ export default function PayoutManagementPage() {
         const full = revealed[p._id]
         return (
           <div className="text-xs space-y-0.5">
-            <p className="font-bold text-[#0B0B0C]">{b.accountName || '—'}</p>
-            <p className="text-[#55595F]">{b.bankName || '—'}{b.ifscCode ? ` · ${b.ifscCode}` : ''}</p>
+            <p className="font-bold text-ink-950">{b.accountName || '—'}</p>
+            <p className="text-ink-500">{b.bankName || '—'}{b.ifscCode ? ` · ${b.ifscCode}` : ''}</p>
             <div className="flex items-center gap-2">
-              <span className="font-mono text-[#0B0B0C]" aria-live="polite">
+              <span className="font-mono text-ink-950" aria-live="polite">
                 {full !== undefined ? (full || 'Not available') : `•••• ${b.accountLast4 || '----'}`}
               </span>
               {full !== undefined ? (
                 <button
                   type="button"
                   onClick={() => hideBank(p._id)}
-                  className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-[#0B0B0C] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-ink-950 hover:underline cursor-pointer"
                 >
                   <EyeOff size={12} aria-hidden="true" /> Hide
                 </button>
@@ -136,7 +136,7 @@ export default function PayoutManagementPage() {
                   type="button"
                   onClick={() => revealBank(p)}
                   disabled={revealingId === p._id}
-                  className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-[#0B0B0C] hover:underline cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-ink-950 hover:underline cursor-pointer disabled:opacity-50"
                 >
                   <Eye size={12} aria-hidden="true" /> {revealingId === p._id ? 'Loading…' : 'Show full number'}
                 </button>
@@ -151,12 +151,12 @@ export default function PayoutManagementPage() {
       render: (p) => (
         <div className="flex flex-col items-start gap-1 max-w-[14rem]">
           <StatusPill status={p.status} text={p.status === 'processed' ? 'Paid' : p.status} />
-          {p.processedAt && <span className="text-[11px] text-[#55595F]">{formatDate(p.processedAt)}</span>}
-          {p.adminRemarks && <span className="text-[11px] text-[#55595F] break-words">“{p.adminRemarks}”</span>}
+          {p.processedAt && <span className="text-[11px] text-ink-500">{formatDate(p.processedAt)}</span>}
+          {p.adminRemarks && <span className="text-[11px] text-ink-500 break-words">“{p.adminRemarks}”</span>}
         </div>
       )
     },
-    { header: 'Requested', render: (p) => <span className="text-xs text-[#55595F] whitespace-nowrap">{formatDate(p.createdAt)}</span> },
+    { header: 'Requested', render: (p) => <span className="text-xs text-ink-500 whitespace-nowrap">{formatDate(p.createdAt)}</span> },
     {
       header: 'Actions',
       render: (p) => (p.status === 'pending' ? (
@@ -169,13 +169,13 @@ export default function PayoutManagementPage() {
           </Button>
         </div>
       ) : (
-        <span className="text-xs font-bold text-[#55595F]">Decided</span>
+        <span className="text-xs font-bold text-ink-500">Decided</span>
       ))
     }
   ]
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8 font-sans text-[#0B0B0C] pb-12">
+    <div className="max-w-7xl mx-auto space-y-8 font-sans text-ink-950 pb-12">
       <PageHeader
         eyebrow="TREASURY DISBURSEMENTS"
         title="Payout Ledger"
@@ -211,7 +211,7 @@ export default function PayoutManagementPage() {
             aria-selected={tab === t.key}
             onClick={() => setTab(t.key)}
             className={`px-5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
-              tab === t.key ? 'bg-[#0B0B0C] text-white shadow-sm' : 'text-[#55595F] hover:text-[#0B0B0C] hover:bg-black/5'
+              tab === t.key ? 'bg-ink-950 text-white shadow-sm' : 'text-ink-500 hover:text-ink-950 hover:bg-black/5'
             }`}
           >
             {t.label}
@@ -246,10 +246,10 @@ export default function PayoutManagementPage() {
       >
         {decision && (
           <div className="p-4 rounded-2xl glass-l1 border border-black/10 space-y-1.5 text-sm">
-            <div className="flex justify-between gap-3"><span className="text-[#55595F]">Coach</span><span className="font-bold">{coachName(decision.payout)}</span></div>
-            <div className="flex justify-between gap-3"><span className="text-[#55595F]">Amount</span><span className="font-black">{formatINR(decision.payout.amount)}</span></div>
+            <div className="flex justify-between gap-3"><span className="text-ink-500">Coach</span><span className="font-bold">{coachName(decision.payout)}</span></div>
+            <div className="flex justify-between gap-3"><span className="text-ink-500">Amount</span><span className="font-black">{formatINR(decision.payout.amount)}</span></div>
             <div className="flex justify-between gap-3">
-              <span className="text-[#55595F]">Account</span>
+              <span className="text-ink-500">Account</span>
               <span className="font-mono">{decision.payout.bankDetails?.bankName} •••• {decision.payout.bankDetails?.accountLast4}</span>
             </div>
           </div>

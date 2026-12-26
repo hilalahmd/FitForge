@@ -47,21 +47,21 @@ export default function AuditLogsPage() {
   const columns = [
     {
       header: 'Time',
-      render: (log) => <span className="text-xs text-[#55595F] whitespace-nowrap">{formatDateTime(log.createdAt)}</span>
+      render: (log) => <span className="text-xs text-ink-500 whitespace-nowrap">{formatDateTime(log.createdAt)}</span>
     },
     {
       header: 'Actor',
       render: (log) => (
         <div className="min-w-0">
-          <p className="font-bold text-sm text-[#0B0B0C]">{log.actor?.name || log.actor?.email || 'Unknown'}</p>
-          <p className="text-xs text-[#55595F]">{roleLabel(log.actor?.role)}{log.actor?.email && log.actor?.name ? ` · ${log.actor.email}` : ''}</p>
+          <p className="font-bold text-sm text-ink-950">{log.actor?.name || log.actor?.email || 'Unknown'}</p>
+          <p className="text-xs text-ink-500">{roleLabel(log.actor?.role)}{log.actor?.email && log.actor?.name ? ` · ${log.actor.email}` : ''}</p>
         </div>
       )
     },
     {
       header: 'Action',
       render: (log) => (
-        <span className="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-black/5 text-[#0B0B0C] border border-black/10 whitespace-nowrap">
+        <span className="px-2.5 py-1 rounded-pill text-[11px] font-bold uppercase tracking-wider bg-black/5 text-ink-950 border border-black/10 whitespace-nowrap">
           {humanizeAction(log.action)}
         </span>
       )
@@ -71,24 +71,24 @@ export default function AuditLogsPage() {
       render: (log) => (
         log.target?.label || log.target?.model ? (
           <div className="text-xs">
-            <p className="font-medium text-[#0B0B0C] break-all">{log.target?.label || '—'}</p>
-            {log.target?.model && <p className="text-[#55595F]">{TARGET_LABELS[log.target.model] || log.target.model}</p>}
+            <p className="font-medium text-ink-950 break-all">{log.target?.label || '—'}</p>
+            {log.target?.model && <p className="text-ink-500">{TARGET_LABELS[log.target.model] || log.target.model}</p>}
           </div>
         ) : (
-          <span className="text-xs text-[#55595F]">—</span>
+          <span className="text-xs text-ink-500">—</span>
         )
       )
     },
     {
       header: 'Details',
       render: (log) => (
-        <p className="text-xs text-[#0B0B0C] max-w-md whitespace-pre-line break-words">{log.details || '—'}</p>
+        <p className="text-xs text-ink-950 max-w-md whitespace-pre-line break-words">{log.details || '—'}</p>
       )
     }
   ]
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8 font-sans text-[#0B0B0C] pb-12">
+    <div className="max-w-7xl mx-auto space-y-8 font-sans text-ink-950 pb-12">
       <PageHeader
         eyebrow="SECURITY & COMPLIANCE"
         title="Audit Logs"
@@ -143,7 +143,7 @@ export default function AuditLogsPage() {
 
       {!error && !loading && total > 0 && (
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-2 pt-2">
-          <p className="text-xs font-bold uppercase tracking-wider text-[#55595F]">
+          <p className="text-xs font-bold uppercase tracking-wider text-ink-500">
             Page {page} of {pages} · {total} entries
           </p>
           {pages > 1 && (

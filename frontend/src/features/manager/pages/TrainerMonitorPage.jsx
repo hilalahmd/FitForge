@@ -67,8 +67,8 @@ export default function TrainerMonitorPage() {
         <div className="flex items-center gap-3">
           <Avatar src={t.profilePhoto || t.userId?.avatar} name={nameOf(t)} />
           <div className="min-w-0">
-            <p className="font-bold text-sm text-[#0B0B0C]">{nameOf(t)}</p>
-            <p className="text-xs text-[#55595F] break-all">{t.userId?.email || '—'}</p>
+            <p className="font-bold text-sm text-ink-950">{nameOf(t)}</p>
+            <p className="text-xs text-ink-500 break-all">{t.userId?.email || '—'}</p>
           </div>
         </div>
       )
@@ -76,7 +76,7 @@ export default function TrainerMonitorPage() {
     { header: 'Type', render: (t) => <span className="text-xs">{roleLabel(t.role)}</span> },
     {
       header: 'Active clients',
-      render: (t) => <span className="font-black text-sm text-[#0B0B0C] font-syne">{t.activeClientsCount || 0}</span>
+      render: (t) => <span className="font-black text-sm text-ink-950 font-syne">{t.activeClientsCount || 0}</span>
     },
     {
       header: 'Rating',
@@ -85,10 +85,10 @@ export default function TrainerMonitorPage() {
           <Star size={12} aria-hidden="true" /> {Number(t.rating || 0).toFixed(1)} ({t.reviewCount})
         </span>
       ) : (
-        <span className="text-xs text-[#55595F]">No reviews</span>
+        <span className="text-xs text-ink-500">No reviews</span>
       ))
     },
-    { header: 'Last active', render: (t) => <span className="text-xs text-[#55595F]">{timeAgo(t.userId?.lastActive)}</span> },
+    { header: 'Last active', render: (t) => <span className="text-xs text-ink-500">{timeAgo(t.userId?.lastActive)}</span> },
     { header: 'Status', render: (t) => <StatusPill status={t.status} /> },
     {
       header: 'Activity',
@@ -104,7 +104,7 @@ export default function TrainerMonitorPage() {
   const coach = m?.trainer || selected
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8 font-sans text-[#0B0B0C] pb-12">
+    <div className="max-w-7xl mx-auto space-y-8 font-sans text-ink-950 pb-12">
       <PageHeader
         eyebrow="SUPERVISORY RADAR"
         title="Trainer Monitor"
@@ -142,13 +142,13 @@ export default function TrainerMonitorPage() {
             <div className="flex items-center gap-4 border-b border-black/10 pb-4">
               <Avatar src={coach?.profilePhoto || coach?.userId?.avatar} name={nameOf(coach)} size="lg" />
               <div className="min-w-0">
-                <h4 className="font-bold text-lg text-[#0B0B0C]">{nameOf(coach)}</h4>
-                <p className="text-xs text-[#55595F] break-all">{coach?.userId?.email}</p>
+                <h4 className="font-bold text-lg text-ink-950">{nameOf(coach)}</h4>
+                <p className="text-xs text-ink-500 break-all">{coach?.userId?.email}</p>
                 <div className="flex flex-wrap items-center gap-2 mt-1.5">
                   <StatusPill status={coach?.status} />
-                  <span className="text-xs text-[#55595F]">{roleLabel(coach?.role)}</span>
-                  {coach?.approvedAt && <span className="text-xs text-[#55595F]">· approved {formatDate(coach.approvedAt)}</span>}
-                  <span className="text-xs text-[#55595F]">· last active {timeAgo(coach?.userId?.lastActive)}</span>
+                  <span className="text-xs text-ink-500">{roleLabel(coach?.role)}</span>
+                  {coach?.approvedAt && <span className="text-xs text-ink-500">· approved {formatDate(coach.approvedAt)}</span>}
+                  <span className="text-xs text-ink-500">· last active {timeAgo(coach?.userId?.lastActive)}</span>
                 </div>
               </div>
             </div>
@@ -169,7 +169,7 @@ export default function TrainerMonitorPage() {
               <div className="space-y-5 text-sm">
                 {m.trainer?.status === 'suspended' && m.trainer?.reason && (
                   <div className="p-3.5 rounded-xl bg-black/5">
-                    <span className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#55595F] block mb-1">Suspension reason</span>
+                    <span className="text-[12px] font-bold uppercase tracking-[0.12em] text-ink-500 block mb-1">Suspension reason</span>
                     <p className="whitespace-pre-line break-words">{m.trainer.reason}</p>
                   </div>
                 )}
@@ -188,25 +188,25 @@ export default function TrainerMonitorPage() {
                     note={countText(m.stats?.slots, [['open', 'open'], ['full', 'full'], ['cancelled', 'cancelled']])}
                   />
                 </div>
-                <p className="text-xs text-[#55595F]">
+                <p className="text-xs text-ink-500">
                   Bookings: {countText(m.stats?.bookings, [['pending', 'pending'], ['accepted', 'accepted'], ['rejected', 'declined'], ['cancelled', 'cancelled by client']])}
                   {coach?.role === 'wellness_coach' ? ' · Wellness coaches do not run live sessions.' : ''}
                 </p>
 
                 <div>
-                  <span className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#55595F] block mb-2">Staff actions on this coach</span>
+                  <span className="text-[12px] font-bold uppercase tracking-[0.12em] text-ink-500 block mb-2">Staff actions on this coach</span>
                   {(m.auditLogs || []).length === 0 ? (
-                    <p className="text-sm text-[#55595F]">No staff actions recorded.</p>
+                    <p className="text-sm text-ink-500">No staff actions recorded.</p>
                   ) : (
                     <ul className="divide-y divide-black/5 max-h-72 overflow-y-auto pr-1">
                       {m.auditLogs.map((log) => (
                         <li key={log._id} className="py-2.5">
                           <div className="flex flex-wrap items-baseline justify-between gap-2">
                             <span className="font-bold text-sm">{humanizeAction(log.action)}</span>
-                            <span className="text-xs text-[#55595F]">{formatDateTime(log.createdAt)}</span>
+                            <span className="text-xs text-ink-500">{formatDateTime(log.createdAt)}</span>
                           </div>
-                          <p className="text-xs text-[#55595F]">by {log.actorName || 'Unknown'} ({roleLabel(log.actorRole)})</p>
-                          {log.details && <p className="text-xs text-[#2A2D31] mt-0.5 break-words">{log.details}</p>}
+                          <p className="text-xs text-ink-500">by {log.actorName || 'Unknown'} ({roleLabel(log.actorRole)})</p>
+                          {log.details && <p className="text-xs text-ink-700 mt-0.5 break-words">{log.details}</p>}
                         </li>
                       ))}
                     </ul>
@@ -235,9 +235,9 @@ export default function TrainerMonitorPage() {
 function Metric({ label, value, note }) {
   return (
     <div className="p-3.5 rounded-xl glass-l1 border border-black/5">
-      <span className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#55595F] block mb-1">{label}</span>
-      <span className="font-black text-xl text-[#0B0B0C] font-syne">{value}</span>
-      {note && <p className="text-[11px] text-[#55595F] mt-0.5">{note}</p>}
+      <span className="text-[12px] font-bold uppercase tracking-[0.12em] text-ink-500 block mb-1">{label}</span>
+      <span className="font-black text-xl text-ink-950 font-syne">{value}</span>
+      {note && <p className="text-[11px] text-ink-500 mt-0.5">{note}</p>}
     </div>
   )
 }

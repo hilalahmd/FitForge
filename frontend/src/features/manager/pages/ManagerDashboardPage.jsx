@@ -23,7 +23,7 @@ export default function ManagerDashboardPage() {
   const inactiveCount = inactive.length >= INACTIVE_LIMIT ? `${INACTIVE_LIMIT}+` : String(inactive.length)
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8 font-sans text-[#0B0B0C] pb-12">
+    <div className="max-w-7xl mx-auto space-y-8 font-sans text-ink-950 pb-12">
       <PageHeader
         eyebrow="SUPERVISORY COMMAND"
         title="Manager Desk"
@@ -60,8 +60,8 @@ export default function ManagerDashboardPage() {
             <Card className="p-6 sm:p-8 space-y-6">
               <div className="flex items-center justify-between border-b border-black/10 pb-4">
                 <div>
-                  <span className="text-[12px] font-bold uppercase tracking-widest text-[#55595F]">OPEN REPORTS</span>
-                  <h3 className="text-lg font-bold text-[#0B0B0C]">Latest reports about coaches</h3>
+                  <span className="text-[12px] font-bold uppercase tracking-widest text-ink-500">OPEN REPORTS</span>
+                  <h3 className="text-lg font-bold text-ink-950">Latest reports about coaches</h3>
                 </div>
                 <Button size="sm" variant="secondary" onClick={() => navigate('/manager/reports')} className="text-xs">
                   All reports <ChevronRight size={14} aria-hidden="true" />
@@ -76,16 +76,16 @@ export default function ManagerDashboardPage() {
                 </div>
               ) : recentReports.length === 0 ? (
                 <div className="text-center py-12 space-y-2">
-                  <p className="text-sm font-bold text-[#0B0B0C]">No open reports</p>
-                  <p className="text-xs text-[#55595F]">Nothing is waiting for review.</p>
+                  <p className="text-sm font-bold text-ink-950">No open reports</p>
+                  <p className="text-xs text-ink-500">Nothing is waiting for review.</p>
                 </div>
               ) : (
                 <ul className="space-y-3">
                   {recentReports.map((r) => (
                     <li key={r._id} className="p-4 rounded-2xl glass-l1 border border-black/10 flex items-center justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="font-bold text-sm text-[#0B0B0C]">{r.reason}</p>
-                        <p className="text-xs text-[#55595F]">
+                        <p className="font-bold text-sm text-ink-950">{r.reason}</p>
+                        <p className="text-xs text-ink-500">
                           About {r.reportedTrainer?.userId?.name || 'a coach'} · from {r.reporter?.name || 'a client'} · {formatDate(r.createdAt)}
                         </p>
                       </div>
@@ -101,10 +101,10 @@ export default function ManagerDashboardPage() {
             <Card className="p-6 sm:p-8 space-y-6">
               <div className="flex items-center justify-between border-b border-black/10 pb-4">
                 <div>
-                  <span className="text-[12px] font-bold uppercase tracking-widest text-[#55595F]">RETENTION</span>
-                  <h3 className="text-lg font-bold text-[#0B0B0C]">Inactive clients (10+ days)</h3>
+                  <span className="text-[12px] font-bold uppercase tracking-widest text-ink-500">RETENTION</span>
+                  <h3 className="text-lg font-bold text-ink-950">Inactive clients (10+ days)</h3>
                 </div>
-                {!loading && <span className="text-xs font-bold text-[#55595F]">{inactiveCount} clients</span>}
+                {!loading && <span className="text-xs font-bold text-ink-500">{inactiveCount} clients</span>}
               </div>
 
               {loading ? (
@@ -115,8 +115,8 @@ export default function ManagerDashboardPage() {
                 </div>
               ) : inactive.length === 0 ? (
                 <div className="text-center py-12 space-y-2">
-                  <p className="text-sm font-bold text-[#0B0B0C]">No inactive clients</p>
-                  <p className="text-xs text-[#55595F]">Every client has been active in the last 10 days.</p>
+                  <p className="text-sm font-bold text-ink-950">No inactive clients</p>
+                  <p className="text-xs text-ink-500">Every client has been active in the last 10 days.</p>
                 </div>
               ) : (
                 <ul className="space-y-3 max-h-[28rem] overflow-y-auto pr-1">
@@ -125,8 +125,8 @@ export default function ManagerDashboardPage() {
                       <div className="flex items-center gap-3 min-w-0">
                         <Avatar name={u.name} size="sm" />
                         <div className="min-w-0">
-                          <p className="font-bold text-sm text-[#0B0B0C] truncate">{u.name}</p>
-                          <p className="text-xs text-[#55595F] truncate">Last active: {timeAgo(u.lastActive)} · {u.email}</p>
+                          <p className="font-bold text-sm text-ink-950 truncate">{u.name}</p>
+                          <p className="text-xs text-ink-500 truncate">Last active: {timeAgo(u.lastActive)} · {u.email}</p>
                         </div>
                       </div>
                       <Button

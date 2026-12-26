@@ -50,7 +50,7 @@ function NotifyForm({ target, onClose, defaultTitle, defaultBody }) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-      <p className="text-sm text-[#55595F]">
+      <p className="text-sm text-ink-500">
         It appears in their notifications right away. Keep it short and specific.
       </p>
       <Input
@@ -71,7 +71,7 @@ function NotifyForm({ target, onClose, defaultTitle, defaultBody }) {
         error={errors.body}
         helperText={`${body.trim().length}/1000`}
       />
-      {submitError && <p role="alert" className="text-sm font-medium text-[#B42318]">{submitError}</p>}
+      {submitError && <p role="alert" className="text-sm font-medium text-status-danger">{submitError}</p>}
       <div className="flex justify-end gap-3 pt-1">
         <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
         <Button type="submit" variant="primary" loading={busy} disabled={busy}>Send</Button>

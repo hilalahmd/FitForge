@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "dev:local": "node scripts/dev-local.js",
     "seed": "node scripts/seed.js",
+    "create-admin": "node scripts/create-admin.js",
     "migrate:subscriptions": "node scripts/migrate-subscription-expiry.js",
     "migrate:bank-details": "node scripts/migrate-encrypt-bank-details.js"
   },

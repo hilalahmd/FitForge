@@ -1,0 +1,60 @@
+# Render blueprint for the FitForge API (Express + Socket.IO).
+# The web app is deployed separately on Vercel and reaches this API through
+# the /api and /socket.io rewrites in frontend/vercel.json.
+# Steps: docs/DEPLOY.md
+services:
+  - type: web
+    name: fitforge-api
+    runtime: node
+    region: singapore
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      # The public address of the web app. Change both if the domain changes.
+      - key: FRONTEND_URL
+        value: https://fitforge-hd.vercel.app
+      - key: CORS_ORIGINS
+        value: https://fitforge-hd.vercel.app
+      # Proxies in front of the app: Vercel's rewrite, then Render's router.
+      - key: TRUST_PROXY_HOPS
+        value: "2"
+      # Razorpay test keys on a live site. Remove this when you switch to live keys.
+      - key: ALLOW_TEST_PAYMENTS_IN_PRODUCTION
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: RAZORPAY_WEBHOOK_SECRET
+        generateValue: true
+      # Values you type in the Render dashboard (never commit them):
+      - key: MONGODB_URI
+        sync: false
+      - key: BANK_ENCRYPTION_KEY
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: EMAIL_USER
+        sync: false
+      - key: EMAIL_PASS
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: STABILITY_API_KEY
+        sync: false
